@@ -1,0 +1,87 @@
+<div id="authModal" class="modal-overlay fixed inset-0 flex items-center justify-center z-50 hidden p-4">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto relative">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800" id="authTitle">註冊新帳號</h2>
+                <button type="button" onclick="closeAuth()" class="text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
+            </div>
+            <div class="flex gap-3 mb-6">
+                <button type="button" onclick="onGoogleLogin()" class="btn-google flex-1 justify-center py-3 px-3 rounded-lg font-medium text-sm">🔵 Google 登入</button>
+                <button type="button" onclick="onFacebookLogin()" class="btn-facebook flex-1 justify-center py-3 px-3 rounded-lg font-medium text-sm">📘 Facebook 登入</button>
+            </div>
+            <form id="authForm" onsubmit="onAuthSubmit(event)" class="space-y-4">
+                <input type="hidden" id="authMode" value="signup">
+                <div id="nicknameGroup">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">暱稱 *</label>
+                    <input type="text" id="nicknameInput" class="w-full border border-gray-300 rounded-lg px-4 py-2.5" placeholder="你的暱稱" maxlength="50">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">電子郵件 *</label>
+                    <input type="email" id="email" required class="w-full border border-gray-300 rounded-lg px-4 py-2.5" placeholder="you@example.com">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">密碼（至少 6 個字元）*</label>
+                    <input type="password" id="password" required minlength="6" class="w-full border border-gray-300 rounded-lg px-4 py-2.5" placeholder="至少 6 個字元">
+                </div>
+                <div id="confirmPwdGroup">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">再次確認密碼 *</label>
+                    <input type="password" id="passwordConfirm" class="w-full border border-gray-300 rounded-lg px-4 py-2.5" placeholder="再次輸入密碼">
+                </div>
+                <div id="circleGroup">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">生活圈層 *</label>
+                    <select id="circleSelect" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 bg-white"></select>
+                </div>
+                <button type="submit" class="w-full btn-primary font-bold py-3 rounded-lg"><span id="submitBtnText">立即註冊</span></button>
+            </form>
+            <div class="mt-4 text-center">
+                <button type="button" onclick="toggleAuthMode()" id="toggleAuthBtn" class="text-sm text-emerald-600 hover:underline">已有帳號？立即登入</button>
+            </div>
+        </div>
+    </div>
+    <div id="circleSelectModal" class="modal-overlay fixed inset-0 flex items-center justify-center z-50 hidden p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
+            <h2 class="text-xl font-bold text-gray-800 mb-2">歡迎加入！請選擇您的生活圈層</h2>
+            <p class="text-sm text-gray-500 mb-4">選擇後即完成個人檔案建立，並自動獲得 3 張免費見面護照</p>
+            <select id="oauthCircleSelect" class="w-full border border-gray-300 rounded-lg px-3 py-3 bg-white mb-5"></select>
+            <button type="button" onclick="confirmOAuthCircle()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl">確認並進入圈圈</button>
+        </div>
+    </div>
+    <main id="guestView" class="max-w-6xl mx-auto px-4 py-12">
+        <div class="text-center py-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-emerald-800 mb-4">歡迎來到圈圈 CircleMatch</h1>
+            <p class="text-lg md:text-xl text-gray-600 mb-8">按職業、作息與生活品味分圈，找到最懂你的人生戰友、靈魂伴侶與一生摯友</p>
+            <button type="button" onclick="showAuth('signup')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-8 rounded-xl text-lg shadow-lg">立即免費加入圈圈</button>
+        </div>
+        <div class="mt-8"><h2 class="text-2xl font-bold text-gray-800 mb-4">🏔️ 探索多元垂直生活圈層</h2><div id="demoGrid" class="role-grid"></div></div>
+    </main>
+    <main id="appView" class="hidden max-w-6xl mx-auto px-4 py-8 space-y-6">
+        <div class="bg-white rounded-2xl shadow-sm p-6 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center space-x-4">
+                <img id="avatarPreview" class="avatar-ring" src="https://api.dicebear.com/7.x/notionists/svg?seed=User" alt="頭像">
+                <div><h2 class="text-xl font-bold text-gray-800" id="memberNickname">會員暱稱</h2><p class="text-sm text-emerald-600 font-medium" id="memberCircle">所屬圈層</p></div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="switchSection('explore')" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">🔍 探索夥伴</button>
+                <button type="button" onclick="switchSection('posts')" class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-4 py-2 rounded-lg text-sm font-medium">📸 圈層動態牆</button>
+                <button type="button" onclick="switchSection('chat')" class="bg-amber-50 text-amber-700 border border-amber-200 px-4 py-2 rounded-lg text-sm font-medium">💬 即時聊天室</button>
+            </div>
+        </div>
+        <section id="sectionExplore"><h3 class="text-xl font-bold text-gray-800 mb-4">正在探索同頻夥伴</h3><div id="profileGrid" class="role-grid"></div></section>
+        <section id="sectionPosts" class="hidden max-w-2xl mx-auto space-y-4">
+            <div class="bg-white p-4 rounded-2xl shadow-sm">
+                <textarea id="postInput" rows="3" class="w-full border border-gray-200 rounded-xl p-3 text-sm" placeholder="分享你的生活日常、美食或興趣..."></textarea>
+                <div class="flex justify-end mt-2"><button type="button" onclick="createPost()" class="btn-primary px-5 py-2 rounded-lg text-sm font-medium">發布動態</button></div>
+            </div>
+            <div id="postsList" class="space-y-4"></div>
+        </section>
+        <section id="sectionChat" class="hidden max-w-3xl mx-auto bg-white rounded-2xl shadow-sm overflow-hidden border">
+            <div class="p-4 bg-emerald-600 text-white flex justify-between items-center flex-wrap gap-2">
+                <span class="font-bold" id="chatTitle">💬 一對一私人聊天室</span>
+                <button type="button" onclick="sendMeetInvite()" class="bg-amber-400 text-gray-900 font-bold px-3 py-1.5 rounded-lg text-xs">📅 發起 60 分鐘線下見面邀請</button>
+            </div>
+            <div id="chatMessages" class="h-80 overflow-y-auto p-4 space-y-3 bg-gray-50"></div>
+            <div class="p-3 border-t flex gap-2">
+                <input id="chatInput" type="text" class="flex-1 border border-gray-300 rounded-xl px-4 py-2 text-sm" placeholder="輸入私人訊息..." onkeypress="if(event.key==='Enter') sendMessage()">
+                <button type="button" onclick="sendMessage()" class="btn-primary px-5 py-2 rounded-xl text-sm font-medium">發送</button>
+            </div>
+        </section>
+    </main>

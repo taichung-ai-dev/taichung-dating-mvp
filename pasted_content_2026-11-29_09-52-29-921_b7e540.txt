@@ -1,0 +1,69 @@
+<script>
+        const SUPABASE_URL = 'https://kvicwvqirfygnvqrzhah.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_f0zl8u-g5aUnvODo_UoQlg_Io7dRsA3';
+        const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        const CIRCLES_DATA = [
+            { code: 'UNI_ROOKIE', group: '校園新手館', name: '校園戀愛新手村（大學生/研究生）' },
+            { code: 'GRAD_RESEARCH', group: '校園新手館', name: '碩博學術研究深水區' },
+            { code: 'FRESH_GRAD', group: '校園新手館', name: '剛出社會職場新鮮人' },
+            { code: 'OVERSEAS_RETURN', group: '校園新手館', name: '海外留學／打工度假歸國組' },
+            { code: 'TECH_DEV', group: '高壓精英館', name: '科技爆肝研發圈（工程師/IT）' },
+            { code: 'MED_SHIFT', group: '高壓精英館', name: '輪班制白衣天使（護理師/醫師/藥師）' },
+            { code: 'BIZ_ELITE', group: '高壓精英館', name: '七期／信義高壓商務戰隊' },
+            { code: 'PUBLIC_STABLE', group: '高壓精英館', name: '穩定體制安全感圈（公教/國營/銀行）' },
+            { code: 'LAW_FINANCE', group: '高壓精英館', name: '法律財會精算圈' },
+            { code: 'HERO_GUARD', group: '高壓精英館', name: '警消軍職守護者' },
+            { code: 'ACG_CORE', group: '生活共鳴館', name: '硬核二次元同好圈（動漫/電競/桌遊）' },
+            { code: 'PET_LOVERS', group: '生活共鳴館', name: '毛孩爸媽鏟屎官聯盟' },
+            { code: 'SIDE_HUSTLE', group: '生活共鳴館', name: '斜槓創業／副業投資圈' },
+            { code: 'MINIMALIST', group: '生活共鳴館', name: '低物欲／極簡斷捨離族' },
+            { code: 'MINDFUL_HEAL', group: '生活共鳴館', name: '身心靈與慢活療癒圈' },
+            { code: 'LIFE_RESTART', group: '生活共鳴館', name: '人生重啟慢熱族' },
+            { code: 'SENIOR_GOLD', group: '銀髮樂齡館', name: '樂齡黃昏青春圈（55歲以上退休族）' },
+            { code: 'SECOND_SPRING', group: '銀髮樂齡館', name: '熟齡第二春探索組（40-55歲）' },
+            { code: 'RETIRED_PRO', group: '銀髮樂齡館', name: '退休職人／公教榮退圈' },
+            { code: 'DINK_FREE', group: '銀髮樂齡館', name: '頂客族／不婚不生主義圈' },
+            { code: 'NIGHT_OWL', group: '特殊作息館', name: '深夜微光夜行者（餐飲/調酒/大夜班）' },
+            { code: 'AVIATION_TRAVEL', group: '特殊作息館', name: '移動人生飛航組（機師/空服/乘務）' },
+            { code: 'HSR_COMMUTER', group: '特殊作息館', name: '跨縣市高鐵通勤族' },
+            { code: 'DIGITAL_NOMAD', group: '特殊作息館', name: '自由接案／數位遊牧族' },
+            { code: 'POLAR_BEACON', group: '特殊作息館', name: '極地孤獨燈塔圈（跨國/極地科考）' },
+            { code: 'CREATIVE_SOUL', group: '創意職人館', name: '創意美學靈魂派（設計/攝影/藝術）' },
+            { code: 'BEAUTY_PRO', group: '創意職人館', name: '美業時尚職人圈（美髮/美甲/造型）' },
+            { code: 'CRAFT_MASTER', group: '創意職人館', name: '高專注職人手作圈（烘焙/咖啡/技師）' },
+            { code: 'FITNESS_OUTDOOR', group: '創意職人館', name: '運動健身／戶外玩家圈' },
+            { code: 'CREATOR_MEDIA', group: '創意職人館', name: '自媒體與內容創作者' }
+        ];
+        let currentUser = null, currentProfile = null, activeMatchId = null;
+        function renderCircleOptions() {
+            const html = '<option value="">—— 請選擇生活圈層 ——</option>' + CIRCLES_DATA.map(c => `<option value="${c.code}">【${c.group}】${c.name}</option>`).join('');
+            document.getElementById('circleSelect').innerHTML = html;
+            document.getElementById('oauthCircleSelect').innerHTML = html;
+            const demoCards = [
+                { name: '校園戀愛新手村', desc: '成年母胎單身與大學生專屬，話題引導不尷尬' },
+                { name: '硬核二次元同好圈', desc: '尋找懂你本命作品與遊戲的靈魂戰友' },
+                { name: '科技爆肝研發圈', desc: '下班 2 小時精準配對，同作息無壓力交流' },
+                { name: '樂齡黃昏青春圈', desc: '退休生活不孤單，尋找一起爬山喝茶的老伴摯友' }
+            ];
+            document.getElementById('demoGrid').innerHTML = demoCards.map(d => `<div class="role-card text-center"><h3 class="font-bold text-lg text-emerald-800 mb-2">${d.name}</h3><p class="text-sm text-gray-600 mb-3">${d.desc}</p><span class="badge-quota">🛂 免費見面護照：3 次</span></div>`).join('');
+        }
+        function showAuth(mode) {
+            document.getElementById('authMode').value = mode;
+            document.getElementById('authTitle').textContent = mode === 'login' ? '登入帳號' : '註冊新帳號';
+            document.getElementById('submitBtnText').textContent = mode === 'login' ? '立即登入' : '立即註冊';
+            document.getElementById('toggleAuthBtn').textContent = mode === 'login' ? '還不是會員？立即註冊' : '已有帳號？立即登入';
+            document.getElementById('nicknameGroup').style.display = mode === 'login' ? 'none' : 'block';
+            document.getElementById('confirmPwdGroup').style.display = mode === 'login' ? 'none' : 'block';
+            document.getElementById('circleGroup').style.display = mode === 'login' ? 'none' : 'block';
+            document.getElementById('authModal').classList.remove('hidden');
+        }
+        function closeAuth() { document.getElementById('authModal').classList.add('hidden'); }
+        function toggleAuthMode() { showAuth(document.getElementById('authMode').value === 'login' ? 'signup' : 'login'); }
+        async function onGoogleLogin() {
+            const { error } = await sbClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: 'https://taichung-ai-dev.github.io/taichung-dating-mvp/' } });
+            if (error) alert('Google 登入錯誤：' + error.message);
+        }
+        async function onFacebookLogin() {
+            const { error } = await sbClient.auth.signInWithOAuth({ provider: 'facebook', options: { redirectTo: 'https://taichung-ai-dev.github.io/taichung-dating-mvp/' } });
+            if (error) alert('Facebook 登入錯誤：' + error.message);
+        }

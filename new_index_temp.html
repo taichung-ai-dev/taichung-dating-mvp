@@ -1,0 +1,115 @@
+async function onAuthSubmit(e) {
+            e.preventDefault();
+            const mode = document.getElementById('authMode').value;
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            if (mode === 'signup') {
+                const nickname = document.getElementById('nicknameInput').value.trim();
+                const confirmPwd = document.getElementById('passwordConfirm').value;
+                const circle = document.getElementById('circleSelect').value;
+                if (!nickname) return alert('請輸入暱稱');
+                if (password !== confirmPwd) return alert('兩次密碼輸入不一致！');
+                if (!circle) return alert('請選擇生活圈層！');
+                const { data, error } = await sbClient.auth.signUp({ email, password });
+                if (error) return alert('註冊錯誤：' + error.message);
+                if (data.user) {
+                    await sbClient.from('users_profile').insert({ id: data.user.id, nickname: nickname, home_circle: circle, free_meet_quota: 3 });
+                    closeAuth();
+                    await initUserSession();
+                }
+            } else {
+                const { error } = await sbClient.auth.signInWithPassword({ email, password });
+                if (error) return alert('登入錯誤：' + error.message);
+                closeAuth();
+                await initUserSession();
+            }
+        }
+        async function initUserSession() {
+            const { data: { session } } = await sbClient.auth.getSession();
+            if (!session) return;
+            currentUser = session.user;
+            const { data: profile } = await sbClient.from('users_profile').select('*').eq('id', currentUser.id).single();
+            if (!profile) { document.getElementById('circleSelectModal').classList.remove('hidden'); }
+            else { currentProfile = profile; showDashboard(); }
+        }
+        async function confirmOAuthCircle() {
+            const circle = document.getElementById('oauthCircleSelect').value;
+            if (!circle) return alert('請先選擇一個生活圈層');
+            const nickname = currentUser.user_metadata?.full_name || currentUser.email.split('@');
+            const { error } = await sbClient.from('users_profile').insert({ id: currentUser.id, nickname: nickname, avatar_url: currentUser.user_metadata?.avatar_url || '', home_circle: circle, free_meet_quota: 3 });
+            if (error) return alert('建檔錯誤：' + error.message);
+            document.getElementById('circleSelectModal').classList.add('hidden');
+            await initUserSession();
+        }
+        function showDashboard() {
+            document.getElementById('guestView').classList.add('hidden');
+            document.getElementById('appView').classList.remove('hidden');
+            document.getElementById('navGuest').classList.add('hidden');
+            document.getElementById('navUser').classList.remove('hidden');
+            const cObj = CIRCLES_DATA.find(c => c.code === currentProfile.home_circle);
+            document.getElementById('memberNickname').textContent = currentProfile.nickname;
+            document.getElementById('memberCircle').textContent = cObj ? cObj.name : currentProfile.home_circle;
+            document.getElementById('navUserBadge').textContent = `🛂 見面護照：${currentProfile.free_meet_quota ?? 3} 次`;
+            if (currentProfile.avatar_url) document.getElementById('avatarPreview').src = currentProfile.avatar_url;
+            loadProfiles(); loadPosts();
+        }
+        async function doLogout() { await sbClient.auth.signOut(); location.reload(); }
+        function switchSection(sec) {
+            ['sectionExplore', 'sectionPosts', 'sectionChat'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            if (sec === 'explore') document.getElementById('sectionExplore').classList.remove('hidden');
+            if (sec === 'posts') { document.getElementById('sectionPosts').classList.remove('hidden'); loadPosts(); }
+            if (sec === 'chat') document.getElementById('sectionChat').classList.remove('hidden');
+        }
+        async function loadProfiles() {
+            const { data: users } = await sbClient.from('users_profile').select('*').neq('id', currentUser.id).limit(20);
+            const grid = document.getElementById('profileGrid');
+            if (!users || users.length === 0) { grid.innerHTML = `<div class="col-span-3 bg-white p-8 rounded-2xl text-center text-gray-500">目前圈層正在集結首批種子成員，快去「圈層動態牆」發布第一則動態吧！</div>`; return; }
+            grid.innerHTML = users.map(u => `<div class="role-card flex flex-col justify-between"><div><h3 class="font-bold text-lg text-gray-800">${u.nickname}</h3><p class="text-xs text-emerald-600 font-medium mt-1">${u.home_circle}</p><div class="mt-2"><span class="badge-quota">🛂 見面護照：${u.free_meet_quota ?? 3}</span></div></div><button type="button" onclick="openChatWith('${u.id}', '${u.nickname}')" class="mt-4 w-full btn-primary py-2 rounded-lg text-sm font-medium">💬 私人對話</button></div>`).join('');
+        }
+        async function openChatWith(partnerId, partnerName) {
+            switchSection('chat');
+            document.getElementById('chatTitle').textContent = `💬 與 ${partnerName} 的私人聊天室`;
+            const [uA, uB] = [currentUser.id, partnerId].sort();
+            let { data: match } = await sbClient.from('matches_and_meets').select('*').eq('user_a', uA).eq('user_b', uB).single();
+            if (!match) { const { data: created } = await sbClient.from('matches_and_meets').insert({ user_a: uA, user_b: uB }).select().single(); match = created; }
+            activeMatchId = match.match_id;
+            loadMessages();
+            sbClient.channel('room-' + activeMatchId).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'private_messages', filter: `match_id=eq.${activeMatchId}` }, () => loadMessages()).subscribe();
+        }
+        async function loadMessages() {
+            if (!activeMatchId) return;
+            const { data: msgs } = await sbClient.from('private_messages').select('*').eq('match_id', activeMatchId).order('created_at', { ascending: true });
+            const box = document.getElementById('chatMessages');
+            box.innerHTML = (msgs || []).map(m => `<div class="flex ${m.sender_id === currentUser.id ? 'justify-end' : 'justify-start'}"><div class="max-w-xs px-4 py-2 rounded-2xl text-sm ${m.sender_id === currentUser.id ? 'bg-emerald-600 text-white' : 'bg-white border text-gray-800'}">${m.content}</div></div>`).join('');
+            box.scrollTop = box.scrollHeight;
+        }
+        async function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+            if (!text || !activeMatchId) return;
+            input.value = '';
+            await sbClient.from('private_messages').insert({ match_id: activeMatchId, sender_id: currentUser.id, content: text });
+            loadMessages();
+        }
+        async function sendMeetInvite() {
+            if (!activeMatchId) return alert('請先選擇聊天對象');
+            await sbClient.from('private_messages').insert({ match_id: activeMatchId, sender_id: currentUser.id, message_type: 'MEET_INVITE', content: '📅 【免費見面護照邀約】想邀請你這週末喝杯咖啡聊聊天（60 分鐘輕鬆見面），你方便嗎？' });
+            loadMessages();
+        }
+        async function createPost() {
+            const content = document.getElementById('postInput').value.trim();
+            if (!content) return;
+            await sbClient.from('moments_posts').insert({ author_id: currentUser.id, circle_code: currentProfile.home_circle, content_text: content });
+            document.getElementById('postInput').value = '';
+            loadPosts();
+        }
+        async function loadPosts() {
+            const { data: posts } = await sbClient.from('moments_posts').select('*, users_profile(nickname)').order('created_at', { ascending: false }).limit(20);
+            const list = document.getElementById('postsList');
+            list.innerHTML = (posts || []).map(p => `<div class="bg-white p-5 rounded-2xl shadow-sm"><div class="flex justify-between items-center mb-2"><span class="font-bold text-emerald-700">${p.users_profile?.nickname || '圈友'}</span><span class="text-xs text-gray-400">${p.circle_code}</span></div><p class="text-gray-700 text-sm whitespace-pre-line">${p.content_text}</p></div>`).join('');
+        }
+        renderCircleOptions();
+        initUserSession();
+    </script>
+</body>
+</html>
