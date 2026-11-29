@@ -24,7 +24,7 @@
     .hidden{display:none !important;}
     .chat-badge{position:absolute;top:-10px;right:-14px;background:#ef4444;color:#fff;font-size:.7rem;font-weight:700;border-radius:999px;padding:2px 8px;box-shadow:0 2px 6px rgba(239,68,68,.4);animation:pulse 1.2s infinite;}
     @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.6;}}
-    .swipe-card{background:#fff;border-radius:28px;box-shadow:0 18px 48px rgba(0,0,0,.14);padding:32px 24px;text-align:center;max-width:420px;margin:0 auto;}
+    .swipe-card{background:#fff;border-radius:28px;box-shadow:0 18px 48px rgba(0,0,0,.14);padding:18px 18px 28px;text-align:center;max-width:420px;margin:0 auto;}
     .swipe-avatar{width:180px;height:180px;border-radius:50%;object-fit:cover;border:5px solid #10b981;box-shadow:0 8px 24px rgba(16,185,129,.25);}
     .swipe-btn{border-radius:999px;font-weight:700;font-size:1.05rem;padding:14px 30px;transition:transform .15s;}
     .swipe-btn:active{transform:scale(.95);}
@@ -32,6 +32,21 @@
     .matched-chip{display:inline-flex;align-items:center;gap:6px;background:#d1fae5;color:#065f46;border-radius:999px;padding:4px 12px;font-size:.8rem;font-weight:600;}
     .locked-select{background:#f3f4f6 !important;color:#6b7280 !important;cursor:not-allowed;}
     .lock-note{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:8px 12px;font-size:.8rem;}
+    .photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+    @media(max-width:480px){.photo-grid{grid-template-columns:repeat(2,1fr);}}
+    .photo-frame{position:relative;aspect-ratio:1/1;border-radius:14px;overflow:hidden;background:#f9fafb;border:2px dashed #d1d5db;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+    .photo-frame.has-photo{border-style:solid;border-color:#10b981;cursor:default;}
+    .photo-frame img{width:100%;height:100%;object-fit:cover;}
+    .photo-del{position:absolute;top:6px;right:6px;background:#ef4444;color:#fff;border-radius:999px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.2);cursor:pointer;}
+    .photo-add{text-align:center;color:#9ca3af;font-size:.8rem;}
+    .swipe-media{position:relative;border-radius:20px;overflow:hidden;background:#f3f4f6;margin-top:10px;}
+    .swipe-photo{width:100%;height:300px;object-fit:cover;display:block;}
+    .swipe-nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.85);color:#374151;border-radius:999px;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15);}
+    .swipe-nav.left{left:10px;}
+    .swipe-nav.right{right:10px;}
+    .carousel-progress{display:flex;gap:4px;padding:8px 8px 0;background:#d1fae5;border-radius:12px;}
+    .carousel-seg{height:4px;flex:1;border-radius:999px;background:rgba(255,255,255,.7);}
+    .carousel-seg.active{background:#10b981;}
 </style>
 </head>
 <body class="min-h-screen">
@@ -141,10 +156,22 @@
         </div>
         <div class="flex flex-wrap gap-2">
             <button type="button" onclick="switchSection('swipe')" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">💘 配對滑卡</button>
+            <button type="button" onclick="switchSection('gallery')" class="bg-purple-50 text-purple-700 border border-purple-200 px-4 py-2 rounded-lg text-sm font-medium">🖼️ 管理我的照片</button>
             <button type="button" onclick="switchSection('posts')" class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-4 py-2 rounded-lg text-sm font-medium">📸 圈層動態牆</button>
             <button type="button" onclick="switchSection('chat')" class="relative bg-amber-50 text-amber-700 border border-amber-200 px-4 py-2 rounded-lg text-sm font-medium">💬 即時聊天室<span id="chatUnreadBadge" class="chat-badge hidden">有新訊息</span></button>
         </div>
     </div>
+
+    <section id="sectionGallery" class="hidden max-w-3xl mx-auto space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm p-6">
+            <h3 class="text-lg font-bold text-gray-800 mb-2">📸 我的 6 張生活照</h3>
+            <p class="text-sm text-gray-500 mb-4">一次可選多張，自動等比例壓縮（最長邊 700px／JPEG 0.78）後上傳，最多 6 張；第 1 張自動成為大頭貼。</p>
+            <input type="file" id="galleryFileInput" accept="image/*" multiple class="hidden" onchange="handleGalleryUpload(event)">
+            <button type="button" onclick="document.getElementById('galleryFileInput').click()" class="btn-primary px-5 py-2 rounded-lg text-sm font-medium">＋ 選擇照片（可多選）</button>
+            <div id="myPhotoGrid" class="photo-grid mt-5"></div>
+            <p id="galleryStatus" class="text-xs text-gray-400 mt-3"></p>
+        </div>
+    </section>
 
     <section id="sectionSwipe" class="hidden space-y-6">
         <div class="privacy-note text-center">🔒 僅「雙向配對成功」後才會解鎖私訊、見面邀請與彼此的照片牆。</div>
@@ -219,6 +246,7 @@ const ALL_CIRCLES = DOMAINS.flatMap(d => d.circles.map(c => ({code:c.code,name:c
 
 let currentUser=null, currentProfile=null, activeMatchId=null, currentSection='swipe', msgChannel=null;
 let swipeDeck=[], swipeIndex=0, matchedIds=new Set(), routedCircle=null;
+let galleryPhotos=[], carouselIndex=0;
 
 function clearUrlParams(){ try{ window.history.replaceState({}, document.title, window.location.pathname); }catch(e){} }
 function circleLabel(code){ const c = ALL_CIRCLES.find(x => x.code === code); return c ? (c.icon + ' ' + c.name) : (code || '未指定圈層'); }
@@ -416,6 +444,8 @@ async function showDashboard(){
     document.getElementById('memberCircle').textContent = circleLabel(currentProfile.home_circle);
     document.getElementById('navUserBadge').textContent = `🛂 見面護照：${currentProfile.free_meet_quota ?? 3} 次`;
     if(currentProfile.avatar_url) document.getElementById('avatarPreview').src = currentProfile.avatar_url;
+    galleryPhotos = Array.isArray(currentProfile.photo_gallery) ? currentProfile.photo_gallery.slice(0,6) : [];
+    renderGallery();
     setupGlobalMessageListener();
     await loadMatchedIds();
     await loadSwipeDeck();
@@ -426,8 +456,9 @@ async function showDashboard(){
 async function doLogout(){ await sbClient.auth.signOut(); location.reload(); }
 function switchSection(sec){
     currentSection = sec;
-    ['sectionSwipe','sectionPosts','sectionChat'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    ['sectionSwipe','sectionGallery','sectionPosts','sectionChat'].forEach(id => document.getElementById(id).classList.add('hidden'));
     if(sec === 'swipe') document.getElementById('sectionSwipe').classList.remove('hidden');
+    if(sec === 'gallery'){ document.getElementById('sectionGallery').classList.remove('hidden'); renderGallery(); }
     if(sec === 'posts'){ document.getElementById('sectionPosts').classList.remove('hidden'); loadPosts(); }
     if(sec === 'chat'){ document.getElementById('sectionChat').classList.remove('hidden'); clearUnreadBadge(); }
 }
@@ -441,6 +472,112 @@ function setupGlobalMessageListener(){
             if(m && m.sender_id && m.sender_id !== currentUser.id && currentSection !== 'chat') showUnreadBadge();
         })
         .subscribe();
+}
+
+/* ---------- 前端輕量圖片壓縮 + 6 張生活照相簿 ---------- */
+function compressImage(file){
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('讀取圖片失敗'));
+        reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('解析圖片失敗'));
+            img.onload = () => {
+                const MAX = 700;
+                const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+                const w = Math.max(1, Math.round(img.width * scale));
+                const h = Math.max(1, Math.round(img.height * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = w; canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('JPEG 壓縮失敗')), 'image/jpeg', 0.78);
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+function renderGallery(){
+    const grid = document.getElementById('myPhotoGrid');
+    if(!grid) return;
+    const html = [];
+    for(let i=0;i<6;i++){
+        const url = galleryPhotos[i];
+        if(url){
+            html.push(`<div class="photo-frame has-photo">
+                <img src="${url}" alt="生活照 ${i+1}">
+                <button type="button" class="photo-del" onclick="deleteGalleryPhoto(${i})" title="刪除這張">✕</button>
+            </div>`);
+        }else{
+            html.push(`<div class="photo-frame" onclick="document.getElementById('galleryFileInput').click()">
+                <div class="photo-add"><div class="text-3xl mb-1">＋</div>新增照片</div>
+            </div>`);
+        }
+    }
+    grid.innerHTML = html.join('');
+    const st = document.getElementById('galleryStatus');
+    if(st) st.textContent = `已上傳 ${galleryPhotos.length} / 6 張`;
+}
+async function updateGalleryProfile(){
+    const { error } = await sbClient.from('users_profile').update({
+        photo_gallery: galleryPhotos,
+        avatar_url: galleryPhotos[0] || currentProfile.avatar_url || ''
+    }).eq('id', currentUser.id).select().single();
+    if(error) throw error;
+    currentProfile.photo_gallery = galleryPhotos;
+    currentProfile.avatar_url = galleryPhotos[0] || currentProfile.avatar_url;
+    const av = document.getElementById('avatarPreview');
+    if(av && currentProfile.avatar_url) av.src = currentProfile.avatar_url;
+}
+async function handleGalleryUpload(e){
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if(!files.length) return;
+    const remain = 6 - galleryPhotos.length;
+    if(remain <= 0){ alert('照片已達上限 6 張，請先點擊 ✕ 刪除舊照片。'); return; }
+    const use = files.slice(0, remain);
+    if(files.length > remain) alert(`最多再上傳 ${remain} 張，其餘已忽略。`);
+    const st = document.getElementById('galleryStatus');
+    if(st) st.textContent = '正在壓縮並上傳照片，請稍候...';
+    try{
+        const urls = [];
+        for(let k=0;k<use.length;k++){
+            const blob = await compressImage(use[k]);
+            const idx = galleryPhotos.length + k;
+            const path = `gallery/${currentUser.id}_${Date.now()}_${idx}.jpg`;
+            const { error:upErr } = await sbClient.storage.from('user-photos').upload(path, blob, { contentType:'image/jpeg', upsert:true });
+            if(upErr) throw new Error('上傳失敗：' + upErr.message);
+            const { data:pub } = sbClient.storage.from('user-photos').getPublicUrl(path);
+            urls.push(pub.publicUrl);
+        }
+        galleryPhotos = galleryPhotos.concat(urls).slice(0,6);
+        await updateGalleryProfile();
+        renderGallery();
+        await loadSwipeDeck();
+        if(st) st.textContent = `完成！共 ${galleryPhotos.length} / 6 張，第 1 張已設為大頭貼。`;
+    }catch(err){
+        if(st) st.textContent = '';
+        alert('照片上傳失敗：' + err.message);
+    }
+}
+async function deleteGalleryPhoto(idx){
+    if(!confirm('確定刪除這張照片？')) return;
+    const url = galleryPhotos[idx];
+    galleryPhotos.splice(idx,1);
+    await updateGalleryProfile();
+    renderGallery();
+    await loadSwipeDeck();
+    if(url){
+        try{
+            const marker = '/gallery/';
+            const pos = url.indexOf(marker);
+            if(pos >= 0){
+                const path = decodeURIComponent(url.slice(pos+1).split('?')[0]);
+                await sbClient.storage.from('user-photos').remove([path]);
+            }
+        }catch(e){}
+    }
 }
 
 /* ---------- 第三步：配對與隱私機制 ---------- */
@@ -457,7 +594,7 @@ async function loadMatchedIds(){
     });
 }
 async function loadSwipeDeck(){
-    swipeIndex = 0;
+    swipeIndex = 0; carouselIndex = 0;
     if(!currentUser || !currentProfile) return;
     let { data } = await sbClient.from('users_profile')
         .select('*').neq('id', currentUser.id)
@@ -469,6 +606,10 @@ async function loadSwipeDeck(){
     swipeDeck = (data || []).filter(u => !matchedIds.has(u.id));
     renderSwipeCard();
 }
+function swipePhotosOf(u){
+    const arr = Array.isArray(u.photo_gallery) ? u.photo_gallery.filter(x => typeof x === 'string' && x) : [];
+    return arr.length ? arr : [avatarOf(u)];
+}
 function renderSwipeCard(){
     const box = document.getElementById('swipeCard');
     if(!swipeDeck.length || swipeIndex >= swipeDeck.length){
@@ -479,18 +620,40 @@ function renderSwipeCard(){
         return;
     }
     const u = swipeDeck[swipeIndex];
-    const img = avatarOf(u);
+    const photos = swipePhotosOf(u);
+    if(carouselIndex >= photos.length) carouselIndex = 0;
+    if(carouselIndex < 0) carouselIndex = photos.length - 1;
+    const img = photos[carouselIndex];
+    const intro = u.bio || u.self_intro || u.introduction || '這個會員還沒寫自我介紹，來主動打招呼吧！';
+    const segs = photos.map((_,i) => `<div class="carousel-seg ${i === carouselIndex ? 'active' : ''}"></div>`).join('');
     box.innerHTML = `
-        <img src="${img}" alt="${u.nickname}" class="swipe-avatar mx-auto mb-5" onerror="this.src='https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(u.id || 'User')}'">
-        <h3 class="text-2xl font-bold text-gray-800 mb-2">${u.nickname}</h3>
-        <div class="flex justify-center flex-wrap gap-2 mb-4">
-            <span class="matched-chip">${circleLabel(u.home_circle)}</span>
-            <span class="badge-quota">🛂 見面護照：${u.free_meet_quota ?? 3} 次</span>
+        <div class="carousel-progress">${segs}</div>
+        <div class="swipe-media">
+            <img src="${img}" alt="${u.nickname}" class="swipe-photo" onerror="this.src='https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(u.id || 'User')}'">
+            ${photos.length > 1 ? `
+            <button type="button" class="swipe-nav left" onclick="swipePhotoNav(-1)">◀</button>
+            <button type="button" class="swipe-nav right" onclick="swipePhotoNav(1)">▶</button>` : ''}
         </div>
-        <p class="text-xs text-gray-400">第 ${swipeIndex + 1} / ${swipeDeck.length} 張 · 同圈層推薦</p>`;
+        <div class="pt-4">
+            <h3 class="text-2xl font-bold text-gray-800 mb-2">${u.nickname}</h3>
+            <div class="flex justify-center flex-wrap gap-2 mb-3">
+                <span class="matched-chip">${circleLabel(u.home_circle)}</span>
+                <span class="badge-quota">🛂 見面護照：${u.free_meet_quota ?? 3} 次</span>
+            </div>
+            <p class="text-sm text-gray-600 whitespace-pre-line text-left">${intro}</p>
+            <p class="text-xs text-gray-400 mt-3">第 ${swipeIndex + 1} / ${swipeDeck.length} 位 · 照片 ${carouselIndex + 1} / ${photos.length}</p>
+        </div>`;
+}
+function swipePhotoNav(dir){
+    const u = swipeDeck[swipeIndex];
+    if(!u) return;
+    const n = swipePhotosOf(u).length;
+    if(n <= 1) return;
+    carouselIndex = (carouselIndex + dir + n) % n;
+    renderSwipeCard();
 }
 function skipCard(){
-    if(swipeIndex < swipeDeck.length){ swipeIndex++; renderSwipeCard(); }
+    if(swipeIndex < swipeDeck.length){ swipeIndex++; carouselIndex=0; renderSwipeCard(); }
 }
 async function likeCard(){
     if(!swipeDeck.length || swipeIndex >= swipeDeck.length) return;
@@ -503,6 +666,7 @@ async function likeCard(){
     }
     matchedIds.add(u.id);
     swipeDeck.splice(swipeIndex, 1);
+    carouselIndex = 0;
     renderSwipeCard();
     await renderMatchedList();
     await loadPosts();
