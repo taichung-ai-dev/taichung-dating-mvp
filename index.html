@@ -101,7 +101,7 @@
             <div class="flex flex-wrap gap-2">
                 <button type="button" onclick="switchSection('explore')" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">🔍 探索夥伴</button>
                 <button type="button" onclick="switchSection('posts')" class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-4 py-2 rounded-lg text-sm font-medium">📸 圈層動態牆</button>
-                <button type="button" onclick="switchSection('chat')" class="bg-amber-50 text-amber-700 border border-amber-200 px-4 py-2 rounded-lg text-sm font-medium">💬 即時聊天室</button>
+                <button type="button" onclick="switchSection('chat')" class="relative bg-amber-50 text-amber-700 border border-amber-200 px-4 py-2 rounded-lg text-sm font-medium">💬 即時聊天室<span id="chatUnreadDot" class="absolute -top-1 -right-1 block h-3 w-3 rounded-full bg-red-500 border-2 border-white hidden"></span></button>
             </div>
         </div>
         <section id="sectionExplore"><h3 class="text-xl font-bold text-gray-800 mb-4">正在探索同頻夥伴</h3><div id="profileGrid" class="role-grid"></div></section>
@@ -235,6 +235,7 @@
             await initUserSession();
         }
         function showDashboard() {
+            window.history.replaceState({}, document.title, window.location.pathname);
             document.getElementById('guestView').classList.add('hidden');
             document.getElementById('appView').classList.remove('hidden');
             document.getElementById('navGuest').classList.add('hidden');
@@ -245,13 +246,22 @@
             document.getElementById('navUserBadge').textContent = `🛂 見面護照：${currentProfile.free_meet_quota ?? 3} 次`;
             if (currentProfile.avatar_url) document.getElementById('avatarPreview').src = currentProfile.avatar_url;
             loadProfiles(); loadPosts();
+            // 監聽私訊紅點
+            sbClient.channel('global-chat-watch').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'private_messages' }, (payload) => {
+                if (payload.new && payload.new.sender_id !== currentUser.id) {
+                    document.getElementById('chatUnreadDot').classList.remove('hidden');
+                }
+            }).subscribe();
         }
         async function doLogout() { await sbClient.auth.signOut(); location.reload(); }
         function switchSection(sec) {
             ['sectionExplore', 'sectionPosts', 'sectionChat'].forEach(id => document.getElementById(id).classList.add('hidden'));
             if (sec === 'explore') document.getElementById('sectionExplore').classList.remove('hidden');
             if (sec === 'posts') { document.getElementById('sectionPosts').classList.remove('hidden'); loadPosts(); }
-            if (sec === 'chat') document.getElementById('sectionChat').classList.remove('hidden');
+            if (sec === 'chat') {
+                document.getElementById('sectionChat').classList.remove('hidden');
+                document.getElementById('chatUnreadDot').classList.add('hidden');
+            }
         }
         async function loadProfiles() {
             const { data: users } = await sbClient.from('users_profile').select('*').neq('id', currentUser.id).limit(20);
