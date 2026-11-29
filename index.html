@@ -1,461 +1,381 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>圈圈 CircleMatch｜垂直生活圈與一生摯友社交平台</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <style>
-        body { font-family:'PingFang TC','Microsoft JhengHei',sans-serif; background:linear-gradient(135deg,#ecfdf5,#d1fae5); min-height:100vh; }
-        .btn-primary{ background-color:#10b981; color:#fff; transition:all .2s; }
-        .btn-primary:hover{ background-color:#059669; }
-        .btn-google{ background-color:#fff; border:1px solid #ddd; color:#333; white-space:nowrap; display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
-        .btn-facebook{ background-color:#1877F2; color:#fff; white-space:nowrap; display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
-        .modal-overlay{ background:rgba(0,0,0,.5); backdrop-filter:blur(4px); }
-        .avatar-ring{ width:80px; height:80px; border-radius:50%; border:4px solid #10b981; object-fit:cover; }
-        .badge-quota{ background:linear-gradient(135deg,#fef3c7,#fde68a); color:#92400e; border:1px solid #fcd34d; border-radius:999px; padding:4px 12px; font-size:.8rem; font-weight:600; }
-        .role-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:16px; }
-        .role-card{ background:#fff; border-radius:16px; padding:16px; box-shadow:0 4px 16px rgba(0,0,0,.08); }
-        .hidden{ display:none !important; }
-    
-/* 九宮格卡片樣式 */
-.domain-card{ background:#fff; border-radius:12px; padding:20px; text-align:center; cursor:pointer; transition:transform .2s; box-shadow:0 4px 12px rgba(0,0,0,.1); }
-.domain-card:hover{ transform:translateY(-4px); }
-.domain-card.selected{ border:2px solid #10b981; }
-.sub-buttons{ margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
-.sub-btn{ background:#f3f4f6; color:#333; border-radius:20px; padding:6px 12px; font-size:.75rem; cursor:pointer; white-space:nowrap; }
-.sub-btn:hover{ background:#e5e7eb; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>圈圈 CircleMatch｜按職業、作息與生活品味分圈，遇見真正同頻的靈魂伴侶</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+    body{font-family:'PingFang TC','Microsoft JhengHei',sans-serif;background:linear-gradient(135deg,#ecfdf5,#d1fae5);min-height:100vh;}
+    .btn-primary{background-color:#10b981;color:#fff;transition:all .2s;}
+    .btn-primary:hover{background-color:#059669;}
+    .btn-google{background-color:#fff;border:1px solid #ddd;color:#333;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;}
+    .btn-facebook{background-color:#1877F2;color:#fff;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;}
+    .modal-overlay{background:rgba(0,0,0,.5);backdrop-filter:blur(4px);}
+    .avatar-ring{width:80px;height:80px;border-radius:50%;border:4px solid #10b981;object-fit:cover;}
+    .badge-quota{background:linear-gradient(135deg,#fef3c7,#fde68a);color:#92400e;border:1px solid #fcd34d;border-radius:999px;padding:4px 12px;font-size:.8rem;font-weight:600;}
+    .role-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;}
+    .nine-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+    @media(max-width:768px){.nine-grid{grid-template-columns:repeat(2,1fr);}}
+    @media(max-width:480px){.nine-grid{grid-template-columns:1fr;}}
+    .role-card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 4px 16px rgba(0,0,0,.08);transition:all .2s;}
+    .role-card:hover{transform:translateY(-4px);box-shadow:0 8px 24px rgba(0,0,0,.12);}
+    .hidden{display:none !important;}
+    .chat-badge{position:absolute;top:-10px;right:-14px;background:#ef4444;color:#fff;font-size:.7rem;font-weight:700;border-radius:999px;padding:2px 8px;box-shadow:0 2px 6px rgba(239,68,68,.4);animation:pulse 1.2s infinite;}
+    @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.6;}}
 </style>
 </head>
 <body class="min-h-screen">
-    <nav>
-        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
-            <div class="flex items-center space-x-2">
-                <span class="text-2xl">⭕</span>
-                <span class="text-xl font-bold text-emerald-700">圈圈 CircleMatch</span>
-            </div>
-            <div id="navGuest" class="flex items-center space-x-3">
-                <button type="button" onclick="showAuth('login')" class="btn-primary px-4 py-2 rounded-lg font-medium">登入</button>
-                <button type="button" onclick="showAuth('signup')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-medium">註冊</button>
-            </div>
-            <div id="navUser" class="hidden flex items-center space-x-3">
-                <span id="navUserBadge" class="badge-quota">🛂 見面護照：3 次</span>
-                <button type="button" onclick="doLogout()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-1.5 rounded-lg text-sm">登出</button>
-            </div>
+<nav class="bg-white shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+        <div class="flex items-center space-x-2">
+            <span class="text-2xl">⭕</span>
+            <span class="text-xl font-bold text-emerald-700">圈圈 CircleMatch</span>
         </div>
-    </nav>
+        <div id="navGuest" class="flex items-center space-x-3">
+            <button type="button" onclick="showAuth('login')" class="btn-primary px-4 py-2 rounded-lg font-medium">登入</button>
+            <button type="button" onclick="showAuth('signup')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-medium">註冊</button>
+        </div>
+        <div id="navUser" class="hidden flex items-center space-x-3">
+            <span id="navUserBadge" class="badge-quota">🛂 見面護照：3 次</span>
+            <button type="button" onclick="doLogout()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-1.5 rounded-lg text-sm">登出</button>
+        </div>
+    </div>
+</nav>
+
 <div id="authModal" class="modal-overlay fixed inset-0 flex items-center justify-center z-50 hidden p-4">
-        <div class="bg-white rounded-2xl p-8 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto relative">
-            <div class="flex justify-between items-center mb-6">
-                <h2 class="text-2xl font-bold text-gray-800" id="authTitle">註冊新帳號</h2>
-                <button type="button" onclick="closeAuth()" class="text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
+    <div class="bg-white rounded-2xl p-8 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto relative">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-gray-800" id="authTitle">註冊新帳號</h2>
+            <button type="button" onclick="closeAuth()" class="text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
+        </div>
+        <div class="flex gap-3 mb-6">
+            <button type="button" onclick="onGoogleLogin()" class="btn-google flex-1 justify-center py-3 px-3 rounded-lg font-medium text-sm">🔵 Google 登入</button>
+            <button type="button" onclick="onFacebookLogin()" class="btn-facebook flex-1 justify-center py-3 px-3 rounded-lg font-medium text-sm">📘 Facebook 登入</button>
+        </div>
+        <form id="authForm" onsubmit="onAuthSubmit(event)" class="space-y-4">
+            <input type="hidden" id="authMode" value="signup">
+            <div id="nicknameGroup">
+                <label class="block text-sm font-medium text-gray-700 mb-1">暱稱 *</label>
+                <input type="text" id="nicknameInput" class="w-full border border-gray-300 rounded-lg px-4 py-2.5" placeholder="你的暱稱" maxlength="50">
             </div>
-            <div class="flex gap-3 mb-6">
-                <button type="button" onclick="onGoogleLogin()" class="btn-google flex-1 justify-center py-3 px-3 rounded-lg font-medium text-sm">🔵 Google 登入</button>
-                <button type="button" onclick="onFacebookLogin()" class="btn-facebook flex-1 justify-center py-3 px-3 rounded-lg font-medium text-sm">📘 Facebook 登入</button>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">電子郵件 *</label>
+                <input type="email" id="email" required class="w-full border border-gray-300 rounded-lg px-4 py-2.5" placeholder="you@example.com">
             </div>
-            <form id="authForm" onsubmit="onAuthSubmit(event)" class="space-y-4">
-                <input type="hidden" id="authMode" value="signup">
-                <div id="nicknameGroup">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">暱稱 *</label>
-                    <input type="text" id="nicknameInput" class="w-full border border-gray-300 rounded-lg px-4 py-2.5" placeholder="你的暱稱" maxlength="50">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">電子郵件 *</label>
-                    <input type="email" id="email" required class="w-full border border-gray-300 rounded-lg px-4 py-2.5" placeholder="you@example.com">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">密碼（至少 6 個字元）*</label>
-                    <input type="password" id="password" required minlength="6" class="w-full border border-gray-300 rounded-lg px-4 py-2.5" placeholder="至少 6 個字元">
-                </div>
-                <div id="confirmPwdGroup">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">再次確認密碼 *</label>
-                    <input type="password" id="passwordConfirm" class="w-full border border-gray-300 rounded-lg px-4 py-2.5" placeholder="再次輸入密碼">
-                </div>
-                <div id="circleGroup">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">生活圈層 *</label>
-                    <select id="circleSelect" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 bg-white"></select>
-                </div>
-                <button type="submit" class="w-full btn-primary font-bold py-3 rounded-lg"><span id="submitBtnText">立即註冊</span></button>
-            </form>
-            <div class="mt-4 text-center">
-                <button type="button" onclick="toggleAuthMode()" id="toggleAuthBtn" class="text-sm text-emerald-600 hover:underline">已有帳號？立即登入</button>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">密碼（至少 6 個字元）*</label>
+                <input type="password" id="password" required minlength="6" class="w-full border border-gray-300 rounded-lg px-4 py-2.5" placeholder="至少 6 個字元">
             </div>
+            <div id="confirmPwdGroup">
+                <label class="block text-sm font-medium text-gray-700 mb-1">再次確認密碼 *</label>
+                <input type="password" id="passwordConfirm" class="w-full border border-gray-300 rounded-lg px-4 py-2.5" placeholder="再次輸入密碼">
+            </div>
+            <div id="circleGroup">
+                <label class="block text-sm font-medium text-gray-700 mb-1">① 選擇生活領域 *</label>
+                <select id="domainSelect" onchange="onDomainChange('circleSelect')" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 bg-white mb-2"></select>
+                <label class="block text-sm font-medium text-gray-700 mb-1">② 選擇所屬圈層 *</label>
+                <select id="circleSelect" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 bg-white"></select>
+            </div>
+            <button type="submit" class="w-full btn-primary font-bold py-3 rounded-lg"><span id="submitBtnText">立即註冊</span></button>
+        </form>
+        <div class="mt-4 text-center">
+            <button type="button" onclick="toggleAuthMode()" id="toggleAuthBtn" class="text-sm text-emerald-600 hover:underline">已有帳號？立即登入</button>
         </div>
     </div>
-    <div id="circleSelectModal" class="modal-overlay fixed inset-0 flex items-center justify-center z-50 hidden p-4">
-        <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
-            <h2 class="text-xl font-bold text-gray-800 mb-2">歡迎加入！請選擇您的生活圈層</h2>
-            <p class="text-sm text-gray-500 mb-4">選擇後即完成個人檔案建立，並自動獲得 3 張免費見面護照</p>
-            <select id="oauthCircleSelect" class="w-full border border-gray-300 rounded-lg px-3 py-3 bg-white mb-5"></select>
-            <button type="button" onclick="confirmOAuthCircle()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl">確認並進入圈圈</button>
+</div>
+
+<div id="circleSelectModal" class="modal-overlay fixed inset-0 flex items-center justify-center z-50 hidden p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
+        <h2 class="text-xl font-bold text-gray-800 mb-2">歡迎加入！請選擇您的生活圈層</h2>
+        <p class="text-sm text-gray-500 mb-4">選擇後即完成個人檔案建立，並自動獲得 3 張免費見面護照</p>
+        <label class="block text-sm font-medium text-gray-700 mb-1">① 選擇生活領域</label>
+        <select id="oauthDomainSelect" onchange="onDomainChange('oauthCircleSelect')" class="w-full border border-gray-300 rounded-lg px-3 py-3 bg-white mb-3"></select>
+        <label class="block text-sm font-medium text-gray-700 mb-1">② 選擇所屬圈層</label>
+        <select id="oauthCircleSelect" class="w-full border border-gray-300 rounded-lg px-3 py-3 bg-white mb-5"></select>
+        <button type="button" onclick="confirmOAuthCircle()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl">確認並進入圈圈</button>
+    </div>
+</div>
+
+<main id="guestView" class="max-w-6xl mx-auto px-4 py-12">
+    <div class="text-center py-8">
+        <h1 class="text-4xl md:text-5xl font-bold text-emerald-800 mb-4">圈圈 CircleMatch</h1>
+        <p class="text-lg md:text-xl text-gray-600 mb-8">按職業、作息與生活品味分圈，遇見真正同頻的靈魂伴侶</p>
+        <button type="button" onclick="showAuth('signup')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-8 rounded-xl text-lg shadow-lg">立即免費加入圈圈</button>
+    </div>
+    <div class="mt-10">
+        <h2 class="text-2xl font-bold text-gray-800 mb-2">🏔️ 九大生活領域 × 36 天罡圈層</h2>
+        <p class="text-sm text-gray-500 mb-6">點擊任一領域卡片，展開該領域專屬的 4 個圈層</p>
+        <div id="nineGrid" class="nine-grid"></div>
+        <div id="domainCirclePanel" class="hidden mt-6 bg-white rounded-2xl p-5 shadow-sm">
+            <h3 id="domainCircleTitle" class="font-bold text-emerald-800 mb-4"></h3>
+            <div id="domainCircleList" class="flex flex-wrap gap-3"></div>
         </div>
     </div>
-    <main id="guestView" class="max-w-6xl mx-auto px-4 py-12">
-        <div class="text-center py-8">
-            <h1 class="text-4xl md:text-5xl font-bold text-emerald-800 mb-4">歡迎來到圈圈 CircleMatch</h1>
-            <p class="text-lg md:text-xl text-gray-600 mb-8">按職業、作息與生活品味分圈，找到最懂你的人生戰友、靈魂伴侶與一生摯友</p>
-            <button type="button" onclick="showAuth('signup')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-8 rounded-xl text-lg shadow-lg">立即免費加入圈圈</button>
+</main>
+
+<main id="appView" class="hidden max-w-6xl mx-auto px-4 py-8 space-y-6">
+    <div class="bg-white rounded-2xl shadow-sm p-6 flex flex-wrap justify-between items-center gap-4">
+        <div class="flex items-center space-x-4">
+            <img id="avatarPreview" class="avatar-ring" src="https://api.dicebear.com/7.x/notionists/svg?seed=User" alt="頭像">
+            <div><h2 class="text-xl font-bold text-gray-800" id="memberNickname">會員暱稱</h2><p class="text-sm text-emerald-600 font-medium" id="memberCircle">所屬圈層</p></div>
         </div>
-        <!-- 九宮格：9 大生活領域 -->
-        <div id="domainGrid" class="grid grid-cols-3 gap-4 max-w-2xl mx-auto mt-6"></div>
-    </main>
-    <main id="appView" class="hidden max-w-6xl mx-auto px-4 py-8 space-y-6">
-        <div class="bg-white rounded-2xl shadow-sm p-6 flex flex-wrap justify-between items-center gap-4">
-            <div class="flex items-center space-x-4">
-                <img id="avatarPreview" class="avatar-ring" src="https://api.dicebear.com/7.x/notionists/svg?seed=User" alt="頭像">
-                <div><h2 class="text-xl font-bold text-gray-800" id="memberNickname">會員暱稱</h2><p class="text-sm text-emerald-600 font-medium" id="memberCircle">所屬圈層</p></div>
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="switchSection('explore')" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">🔍 探索夥伴</button>
-                <button type="button" onclick="switchSection('posts')" class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-4 py-2 rounded-lg text-sm font-medium">📸 圈層動態牆</button>
-                <button type="button" onclick="switchSection('chat')" class="relative bg-amber-50 text-amber-700 border border-amber-200 px-4 py-2 rounded-lg text-sm font-medium">💬 即時聊天室<span id="chatUnreadDot" class="absolute -top-1 -right-1 block h-3 w-3 rounded-full bg-red-500 border-2 border-white hidden"></span></button>
-            </div>
+        <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="switchSection('explore')" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">🔍 探索夥伴</button>
+            <button type="button" onclick="switchSection('posts')" class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-4 py-2 rounded-lg text-sm font-medium">📸 圈層動態牆</button>
+            <button type="button" onclick="switchSection('chat')" class="relative bg-amber-50 text-amber-700 border border-amber-200 px-4 py-2 rounded-lg text-sm font-medium">💬 即時聊天室<span id="chatUnreadBadge" class="chat-badge hidden">有新訊息</span></button>
         </div>
-        <section id="sectionExplore"><h3 class="text-xl font-bold text-gray-800 mb-4">正在探索同頻夥伴</h3><div id="profileGrid" class="role-grid"></div></section>
-        <section id="sectionPosts" class="hidden max-w-2xl mx-auto space-y-4">
-            <div class="bg-white p-4 rounded-2xl shadow-sm">
-                <textarea id="postInput" rows="3" class="w-full border border-gray-200 rounded-xl p-3 text-sm" placeholder="分享你的生活日常、美食或興趣..."></textarea>
-                <div class="flex justify-end mt-2"><button type="button" onclick="createPost()" class="btn-primary px-5 py-2 rounded-lg text-sm font-medium">發布動態</button></div>
-            </div>
-            <div id="postsList" class="space-y-4"></div>
-        </section>
-        <section id="sectionChat" class="hidden max-w-3xl mx-auto bg-white rounded-2xl shadow-sm overflow-hidden border">
-            <div class="p-4 bg-emerald-600 text-white flex justify-between items-center flex-wrap gap-2">
-                <span class="font-bold" id="chatTitle">💬 一對一私人聊天室</span>
-                <button type="button" onclick="sendMeetInvite()" class="bg-amber-400 text-gray-900 font-bold px-3 py-1.5 rounded-lg text-xs">📅 發起 60 分鐘線下見面邀請</button>
-            </div>
-            <div id="chatMessages" class="h-80 overflow-y-auto p-4 space-y-3 bg-gray-50"></div>
-            <div class="p-3 border-t flex gap-2">
-                <input id="chatInput" type="text" class="flex-1 border border-gray-300 rounded-xl px-4 py-2 text-sm" placeholder="輸入私人訊息..." onkeypress="if(event.key==='Enter') sendMessage()">
-                <button type="button" onclick="sendMessage()" class="btn-primary px-5 py-2 rounded-xl text-sm font-medium">發送</button>
-            </div>
-        </section>
-    </main><script>
-        const SUPABASE_URL = 'https://kvicwvqjrfygnvqrzhah.supABASE.co';
-        const SUPABASE_KEY = 'sb_publishable_f0zl8u-g5aUnvODo_UoQlg_Io7dRsA3';
-        const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-        const CIRCLES_DATA = [
-    { code: 'UNI_ROOKIE', group: '校園與學術探索館', name: '校園戀愛新手村（大學生/研究生）' },
-    { code: 'GRAD_RESEARCH', group: '校園與學術探索館', name: '碩博學術研究深水區' },
-    { code: 'OVERSEAS_RETURN', group: '校園與學術探索館', name: '海外留學歸國組' },
-    { code: 'CAMPUS_CLUB', group: '校園與學術探索館', name: '跨校社團才藝圈' },
-    { code: 'TECH_DEV', group: '科技數位與工程館', name: '科技爆肝研發圈（工程師/IT）' },
-    { code: 'AI_PRODUCT', group: '科技數位與工程館', name: 'AI數據與產品設計圈' },
-    { code: 'ECOM_MARKETING', group: '科技數位與工程館', name: '網路電商數位行銷圈' },
-    { code: 'MFG_ENG', group: '科技數位與工程館', name: '硬體製造品保工程圈' },
-    { code: 'MED_SHIFT', group: '醫護健康與守護者館', name: '輪班制白衣天使' },
-    { code: 'DOC_THERAPY', group: '醫護健康與守護者館', name: '醫師與心理治療專業圈' },
-    { code: 'HERO_GUARD', group: '醫護健康與守護者館', name: '警消軍職守護者' },
-    { code: 'SOCIAL_CARE', group: '醫護健康與守護者館', name: '社工與照護助人工作者' },
-    { code: 'BIZ_ELITE', group: '商務金融與體制菁英館', name: '高壓商務與房產業務圈' },
-    { code: 'LAW_FINANCE', group: '商務金融與體制菁英館', name: '金融投資財會法務圈' },
-    { code: 'PUBLIC_STABLE', group: '商務金融與體制菁英館', name: '穩定體制安全感圈' },
-    { code: 'FRESH_GRAD', group: '商務金融與體制菁英館', name: '剛出社會職場新鮮人' },
-    { code: 'NIGHT_OWL', group: '特殊作息與日夜時差館', name: '深夜微光大夜班族' },
-    { code: 'BAR_DINING', group: '特殊作息與日夜時差館', name: '餐飲調酒夜生活職人' },
-    { code: 'WEEKDAY_OFF', group: '特殊作息與日夜時差館', name: '平日排休服務與美業圈' },
-    { code: 'AVIATION_NOMAD', group: '特殊作息與日夜時差館', name: '跨時區移動遠端遊牧族' },
-    { code: 'CREATIVE_SOUL', group: '創意美學與職人手作館', name: '創意設計視覺藝術圈' },
-    { code: 'CRAFT_MASTER', group: '創意美學與職人手作館', name: '甜點烘焙精品咖啡職人' },
-    { code: 'CREATOR_MEDIA', group: '創意美學與職人手作館', name: '自媒體影音內容創作者' },
-    { code: 'AUTO_CRAFT', group: '創意美學與職人手作館', name: '汽車工藝硬派手作職人' },
-    { code: 'ACG_CORE', group: '二次元與次文化同好館', name: '硬核動漫電競玩家圈' },
-    { code: 'COS_DOUJIN', group: '二次元與次文化同好館', name: 'Cosplay與同人創作圈' },
-    { code: 'BOARD_LARP', group: '二次元與次文化同好館', name: '桌遊劇本殺密室逃脫圈' },
-    { code: 'INDIE_MUSIC', group: '二次元與次文化同好館', name: '獨立樂團音樂祭聽團仔' },
-    { code: 'GAP_RECHARGE', group: '無業休養與人生轉場館', name: '待業轉職Gap Year充電圈' },
-    { code: 'FULLTIME_EXAM', group: '無業休養與人生轉場館', name: '全職國考公職留學備考戰友' },
-    { code: 'FIRE_CHILL', group: '無業休養與人生轉場館', name: '自由接案被動收入躺平族' },
-    { code: 'CARE_HEAL', group: '無業休養與人生轉場館', name: '家庭照護內向療癒避風港' },
-    { code: 'SENIOR_GOLD', group: '銀髮樂齡與熟齡人生館', name: '樂齡黃昏青春圈（55歲以上退休族）' },
-    { code: 'SECOND_SPRING', group: '銀髮樂齡與熟齡人生館', name: '熟齡第二春探索組（40-55歲）' },
-    { code: 'RETIRED_PRO', group: '銀髮樂齡與熟齡人生館', name: '退休職人公教榮退圈' },
-    { code: 'DINK_FREE', group: '銀髮樂齡與熟齡人生館', name: '頂客族不婚不生主義圈' },
+    </div>
+    <section id="sectionExplore"><h3 class="text-xl font-bold text-gray-800 mb-4">正在探索同頻夥伴</h3><div id="profileGrid" class="role-grid"></div></section>
+    <section id="sectionPosts" class="hidden max-w-2xl mx-auto space-y-4">
+        <div class="bg-white p-4 rounded-2xl shadow-sm">
+            <textarea id="postInput" rows="3" class="w-full border border-gray-200 rounded-xl p-3 text-sm" placeholder="分享你的生活日常、美食或興趣..."></textarea>
+            <div class="flex justify-end mt-2"><button type="button" onclick="createPost()" class="btn-primary px-5 py-2 rounded-lg text-sm font-medium">發布動態</button></div>
+        </div>
+        <div id="postsList" class="space-y-4"></div>
+    </section>
+    <section id="sectionChat" class="hidden max-w-3xl mx-auto bg-white rounded-2xl shadow-sm overflow-hidden border">
+        <div class="p-4 bg-emerald-600 text-white flex justify-between items-center flex-wrap gap-2">
+            <span class="font-bold" id="chatTitle">💬 一對一私人聊天室</span>
+            <button type="button" onclick="sendMeetInvite()" class="bg-amber-400 text-gray-900 font-bold px-3 py-1.5 rounded-lg text-xs">📅 發起 60 分鐘線下見面邀請</button>
+        </div>
+        <div id="chatMessages" class="h-80 overflow-y-auto p-4 space-y-3 bg-gray-50"></div>
+        <div class="p-3 border-t flex gap-2">
+            <input id="chatInput" type="text" class="flex-1 border border-gray-300 rounded-xl px-4 py-2 text-sm" placeholder="輸入私人訊息..." onkeypress="if(event.key==='Enter') sendMessage()">
+            <button type="button" onclick="sendMessage()" class="btn-primary px-5 py-2 rounded-xl text-sm font-medium">發送</button>
+        </div>
+    </section>
+</main>
+
+<script>
+const SUPABASE_URL = 'https://kvicwvqjrfygnvqrzhah.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_f0zl8u-g5aUnvODo_UoQlg_Io7dRsA3';
+const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const DOMAINS = [
+    { id:'CAMPUS', icon:'🎓', name:'校園與學術探索館', circles:[
+        {code:'UNI_ROOKIE',name:'校園戀愛新手村'},{code:'GRAD_RESEARCH',name:'碩博學術研究深水區'},
+        {code:'OVERSEAS_RETURN',name:'海外留學歸國組'},{code:'CAMPUS_CLUB',name:'跨校社團才藝圈'}]},
+    { id:'TECH', icon:'💻', name:'科技數位與工程館', circles:[
+        {code:'TECH_DEV',name:'科技爆肝研發圈'},{code:'AI_PRODUCT',name:'AI數據與產品設計圈'},
+        {code:'ECOM_MARKETING',name:'網路電商數位行銷圈'},{code:'MFG_ENG',name:'硬體製造品保工程圈'}]},
+    { id:'MED', icon:'🏥', name:'醫護健康與守護者館', circles:[
+        {code:'MED_SHIFT',name:'輪班制白衣天使'},{code:'DOC_THERAPY',name:'醫師與心理治療專業圈'},
+        {code:'HERO_GUARD',name:'警消軍職守護者'},{code:'SOCIAL_CARE',name:'社工與照護助人工作者'}]},
+    { id:'BIZ', icon:'💼', name:'商務金融與體制菁英館', circles:[
+        {code:'BIZ_ELITE',name:'高壓商務與房產業務圈'},{code:'LAW_FINANCE',name:'金融投資財會法務圈'},
+        {code:'PUBLIC_STABLE',name:'穩定體制安全感圈'},{code:'FRESH_GRAD',name:'剛出社會職場新鮮人'}]},
+    { id:'NIGHT', icon:'🌙', name:'特殊作息與日夜時差館', circles:[
+        {code:'NIGHT_OWL',name:'深夜微光大夜班族'},{code:'BAR_DINING',name:'餐飲調酒夜生活職人'},
+        {code:'WEEKDAY_OFF',name:'平日排休服務與美業圈'},{code:'AVIATION_NOMAD',name:'跨時區移動遠端遊牧族'}]},
+    { id:'CREATIVE', icon:'🎨', name:'創意美學與職人手作館', circles:[
+        {code:'CREATIVE_SOUL',name:'創意設計視覺藝術圈'},{code:'CRAFT_MASTER',name:'甜點烘焙精品咖啡職人'},
+        {code:'CREATOR_MEDIA',name:'自媒體影音內容創作者'},{code:'AUTO_CRAFT',name:'汽車工藝硬派手作職人'}]},
+    { id:'ACG', icon:'🎮', name:'二次元與次文化同好館', circles:[
+        {code:'ACG_CORE',name:'硬核動漫電競玩家圈'},{code:'COS_DOUJIN',name:'Cosplay與同人創作圈'},
+        {code:'BOARD_LARP',name:'桌遊劇本殺密室逃脫圈'},{code:'INDIE_MUSIC',name:'獨立樂團音樂祭聽團仔'}]},
+    { id:'TRANSITION', icon:'🍃', name:'無業休養與人生轉場館', circles:[
+        {code:'GAP_RECHARGE',name:'待業轉職Gap Year充電圈'},{code:'FULLTIME_EXAM',name:'全職國考公職留學備考戰友'},
+        {code:'FIRE_CHILL',name:'自由接案被動收入躺平族'},{code:'CARE_HEAL',name:'家庭照護內向療癒避風港'}]},
+    { id:'SENIOR', icon:'🍷', name:'銀髮樂齡與熟齡人生館', circles:[
+        {code:'SENIOR_GOLD',name:'樂齡黃昏青春圈'},{code:'SECOND_SPRING',name:'熟齡第二春探索組'},
+        {code:'RETIRED_PRO',name:'退休職人公教榮退圈'},{code:'DINK_FREE',name:'頂客族不婚不生主義圈'}]}
 ];
-        let currentUser = null, currentProfile = null, activeMatchId = null;
-        function renderCircleOptions() {
-            const html = '<option value="">—— 請選擇生活圈層 ——</option>' + CIRCLES_DATA.map(c => `<option value="${c.code}">【${c.group}】${c.name}</option>`).join('');
-            document.getElementById('circleSelect').innerHTML = html;
-            document.getElementById('oauthCircleSelect').innerHTML = html;
-            const demoCards = [
-                { name: '校園戀愛新手村', desc: '成年母胎單身與大學生專屬，話題引導不尷尬' },
-                { name: '硬核二次元同好圈', desc: '尋找懂你本命作品與遊戲的靈魂戰友' },
-                { name: '科技爆肝研發圈', desc: '下班 2 小時精準配對，同作息無壓力交流' },
-                { name: '樂齡黃昏青春圈', desc: '退休生活不孤單，尋找一起爬山喝茶的老伴摯友' }
-            ];
-            document.getElementById('demoGrid').innerHTML = demoCards.map(d => `<div class="role-card text-center"><h3 class="font-bold text-lg text-emerald-800 mb-2">${d.name}</h3><p class="text-sm text-gray-600 mb-3">${d.desc}</p><span class="badge-quota">🛂 免費見面護照：3 次</span></div>`).join('');
-        }
-        function showAuth(mode) {
-            document.getElementById('authMode').value = mode;
-            document.getElementById('authTitle').textContent = mode === 'login' ? '登入帳號' : '註冊新帳號';
-            document.getElementById('submitBtnText').textContent = mode === 'login' ? '立即登入' : '立即註冊';
-            document.getElementById('toggleAuthBtn').textContent = mode === 'login' ? '還不是會員？立即註冊' : '已有帳號？立即登入';
-            document.getElementById('nicknameGroup').style.display = mode === 'login' ? 'none' : 'block';
-            document.getElementById('confirmPwdGroup').style.display = mode === 'login' ? 'none' : 'block';
-            document.getElementById('circleGroup').style.display = mode === 'login' ? 'none' : 'block';
-            document.getElementById('authModal').classList.remove('hidden');
-        }
-        function closeAuth() { document.getElementById('authModal').classList.add('hidden'); }
-        function toggleAuthMode() { showAuth(document.getElementById('authMode').value === 'login' ? 'signup' : 'login'); }
-        async function onGoogleLogin() {
-            const { error } = await sbClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: 'https://taichung-ai-dev.github.io/taichung-dating-mvp/' } });
-            if (error) alert('Google 登入錯誤：' + error.message);
-        }
-        async function onFacebookLogin() {
-            const { error } = await sbClient.auth.signInWithOAuth({ provider: 'facebook', options: { redirectTo: 'https://taichung-ai-dev.github.io/taichung-dating-mvp/' } });
-            if (error) alert('Facebook 登入錯誤：' + error.message);
-        }async function onAuthSubmit(e) {
-            e.preventDefault();
-            const mode = document.getElementById('authMode').value;
-            const email = document.getElementById('email').value.trim();
-            const password = document.getElementById('password').value;
-            if (mode === 'signup') {
-                const nickname = document.getElementById('nicknameInput').value.trim();
-                const confirmPwd = document.getElementById('passwordConfirm').value;
-                const circle = document.getElementById('circleSelect').value;
-                if (!nickname) return alert('請輸入暱稱');
-                if (password !== confirmPwd) return alert('兩次密碼輸入不一致！');
-                if (!circle) return alert('請選擇生活圈層！');
-                const { data, error } = await sbClient.auth.signUp({ email, password });
-                if (error) return alert('註冊錯誤：' + error.message);
-                if (data.user) {
-                    await sbClient.from('users_profile').insert({ id: data.user.id, nickname: nickname, home_circle: circle, free_meet_quota: 3 });
-                    closeAuth();
-                    await initUserSession();
-                }
-            } else {
-                const { error } = await sbClient.auth.signInWithPassword({ email, password });
-                if (error) return alert('登入錯誤：' + error.message);
-                closeAuth();
-                await initUserSession();
-            }
-        }
-        async function initUserSession() {
-            const { data: { session } } = await sbClient.auth.getSession();
-            if (!session) return;
-            currentUser = session.user;
-            const { data: profile } = await sbClient.from('users_profile').select('*').eq('id', currentUser.id).single();
-            if (!profile) { document.getElementById('circleSelectModal').classList.remove('hidden'); }
-            else { currentProfile = profile; showDashboard(); }
-        }
-        async function confirmOAuthCircle() {
-            const circle = document.getElementById('oauthCircleSelect').value;
-            if (!circle) return alert('請先選擇一個生活圈層');
-            const nickname = currentUser.user_metadata?.full_name || currentUser.email.split('@');
-            const { error } = await sbClient.from('users_profile').insert({ id: currentUser.id, nickname: nickname, avatar_url: currentUser.user_metadata?.avatar_url || '', home_circle: circle, free_meet_quota: 3 });
-            if (error) return alert('建檔錯誤：' + error.message);
-            document.getElementById('circleSelectModal').classList.add('hidden');
+const ALL_CIRCLES = DOMAINS.flatMap(d => d.circles.map(c => ({code:c.code,name:c.name,domain:d.id,domainName:d.name,icon:d.icon})));
+
+let currentUser=null, currentProfile=null, activeMatchId=null, currentSection='explore', msgChannel=null;
+
+function clearUrlParams(){ try{ window.history.replaceState({}, document.title, window.location.pathname); }catch(e){} }
+
+function renderNineGrid(){
+    document.getElementById('nineGrid').innerHTML = DOMAINS.map(d =>
+        `<div class="role-card cursor-pointer text-center" onclick="expandDomain('${d.id}')">
+            <div class="text-3xl mb-2">${d.icon}</div>
+            <h3 class="font-bold text-emerald-800">${d.name}</h3>
+            <p class="text-xs text-gray-500 mt-2">${d.circles.length} 個圈層</p>
+        </div>`).join('');
+}
+function expandDomain(id){
+    const d = DOMAINS.find(x => x.id === id); if(!d) return;
+    document.getElementById('domainCircleTitle').textContent = d.icon + ' ' + d.name + ' — 選擇圈層';
+    document.getElementById('domainCircleList').innerHTML = d.circles.map(c =>
+        `<button type="button" onclick="selectCircle('${c.code}')" class="px-4 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm hover:bg-emerald-100">${c.name} <span class="text-gray-400 text-xs">${c.code}</span></button>`).join('');
+    const panel = document.getElementById('domainCirclePanel');
+    panel.classList.remove('hidden');
+    panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function selectCircle(code){
+    const c = ALL_CIRCLES.find(x => x.code === code); if(!c) return;
+    const ds = document.getElementById('domainSelect');
+    ds.value = c.domain;
+    onDomainChange('circleSelect');
+    document.getElementById('circleSelect').value = code;
+    showAuth('signup');
+}
+function renderDomainOptions(){
+    const opts = '<option value="">—— 請選擇 9 大領域 ——</option>' + DOMAINS.map(d => `<option value="${d.id}">${d.icon} ${d.name}</option>`).join('');
+    document.getElementById('domainSelect').innerHTML = opts;
+    document.getElementById('oauthDomainSelect').innerHTML = opts;
+    document.getElementById('circleSelect').innerHTML = '<option value="">—— 請先選擇領域 ——</option>';
+    document.getElementById('oauthCircleSelect').innerHTML = '<option value="">—— 請先選擇領域 ——</option>';
+}
+function onDomainChange(targetSelectId){
+    const domainId = (targetSelectId === 'circleSelect') ? document.getElementById('domainSelect').value : document.getElementById('oauthDomainSelect').value;
+    const d = DOMAINS.find(x => x.id === domainId);
+    const sub = document.getElementById(targetSelectId);
+    if(!d){ sub.innerHTML = '<option value="">—— 請先選擇領域 ——</option>'; return; }
+    sub.innerHTML = '<option value="">—— 請選擇圈層 ——</option>' + d.circles.map(c => `<option value="${c.code}">${c.name}</option>`).join('');
+}
+
+function showAuth(mode){
+    document.getElementById('authMode').value = mode;
+    document.getElementById('authTitle').textContent = mode === 'login' ? '登入帳號' : '註冊新帳號';
+    document.getElementById('submitBtnText').textContent = mode === 'login' ? '立即登入' : '立即註冊';
+    document.getElementById('toggleAuthBtn').textContent = mode === 'login' ? '還不是會員？立即註冊' : '已有帳號？立即登入';
+    document.getElementById('nicknameGroup').style.display = mode === 'login' ? 'none' : 'block';
+    document.getElementById('confirmPwdGroup').style.display = mode === 'login' ? 'none' : 'block';
+    document.getElementById('circleGroup').style.display = mode === 'login' ? 'none' : 'block';
+    document.getElementById('authModal').classList.remove('hidden');
+}
+function closeAuth(){ document.getElementById('authModal').classList.add('hidden'); }
+function toggleAuthMode(){ showAuth(document.getElementById('authMode').value === 'login' ? 'signup' : 'login'); }
+async function onGoogleLogin(){
+    const { error } = await sbClient.auth.signInWithOAuth({ provider:'google', options:{ redirectTo:'https://taichung-ai-dev.github.io/taichung-dating-mvp/' } });
+    if(error) alert('Google 登入錯誤：' + error.message);
+}
+async function onFacebookLogin(){
+    const { error } = await sbClient.auth.signInWithOAuth({ provider:'facebook', options:{ redirectTo:'https://taichung-ai-dev.github.io/taichung-dating-mvp/' } });
+    if(error) alert('Facebook 登入錯誤：' + error.message);
+}
+async function onAuthSubmit(e){
+    e.preventDefault();
+    const mode = document.getElementById('authMode').value;
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    if(mode === 'signup'){
+        const nickname = document.getElementById('nicknameInput').value.trim();
+        const confirmPwd = document.getElementById('passwordConfirm').value;
+        const circle = document.getElementById('circleSelect').value;
+        if(!nickname) return alert('請輸入暱稱');
+        if(password !== confirmPwd) return alert('兩次密碼輸入不一致！');
+        if(!circle) return alert('請選擇生活領域與圈層！');
+        const { data, error } = await sbClient.auth.signUp({ email, password });
+        if(error) return alert('註冊錯誤：' + error.message);
+        if(data.user){
+            await sbClient.from('users_profile').insert({ id:data.user.id, nickname:nickname, home_circle:circle, free_meet_quota:3 });
+            closeAuth();
             await initUserSession();
         }
-        function showDashboard() {
-            window.history.replaceState({}, document.title, window.location.pathname);
-            document.getElementById('guestView').classList.add('hidden');
-            document.getElementById('appView').classList.remove('hidden');
-            document.getElementById('navGuest').classList.add('hidden');
-            document.getElementById('navUser').classList.remove('hidden');
-            const cObj = CIRCLES_DATA.find(c => c.code === currentProfile.home_circle);
-            document.getElementById('memberNickname').textContent = currentProfile.nickname;
-            document.getElementById('memberCircle').textContent = cObj ? cObj.name : currentProfile.home_circle;
-            document.getElementById('navUserBadge').textContent = `🛂 見面護照：${currentProfile.free_meet_quota ?? 3} 次`;
-            if (currentProfile.avatar_url) document.getElementById('avatarPreview').src = currentProfile.avatar_url;
-            loadProfiles(); loadPosts();
-            // 監聽私訊紅點
-            sbClient.channel('global-chat-watch').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'private_messages' }, (payload) => {
-                if (payload.new && payload.new.sender_id !== currentUser.id) {
-                    document.getElementById('chatUnreadDot').classList.remove('hidden');
-                }
-            }).subscribe();
-        }
-        async function doLogout() { await sbClient.auth.signOut(); location.reload(); }
-        function switchSection(sec) {
-            ['sectionExplore', 'sectionPosts', 'sectionChat'].forEach(id => document.getElementById(id).classList.add('hidden'));
-            if (sec === 'explore') document.getElementById('sectionExplore').classList.remove('hidden');
-            if (sec === 'posts') { document.getElementById('sectionPosts').classList.remove('hidden'); loadPosts(); }
-            if (sec === 'chat') {
-                document.getElementById('sectionChat').classList.remove('hidden');
-                document.getElementById('chatUnreadDot').classList.add('hidden');
-            }
-        }
-        async function loadProfiles() {
-            const { data: users } = await sbClient.from('users_profile').select('*').neq('id', currentUser.id).limit(20);
-            const grid = document.getElementById('profileGrid');
-            if (!users || users.length === 0) { grid.innerHTML = `<div class="col-span-3 bg-white p-8 rounded-2xl text-center text-gray-500">目前圈層正在集結首批種子成員，快去「圈層動態牆」發布第一則動態吧！</div>`; return; }
-            grid.innerHTML = users.map(u => `<div class="role-card flex flex-col justify-between"><div><h3 class="font-bold text-lg text-gray-800">${u.nickname}</h3><p class="text-xs text-emerald-600 font-medium mt-1">${u.home_circle}</p><div class="mt-2"><span class="badge-quota">🛂 見面護照：${u.free_meet_quota ?? 3}</span></div></div><button type="button" onclick="openChatWith('${u.id}', '${u.nickname}')" class="mt-4 w-full btn-primary py-2 rounded-lg text-sm font-medium">💬 私人對話</button></div>`).join('');
-        }
-        async function openChatWith(partnerId, partnerName) {
-            switchSection('chat');
-            document.getElementById('chatTitle').textContent = `💬 與 ${partnerName} 的私人聊天室`;
-            const [uA, uB] = [currentUser.id, partnerId].sort();
-            let { data: match } = await sbClient.from('matches_and_meets').select('*').eq('user_a', uA).eq('user_b', uB).single();
-            if (!match) { const { data: created } = await sbClient.from('matches_and_meets').insert({ user_a: uA, user_b: uB }).select().single(); match = created; }
-            activeMatchId = match.match_id;
-            loadMessages();
-            sbClient.channel('room-' + activeMatchId).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'private_messages', filter: `match_id=eq.${activeMatchId}` }, () => loadMessages()).subscribe();
-        }
-        async function loadMessages() {
-            if (!activeMatchId) return;
-            const { data: msgs } = await sbClient.from('private_messages').select('*').eq('match_id', activeMatchId).order('created_at', { ascending: true });
-            const box = document.getElementById('chatMessages');
-            box.innerHTML = (msgs || []).map(m => `<div class="flex ${m.sender_id === currentUser.id ? 'justify-end' : 'justify-start'}"><div class="max-w-xs px-4 py-2 rounded-2xl text-sm ${m.sender_id === currentUser.id ? 'bg-emerald-600 text-white' : 'bg-white border text-gray-800'}">${m.content}</div></div>`).join('');
-            box.scrollTop = box.scrollHeight;
-        }
-        async function sendMessage() {
-            const input = document.getElementById('chatInput');
-            const text = input.value.trim();
-            if (!text || !activeMatchId) return;
-            input.value = '';
-            await sbClient.from('private_messages').insert({ match_id: activeMatchId, sender_id: currentUser.id, content: text });
-            loadMessages();
-        }
-        async function sendMeetInvite() {
-            if (!activeMatchId) return alert('請先選擇聊天對象');
-            await sbClient.from('private_messages').insert({ match_id: activeMatchId, sender_id: currentUser.id, message_type: 'MEET_INVITE', content: '📅 【免費見面護照邀約】想邀請你這週末喝杯咖啡聊聊天（60 分鐘輕鬆見面），你方便嗎？' });
-            loadMessages();
-        }
-        async function createPost() {
-            const content = document.getElementById('postInput').value.trim();
-            if (!content) return;
-            await sbClient.from('moments_posts').insert({ author_id: currentUser.id, circle_code: currentProfile.home_circle, content_text: content });
-            document.getElementById('postInput').value = '';
-            loadPosts();
-        }
-        async function loadPosts() {
-            const { data: posts } = await sbClient.from('moments_posts').select('*, users_profile(nickname)').order('created_at', { ascending: false }).limit(20);
-            const list = document.getElementById('postsList');
-            list.innerHTML = (posts || []).map(p => `<div class="bg-white p-5 rounded-2xl shadow-sm"><div class="flex justify-between items-center mb-2"><span class="font-bold text-emerald-700">${p.users_profile?.nickname || '圈友'}</span><span class="text-xs text-gray-400">${p.circle_code}</span></div><p class="text-gray-700 text-sm whitespace-pre-line">${p.content_text}</p></div>`).join('');
-        }
-        renderCircleOptions();
-        initUserSession();
-    
-        // ---------- 產生 9 大領域九宮格卡片 ----------
-        function renderDomainGrid() {
-            const grid = document.getElementById('domainGrid');
-            grid.innerHTML = '';
-            const domainLabels = ['校園與學術探索館','科技數位與工程館','醫護健康與守護者館','商務金融與體制菁英館',
-                '特殊作息與日夜時差館','創意美學與職人手作館','二次元與次文化同好館','無業休養與人生轉場館','銀髮樂齡與熟齡人生館'];
-            const domainCodes = [
-                'UNI_ROOKIE', 'GRAD_RESEARCH', 'OVERSEAS_RETURN', 'CAMPUS_CLUB',
-                'TECH_DEV', 'AI_PRODUCT', 'ECOM_MARKETING', 'MFG_ENG',
-                'MED_SHIFT', 'DOC_THERAPY', 'HERO_GUARD', 'SOCIAL_CARE',
-                'BIZ_ELITE', 'LAW_FINANCE', 'PUBLIC_STABLE', 'FRESH_GRAD',
-                'NIGHT_OWL', 'BAR_DINING', 'WEEKDAY_OFF', 'AVIATION_NOMAD',
-                'CREATIVE_SOUL', 'CRAFT_MASTER', 'CREATOR_MEDIA', 'AUTO_CRAFT',
-                'ACG_CORE', 'COS_DOUJIN', 'BOARD_LARP', 'INDIE_MUSIC',
-                'GAP_RECHARGE', 'FULLTIME_EXAM', 'FIRE_CHILL', 'CARE_HEAL',
-                'SENIOR_GOLD', 'SECOND_SPRING', 'RETIRED_PRO', 'DINK_FREE'
-            ];
-            domainLabels.forEach((label, idx) => {
-                const code = domainCodes[idx];
-                const card = document.createElement('div');
-                card.className = 'domain-card';
-                card.innerHTML = `<div class="text-lg font-bold text-emerald-800 mb-2">${label}</div>`;
-                card.onclick = () => showDomainSubButtons(code);
-                grid.appendChild(card);
-            });
-        }
-
-        // 點選領域後，顯示下方 4 個圈層按鈕
-        function showDomainSubButtons(domainCode) {
-            document.querySelectorAll('.sub-buttons').forEach(el => el.remove());
-            const codes = CIRCLES_DATA.filter(c => c.group === DOMAIN_NAMES[domainCode] || (c.group && DOMAIN_NAMES.some(k=>k===c.group))).map(c => c.code);
-            const container = document.createElement('div');
-            container.className = 'sub-buttons';
-            (codes.slice(0,4)).forEach(c => {
-                const btn = document.createElement('button');
-                btn.className = 'sub-btn';
-                btn.textContent = CIRCLES_DATA.find(x => x.code === c)?.name || c;
-                btn.onclick = () => openRegisterWithCircle(c);
-                container.appendChild(btn);
-            });
-            const chatBtn = document.querySelector('button[onclick="switchSection(\'chat\')"]');
-            if (chatBtn) {
-                chatBtn.parentNode.appendChild(container);
-            } else {
-                document.querySelector('.flex.flex-wrap.gap-2').appendChild(container);
-            }
-        }
-
-        // 開啟註冊彈窗並預選圈層
-        function openRegisterWithCircle(circleCode) {
-            document.getElementById('authMode').value = 'signup';
-            showAuth('signup');
-            const circleSelect = document.getElementById('circleSelect');
-            for (let opt of circleSelect.options) {
-                if (opt.value === circleCode) { opt.selected = true; break; }
-            }
-        }
-
-        // ---------- 產生 domain 下拉選單選項 ----------
-        function populateDomainSelect() {
-            const domainSelect = document.getElementById('domainSelect');
-            const oauthDomainSelect = document.getElementById('oauthDomainSelect');
-            domainSelect.innerHTML = '';
-            oauthDomainSelect.innerHTML = '';
-            const seen = new Set();
-            CIRCLES_DATA.forEach(c => {
-                if (!seen.has(c.group)) {
-                    seen.add(c.group);
-                    const opt = document.createElement('option');
-                    opt.value = c.code;
-                    opt.textContent = c.group;
-                    domainSelect.appendChild(opt);
-                    const oopt = opt.cloneNode(true);
-                    oauthDomainSelect.appendChild(oopt);
-                }
-            });
-        }
-
-        // 當 domain 變更時，更新 circle 下拉選單
-        function updateCircleSelect() {
-            const domainVal = document.getElementById('domainSelect').value;
-            const circleSelect = document.getElementById('circleSelect');
-            circleSelect.innerHTML = '<option value="">—— 請選擇圈層 ——</option>';
-            if (!domainVal) return;
-            const groupMap = {
-                '校園與學術探索館': ['UNI_ROOKIE','GRAD_RESEARCH','OVERSEAS_RETURN','CAMPUS_CLUB'],
-                '科技數位與工程館': ['TECH_DEV','AI_PRODUCT','ECOM_MARKETING','MFG_ENG'],
-                '醫護健康與守護者館': ['MED_SHIFT','DOC_THERAPY','HERO_GUARD','SOCIAL_CARE'],
-                '商務金融與體制菁英館': ['BIZ_ELITE','LAW_FINANCE','PUBLIC_STABLE','FRESH_GRAD'],
-                '特殊作息與日夜時差館': ['NIGHT_OWL','BAR_DINING','WEEKDAY_OFF','AVIATION_NOMAD'],
-                '創意美學與職人手作館': ['CREATIVE_SOUL','CRAFT_MASTER','CREATOR_MEDIA','AUTO_CRAFT'],
-                '二次元與次文化同好館': ['ACG_CORE','COS_DOUJIN','BOARD_LARP','INDIE_MUSIC'],
-                '無業休養與人生轉場館': ['GAP_RECHARGE','FULLTIME_EXAM','FIRE_CHILL','CARE_HEAL'],
-                '銀髮樂齡與熟齡人生館': ['SENIOR_GOLD','SECOND_SPRING','RETIRED_PRO','DINK_FREE']
-            };
-            const group = document.querySelector('#domainSelect option:checked')?.textContent || '';
-            const codes = groupMap[group] || [];
-            codes.forEach(c => {
-                const opt = document.createElement('option');
-                opt.value = c;
-                opt.textContent = CIRCLES_DATA.find(x => x.code === c)?.name || c;
-                circleSelect.appendChild(opt);
-            });
-        }
-
-        // ---------- 產生 circle 下拉選單 (oauth) ----------
-        function populateOracleCircleSelect() {
-            const oauthCircleSelect = document.getElementById('oauthCircleSelect');
-            oauthCircleSelect.innerHTML = '<option value="">—— 請選擇圈層 ——</option>';
-            CIRCLES_DATA.forEach(c => {
-                const opt = document.createElement('option');
-                opt.value = c.code;
-                opt.textContent = `${c.group ? '[' + c.group + ']' : ''}${c.name}`;
-                oauthCircleSelect.appendChild(opt);
-            });
-        }
-
-        // 在 authForm 中顯示/隱藏 domain 下拉
-        // (already handled by showAuth function)
-
-        // 初始化：渲染九宮格、填入下拉選單
-        renderDomainGrid();
-        populateDomainSelect();
-        // domain 變更時更新 circle
-        document.getElementById('domainSelect').addEventListener('change', updateCircleSelect);
-        // oauth 圈層選單
-        populateOracleCircleSelect();
-    
+    }else{
+        const { error } = await sbClient.auth.signInWithPassword({ email, password });
+        if(error) return alert('登入錯誤：' + error.message);
+        closeAuth();
+        await initUserSession();
+    }
+}
+async function initUserSession(){
+    const { data:{ session } } = await sbClient.auth.getSession();
+    if(!session) return;
+    clearUrlParams();
+    currentUser = session.user;
+    const { data:profile } = await sbClient.from('users_profile').select('*').eq('id', currentUser.id).single();
+    if(!profile){ document.getElementById('circleSelectModal').classList.remove('hidden'); }
+    else{ currentProfile = profile; showDashboard(); }
+}
+async function confirmOAuthCircle(){
+    const circle = document.getElementById('oauthCircleSelect').value;
+    if(!circle) return alert('請先選擇生活領域與圈層');
+    const nickname = currentUser.user_metadata?.full_name || currentUser.email.split('@')[0];
+    const { error } = await sbClient.from('users_profile').insert({ id:currentUser.id, nickname:nickname, avatar_url:currentUser.user_metadata?.avatar_url || '', home_circle:circle, free_meet_quota:3 });
+    if(error) return alert('建檔錯誤：' + error.message);
+    document.getElementById('circleSelectModal').classList.add('hidden');
+    clearUrlParams();
+    await initUserSession();
+}
+function showDashboard(){
+    document.getElementById('guestView').classList.add('hidden');
+    document.getElementById('appView').classList.remove('hidden');
+    document.getElementById('navGuest').classList.add('hidden');
+    document.getElementById('navUser').classList.remove('hidden');
+    const cObj = ALL_CIRCLES.find(c => c.code === currentProfile.home_circle);
+    document.getElementById('memberNickname').textContent = currentProfile.nickname;
+    document.getElementById('memberCircle').textContent = cObj ? (cObj.icon + ' ' + cObj.name + '（' + cObj.domainName + '）') : currentProfile.home_circle;
+    document.getElementById('navUserBadge').textContent = `🛂 見面護照：${currentProfile.free_meet_quota ?? 3} 次`;
+    if(currentProfile.avatar_url) document.getElementById('avatarPreview').src = currentProfile.avatar_url;
+    setupGlobalMessageListener();
+    loadProfiles(); loadPosts();
+}
+async function doLogout(){ await sbClient.auth.signOut(); location.reload(); }
+function switchSection(sec){
+    currentSection = sec;
+    ['sectionExplore','sectionPosts','sectionChat'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    if(sec === 'explore') document.getElementById('sectionExplore').classList.remove('hidden');
+    if(sec === 'posts'){ document.getElementById('sectionPosts').classList.remove('hidden'); loadPosts(); }
+    if(sec === 'chat'){ document.getElementById('sectionChat').classList.remove('hidden'); clearUnreadBadge(); }
+}
+function showUnreadBadge(){ document.getElementById('chatUnreadBadge').classList.remove('hidden'); }
+function clearUnreadBadge(){ document.getElementById('chatUnreadBadge').classList.add('hidden'); }
+function setupGlobalMessageListener(){
+    if(!currentUser || msgChannel) return;
+    msgChannel = sbClient.channel('global-private-messages')
+        .on('postgres_changes', { event:'INSERT', schema:'public', table:'private_messages' }, payload => {
+            const m = payload.new;
+            if(m && m.sender_id && m.sender_id !== currentUser.id && currentSection !== 'chat') showUnreadBadge();
+        })
+        .subscribe();
+}
+async function loadProfiles(){
+    const { data:users } = await sbClient.from('users_profile').select('*').neq('id', currentUser.id).limit(20);
+    const grid = document.getElementById('profileGrid');
+    if(!users || users.length === 0){ grid.innerHTML = `<div class="col-span-3 bg-white p-8 rounded-2xl text-center text-gray-500">目前圈層正在集結首批種子成員，快去「圈層動態牆」發布第一則動態吧！</div>`; return; }
+    grid.innerHTML = users.map(u => `<div class="role-card flex flex-col justify-between"><div><h3 class="font-bold text-lg text-gray-800">${u.nickname}</h3><p class="text-xs text-emerald-600 font-medium mt-1">${u.home_circle}</p><div class="mt-2"><span class="badge-quota">🛂 見面護照：${u.free_meet_quota ?? 3}</span></div></div><button type="button" onclick="openChatWith('${u.id}', '${u.nickname}')" class="mt-4 w-full btn-primary py-2 rounded-lg text-sm font-medium">💬 私人對話</button></div>`).join('');
+}
+async function openChatWith(partnerId, partnerName){
+    switchSection('chat');
+    document.getElementById('chatTitle').textContent = `💬 與 ${partnerName} 的私人聊天室`;
+    const [uA, uB] = [currentUser.id, partnerId].sort();
+    let { data:match } = await sbClient.from('matches_and_meets').select('*').eq('user_a', uA).eq('user_b', uB).single();
+    if(!match){ const { data:created } = await sbClient.from('matches_and_meets').insert({ user_a:uA, user_b:uB }).select().single(); match = created; }
+    activeMatchId = match.match_id;
+    loadMessages();
+    sbClient.channel('room-' + activeMatchId).on('postgres_changes', { event:'INSERT', schema:'public', table:'private_messages', filter:`match_id=eq.${activeMatchId}` }, () => loadMessages()).subscribe();
+}
+async function loadMessages(){
+    if(!activeMatchId) return;
+    const { data:msgs } = await sbClient.from('private_messages').select('*').eq('match_id', activeMatchId).order('created_at', { ascending:true });
+    const box = document.getElementById('chatMessages');
+    box.innerHTML = (msgs || []).map(m => `<div class="flex ${m.sender_id === currentUser.id ? 'justify-end' : 'justify-start'}"><div class="max-w-xs px-4 py-2 rounded-2xl text-sm ${m.sender_id === currentUser.id ? 'bg-emerald-600 text-white' : 'bg-white border text-gray-800'}">${m.content}</div></div>`).join('');
+    box.scrollTop = box.scrollHeight;
+}
+async function sendMessage(){
+    const input = document.getElementById('chatInput');
+    const text = input.value.trim();
+    if(!text || !activeMatchId) return;
+    input.value = '';
+    await sbClient.from('private_messages').insert({ match_id:activeMatchId, sender_id:currentUser.id, content:text });
+    loadMessages();
+}
+async function sendMeetInvite(){
+    if(!activeMatchId) return alert('請先選擇聊天對象');
+    await sbClient.from('private_messages').insert({ match_id:activeMatchId, sender_id:currentUser.id, message_type:'MEET_INVITE', content:'📅 【免費見面護照邀約】想邀請你這週末喝杯咖啡聊聊天（60 分鐘輕鬆見面），你方便嗎？' });
+    loadMessages();
+}
+async function createPost(){
+    const content = document.getElementById('postInput').value.trim();
+    if(!content) return;
+    await sbClient.from('moments_posts').insert({ author_id:currentUser.id, circle_code:currentProfile.home_circle, content_text:content });
+    document.getElementById('postInput').value = '';
+    loadPosts();
+}
+async function loadPosts(){
+    const { data:posts } = await sbClient.from('moments_posts').select('*, users_profile(nickname)').order('created_at', { ascending:false }).limit(20);
+    const list = document.getElementById('postsList');
+    list.innerHTML = (posts || []).map(p => `<div class="bg-white p-5 rounded-2xl shadow-sm"><div class="flex justify-between items-center mb-2"><span class="font-bold text-emerald-700">${p.users_profile?.nickname || '圈友'}</span><span class="text-xs text-gray-400">${p.circle_code}</span></div><p class="text-gray-700 text-sm whitespace-pre-line">${p.content_text}</p></div>`).join('');
+}
+renderNineGrid();
+renderDomainOptions();
+initUserSession();
+</script>
 </body>
 </html>
