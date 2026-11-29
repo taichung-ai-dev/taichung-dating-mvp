@@ -30,6 +30,8 @@
     .swipe-btn:active{transform:scale(.95);}
     .privacy-note{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:10px 14px;font-size:.85rem;}
     .matched-chip{display:inline-flex;align-items:center;gap:6px;background:#d1fae5;color:#065f46;border-radius:999px;padding:4px 12px;font-size:.8rem;font-weight:600;}
+    .locked-select{background:#f3f4f6 !important;color:#6b7280 !important;cursor:not-allowed;}
+    .lock-note{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:8px 12px;font-size:.8rem;}
 </style>
 </head>
 <body class="min-h-screen">
@@ -79,6 +81,7 @@
                 <input type="password" id="passwordConfirm" class="w-full border border-gray-300 rounded-lg px-4 py-2.5" placeholder="再次輸入密碼">
             </div>
             <div id="circleGroup">
+                <div id="circleLockNote" class="lock-note hidden mb-2">🔒 已由分身網址鎖定圈層，免選擇一秒直接加入</div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">① 選擇生活領域 *</label>
                 <select id="domainSelect" onchange="onDomainChange('circleSelect')" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 bg-white mb-2"></select>
                 <label class="block text-sm font-medium text-gray-700 mb-1">② 選擇所屬圈層 *</label>
@@ -96,6 +99,7 @@
     <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
         <h2 class="text-xl font-bold text-gray-800 mb-2">歡迎加入！請選擇您的生活圈層</h2>
         <p class="text-sm text-gray-500 mb-4">選擇後即完成個人檔案建立，並自動獲得 3 張免費見面護照</p>
+        <div id="oauthCircleLockNote" class="lock-note hidden mb-3">🔒 已由分身網址鎖定圈層，免選擇一秒直接加入</div>
         <label class="block text-sm font-medium text-gray-700 mb-1">① 選擇生活領域</label>
         <select id="oauthDomainSelect" onchange="onDomainChange('oauthCircleSelect')" class="w-full border border-gray-300 rounded-lg px-3 py-3 bg-white mb-3"></select>
         <label class="block text-sm font-medium text-gray-700 mb-1">② 選擇所屬圈層</label>
@@ -106,11 +110,19 @@
 
 <main id="guestView" class="max-w-6xl mx-auto px-4 py-12">
     <div class="text-center py-8">
-        <h1 class="text-4xl md:text-5xl font-bold text-emerald-800 mb-4">圈圈 CircleMatch</h1>
-        <p class="text-lg md:text-xl text-gray-600 mb-8">按職業、作息與生活品味分圈，遇見真正同頻的靈魂伴侶</p>
-        <button type="button" onclick="showAuth('signup')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-8 rounded-xl text-lg shadow-lg">立即免費加入圈圈</button>
+        <h1 id="guestTitle" class="text-4xl md:text-5xl font-bold text-emerald-800 mb-4">圈圈 CircleMatch</h1>
+        <p id="guestSubtitle" class="text-lg md:text-xl text-gray-600 mb-8">按職業、作息與生活品味分圈，遇見真正同頻的靈魂伴侶</p>
+        <button type="button" onclick="joinRoutedCircle()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-8 rounded-xl text-lg shadow-lg">立即免費加入圈圈</button>
     </div>
-    <div class="mt-10">
+    <div id="guestThemedPanel" class="hidden mt-10 text-center">
+        <div class="bg-white rounded-2xl shadow-sm p-8 max-w-2xl mx-auto">
+            <div id="guestThemedIcon" class="text-5xl mb-3"></div>
+            <h2 id="guestThemedName" class="text-2xl font-bold text-emerald-800 mb-2"></h2>
+            <p class="text-sm text-gray-500 mb-4">此分身首頁已為你鎖定圈層，點擊上方「立即免費加入圈圈」一秒加入</p>
+            <button type="button" onclick="window.location.href=window.location.pathname" class="text-sm text-emerald-600 hover:underline">🌌 返回九大領域主宇宙</button>
+        </div>
+    </div>
+    <div id="guestNineGridWrap" class="mt-10">
         <h2 class="text-2xl font-bold text-gray-800 mb-2">🏔️ 九大生活領域 × 36 天罡圈層</h2>
         <p class="text-sm text-gray-500 mb-6">點擊任一領域卡片，展開該領域專屬的 4 個圈層</p>
         <div id="nineGrid" class="nine-grid"></div>
@@ -206,11 +218,78 @@ const DOMAINS = [
 const ALL_CIRCLES = DOMAINS.flatMap(d => d.circles.map(c => ({code:c.code,name:c.name,domain:d.id,domainName:d.name,icon:d.icon})));
 
 let currentUser=null, currentProfile=null, activeMatchId=null, currentSection='swipe', msgChannel=null;
-let swipeDeck=[], swipeIndex=0, matchedIds=new Set();
+let swipeDeck=[], swipeIndex=0, matchedIds=new Set(), routedCircle=null;
 
 function clearUrlParams(){ try{ window.history.replaceState({}, document.title, window.location.pathname); }catch(e){} }
 function circleLabel(code){ const c = ALL_CIRCLES.find(x => x.code === code); return c ? (c.icon + ' ' + c.name) : (code || '未指定圈層'); }
 function avatarOf(u){ return u.avatar_url || ('https://api.dicebear.com/7.x/notionists/svg?seed=' + encodeURIComponent(u.id || u.nickname || 'User')); }
+
+/* ---------- 單一圈層網址分身術（URL Parameter Routing）---------- */
+function readRoutedCircle(){
+    const params = new URLSearchParams(window.location.search);
+    const c = (params.get('c') || '').trim().toUpperCase();
+    if(c && ALL_CIRCLES.some(x => x.code === c)){
+        routedCircle = c;
+        try{ sessionStorage.setItem('circleRoute', c); }catch(e){}
+    }else{
+        try{
+            const saved = (sessionStorage.getItem('circleRoute') || '').toUpperCase();
+            if(saved && ALL_CIRCLES.some(x => x.code === saved)) routedCircle = saved;
+        }catch(e){}
+    }
+}
+function applyRouteToHome(){
+    const titleEl = document.getElementById('guestTitle');
+    const subEl = document.getElementById('guestSubtitle');
+    const wrap = document.getElementById('guestNineGridWrap');
+    const themed = document.getElementById('guestThemedPanel');
+    const lockNote = document.getElementById('circleLockNote');
+    const oauthLock = document.getElementById('oauthCircleLockNote');
+    if(routedCircle){
+        const c = ALL_CIRCLES.find(x => x.code === routedCircle);
+        if(titleEl) titleEl.textContent = c.icon + ' ' + c.name + '｜專屬同頻生活圈';
+        if(subEl) subEl.textContent = '不問世俗標籤，只找作息與靈魂真正同頻的夥伴';
+        if(wrap) wrap.classList.add('hidden');
+        if(themed){
+            themed.classList.remove('hidden');
+            document.getElementById('guestThemedIcon').textContent = c.icon;
+            document.getElementById('guestThemedName').textContent = c.name + '（' + c.code + '）';
+        }
+        document.title = c.name + '｜圈圈 CircleMatch';
+        if(lockNote) lockNote.classList.remove('hidden');
+        if(oauthLock) oauthLock.classList.remove('hidden');
+    }else{
+        if(titleEl) titleEl.textContent = '圈圈 CircleMatch';
+        if(subEl) subEl.textContent = '按職業、作息與生活品味分圈，遇見真正同頻的靈魂伴侶';
+        if(wrap) wrap.classList.remove('hidden');
+        if(themed) themed.classList.add('hidden');
+        if(lockNote) lockNote.classList.add('hidden');
+        if(oauthLock) oauthLock.classList.add('hidden');
+    }
+}
+function preselectRoutedCircle(){
+    if(!routedCircle) return;
+    const c = ALL_CIRCLES.find(x => x.code === routedCircle);
+    if(!c) return;
+    const ds = document.getElementById('domainSelect');
+    if(ds){ ds.value = c.domain; ds.disabled = true; ds.classList.add('locked-select'); }
+    onDomainChange('circleSelect');
+    const cs = document.getElementById('circleSelect');
+    if(cs){ cs.value = c.code; cs.disabled = true; cs.classList.add('locked-select'); }
+    const ods = document.getElementById('oauthDomainSelect');
+    if(ods){ ods.value = c.domain; ods.disabled = true; ods.classList.add('locked-select'); }
+    onDomainChange('oauthCircleSelect');
+    const ocs = document.getElementById('oauthCircleSelect');
+    if(ocs){ ocs.value = c.code; ocs.disabled = true; ocs.classList.add('locked-select'); }
+}
+function unlockCircleSelects(){
+    ['domainSelect','circleSelect','oauthDomainSelect','oauthCircleSelect'].forEach(id => {
+        const el = document.getElementById(id);
+        if(el){ el.disabled = false; el.classList.remove('locked-select'); }
+    });
+}
+function routedCircleValue(fallback){ return routedCircle || fallback || ''; }
+function joinRoutedCircle(){ showAuth('signup'); }
 
 function renderNineGrid(){
     document.getElementById('nineGrid').innerHTML = DOMAINS.map(d =>
@@ -259,6 +338,7 @@ function showAuth(mode){
     document.getElementById('nicknameGroup').style.display = mode === 'login' ? 'none' : 'block';
     document.getElementById('confirmPwdGroup').style.display = mode === 'login' ? 'none' : 'block';
     document.getElementById('circleGroup').style.display = mode === 'login' ? 'none' : 'block';
+    if(routedCircle) preselectRoutedCircle(); else unlockCircleSelects();
     document.getElementById('authModal').classList.remove('hidden');
 }
 function closeAuth(){ document.getElementById('authModal').classList.add('hidden'); }
@@ -279,7 +359,7 @@ async function onAuthSubmit(e){
     if(mode === 'signup'){
         const nickname = document.getElementById('nicknameInput').value.trim();
         const confirmPwd = document.getElementById('passwordConfirm').value;
-        const circle = document.getElementById('circleSelect').value;
+        const circle = routedCircleValue(document.getElementById('circleSelect').value);
         if(!nickname) return alert('請輸入暱稱');
         if(password !== confirmPwd) return alert('兩次密碼輸入不一致！');
         if(!circle) return alert('請選擇生活領域與圈層！');
@@ -303,11 +383,22 @@ async function initUserSession(){
     clearUrlParams();
     currentUser = session.user;
     const { data:profile } = await sbClient.from('users_profile').select('*').eq('id', currentUser.id).single();
-    if(!profile){ document.getElementById('circleSelectModal').classList.remove('hidden'); }
+    if(!profile){
+        if(routedCircle){
+            const c = ALL_CIRCLES.find(x => x.code === routedCircle);
+            const ods = document.getElementById('oauthDomainSelect');
+            ods.value = c.domain; ods.disabled = true; ods.classList.add('locked-select');
+            onDomainChange('oauthCircleSelect');
+            const ocs = document.getElementById('oauthCircleSelect');
+            ocs.value = c.code; ocs.disabled = true; ocs.classList.add('locked-select');
+            document.getElementById('oauthCircleLockNote').classList.remove('hidden');
+        }
+        document.getElementById('circleSelectModal').classList.remove('hidden');
+    }
     else{ currentProfile = profile; await showDashboard(); }
 }
 async function confirmOAuthCircle(){
-    const circle = document.getElementById('oauthCircleSelect').value;
+    const circle = routedCircleValue(document.getElementById('oauthCircleSelect').value);
     if(!circle) return alert('請先選擇生活領域與圈層');
     const nickname = currentUser.user_metadata?.full_name || currentUser.email.split('@')[0];
     const { error } = await sbClient.from('users_profile').insert({ id:currentUser.id, nickname:nickname, avatar_url:currentUser.user_metadata?.avatar_url || '', home_circle:circle, free_meet_quota:3 });
@@ -511,6 +602,8 @@ async function loadPosts(){
 }
 renderNineGrid();
 renderDomainOptions();
+readRoutedCircle();
+applyRouteToHome();
 initUserSession();
 </script>
 </body>
