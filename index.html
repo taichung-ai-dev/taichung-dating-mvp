@@ -18,7 +18,15 @@
         .role-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:16px; }
         .role-card{ background:#fff; border-radius:16px; padding:16px; box-shadow:0 4px 16px rgba(0,0,0,.08); }
         .hidden{ display:none !important; }
-    </style>
+    
+/* 九宮格卡片樣式 */
+.domain-card{ background:#fff; border-radius:12px; padding:20px; text-align:center; cursor:pointer; transition:transform .2s; box-shadow:0 4px 12px rgba(0,0,0,.1); }
+.domain-card:hover{ transform:translateY(-4px); }
+.domain-card.selected{ border:2px solid #10b981; }
+.sub-buttons{ margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+.sub-btn{ background:#f3f4f6; color:#333; border-radius:20px; padding:6px 12px; font-size:.75rem; cursor:pointer; white-space:nowrap; }
+.sub-btn:hover{ background:#e5e7eb; }
+</style>
 </head>
 <body class="min-h-screen">
     <nav>
@@ -90,7 +98,8 @@
             <p class="text-lg md:text-xl text-gray-600 mb-8">按職業、作息與生活品味分圈，找到最懂你的人生戰友、靈魂伴侶與一生摯友</p>
             <button type="button" onclick="showAuth('signup')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-8 rounded-xl text-lg shadow-lg">立即免費加入圈圈</button>
         </div>
-        <div class="mt-8"><h2 class="text-2xl font-bold text-gray-800 mb-4">🏔️ 探索多元垂直生活圈層</h2><div id="demoGrid" class="role-grid"></div></div>
+        <!-- 九宮格：9 大生活領域 -->
+        <div id="domainGrid" class="grid grid-cols-3 gap-4 max-w-2xl mx-auto mt-6"></div>
     </main>
     <main id="appView" class="hidden max-w-6xl mx-auto px-4 py-8 space-y-6">
         <div class="bg-white rounded-2xl shadow-sm p-6 flex flex-wrap justify-between items-center gap-4">
@@ -128,37 +137,43 @@
         const SUPABASE_KEY = 'sb_publishable_f0zl8u-g5aUnvODo_UoQlg_Io7dRsA3';
         const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         const CIRCLES_DATA = [
-            { code: 'UNI_ROOKIE', group: '校園新手館', name: '校園戀愛新手村（大學生/研究生）' },
-            { code: 'GRAD_RESEARCH', group: '校園新手館', name: '碩博學術研究深水區' },
-            { code: 'FRESH_GRAD', group: '校園新手館', name: '剛出社會職場新鮮人' },
-            { code: 'OVERSEAS_RETURN', group: '校園新手館', name: '海外留學／打工度假歸國組' },
-            { code: 'TECH_DEV', group: '高壓精英館', name: '科技爆肝研發圈（工程師/IT）' },
-            { code: 'MED_SHIFT', group: '高壓精英館', name: '輪班制白衣天使（護理師/醫師/藥師）' },
-            { code: 'BIZ_ELITE', group: '高壓精英館', name: '七期／信義高壓商務戰隊' },
-            { code: 'PUBLIC_STABLE', group: '高壓精英館', name: '穩定體制安全感圈（公教/國營/銀行）' },
-            { code: 'LAW_FINANCE', group: '高壓精英館', name: '法律財會精算圈' },
-            { code: 'HERO_GUARD', group: '高壓精英館', name: '警消軍職守護者' },
-            { code: 'ACG_CORE', group: '生活共鳴館', name: '硬核二次元同好圈（動漫/電競/桌遊）' },
-            { code: 'PET_LOVERS', group: '生活共鳴館', name: '毛孩爸媽鏟屎官聯盟' },
-            { code: 'SIDE_HUSTLE', group: '生活共鳴館', name: '斜槓創業／副業投資圈' },
-            { code: 'MINIMALIST', group: '生活共鳴館', name: '低物欲／極簡斷捨離族' },
-            { code: 'MINDFUL_HEAL', group: '生活共鳴館', name: '身心靈與慢活療癒圈' },
-            { code: 'LIFE_RESTART', group: '生活共鳴館', name: '人生重啟慢熱族' },
-            { code: 'SENIOR_GOLD', group: '銀髮樂齡館', name: '樂齡黃昏青春圈（55歲以上退休族）' },
-            { code: 'SECOND_SPRING', group: '銀髮樂齡館', name: '熟齡第二春探索組（40-55歲）' },
-            { code: 'RETIRED_PRO', group: '銀髮樂齡館', name: '退休職人／公教榮退圈' },
-            { code: 'DINK_FREE', group: '銀髮樂齡館', name: '頂客族／不婚不生主義圈' },
-            { code: 'NIGHT_OWL', group: '特殊作息館', name: '深夜微光夜行者（餐飲/調酒/大夜班）' },
-            { code: 'AVIATION_TRAVEL', group: '特殊作息館', name: '移動人生飛航組（機師/空服/乘務）' },
-            { code: 'HSR_COMMUTER', group: '特殊作息館', name: '跨縣市高鐵通勤族' },
-            { code: 'DIGITAL_NOMAD', group: '特殊作息館', name: '自由接案／數位遊牧族' },
-            { code: 'POLAR_BEACON', group: '特殊作息館', name: '極地孤獨燈塔圈（跨國/極地科考）' },
-            { code: 'CREATIVE_SOUL', group: '創意職人館', name: '創意美學靈魂派（設計/攝影/藝術）' },
-            { code: 'BEAUTY_PRO', group: '創意職人館', name: '美業時尚職人圈（美髮/美甲/造型）' },
-            { code: 'CRAFT_MASTER', group: '創意職人館', name: '高專注職人手作圈（烘焙/咖啡/技師）' },
-            { code: 'FITNESS_OUTDOOR', group: '創意職人館', name: '運動健身／戶外玩家圈' },
-            { code: 'CREATOR_MEDIA', group: '創意職人館', name: '自媒體與內容創作者' }
-        ];
+    { code: 'UNI_ROOKIE', group: '校園與學術探索館', name: '校園戀愛新手村（大學生/研究生）' },
+    { code: 'GRAD_RESEARCH', group: '校園與學術探索館', name: '碩博學術研究深水區' },
+    { code: 'OVERSEAS_RETURN', group: '校園與學術探索館', name: '海外留學歸國組' },
+    { code: 'CAMPUS_CLUB', group: '校園與學術探索館', name: '跨校社團才藝圈' },
+    { code: 'TECH_DEV', group: '科技數位與工程館', name: '科技爆肝研發圈（工程師/IT）' },
+    { code: 'AI_PRODUCT', group: '科技數位與工程館', name: 'AI數據與產品設計圈' },
+    { code: 'ECOM_MARKETING', group: '科技數位與工程館', name: '網路電商數位行銷圈' },
+    { code: 'MFG_ENG', group: '科技數位與工程館', name: '硬體製造品保工程圈' },
+    { code: 'MED_SHIFT', group: '醫護健康與守護者館', name: '輪班制白衣天使' },
+    { code: 'DOC_THERAPY', group: '醫護健康與守護者館', name: '醫師與心理治療專業圈' },
+    { code: 'HERO_GUARD', group: '醫護健康與守護者館', name: '警消軍職守護者' },
+    { code: 'SOCIAL_CARE', group: '醫護健康與守護者館', name: '社工與照護助人工作者' },
+    { code: 'BIZ_ELITE', group: '商務金融與體制菁英館', name: '高壓商務與房產業務圈' },
+    { code: 'LAW_FINANCE', group: '商務金融與體制菁英館', name: '金融投資財會法務圈' },
+    { code: 'PUBLIC_STABLE', group: '商務金融與體制菁英館', name: '穩定體制安全感圈' },
+    { code: 'FRESH_GRAD', group: '商務金融與體制菁英館', name: '剛出社會職場新鮮人' },
+    { code: 'NIGHT_OWL', group: '特殊作息與日夜時差館', name: '深夜微光大夜班族' },
+    { code: 'BAR_DINING', group: '特殊作息與日夜時差館', name: '餐飲調酒夜生活職人' },
+    { code: 'WEEKDAY_OFF', group: '特殊作息與日夜時差館', name: '平日排休服務與美業圈' },
+    { code: 'AVIATION_NOMAD', group: '特殊作息與日夜時差館', name: '跨時區移動遠端遊牧族' },
+    { code: 'CREATIVE_SOUL', group: '創意美學與職人手作館', name: '創意設計視覺藝術圈' },
+    { code: 'CRAFT_MASTER', group: '創意美學與職人手作館', name: '甜點烘焙精品咖啡職人' },
+    { code: 'CREATOR_MEDIA', group: '創意美學與職人手作館', name: '自媒體影音內容創作者' },
+    { code: 'AUTO_CRAFT', group: '創意美學與職人手作館', name: '汽車工藝硬派手作職人' },
+    { code: 'ACG_CORE', group: '二次元與次文化同好館', name: '硬核動漫電競玩家圈' },
+    { code: 'COS_DOUJIN', group: '二次元與次文化同好館', name: 'Cosplay與同人創作圈' },
+    { code: 'BOARD_LARP', group: '二次元與次文化同好館', name: '桌遊劇本殺密室逃脫圈' },
+    { code: 'INDIE_MUSIC', group: '二次元與次文化同好館', name: '獨立樂團音樂祭聽團仔' },
+    { code: 'GAP_RECHARGE', group: '無業休養與人生轉場館', name: '待業轉職Gap Year充電圈' },
+    { code: 'FULLTIME_EXAM', group: '無業休養與人生轉場館', name: '全職國考公職留學備考戰友' },
+    { code: 'FIRE_CHILL', group: '無業休養與人生轉場館', name: '自由接案被動收入躺平族' },
+    { code: 'CARE_HEAL', group: '無業休養與人生轉場館', name: '家庭照護內向療癒避風港' },
+    { code: 'SENIOR_GOLD', group: '銀髮樂齡與熟齡人生館', name: '樂齡黃昏青春圈（55歲以上退休族）' },
+    { code: 'SECOND_SPRING', group: '銀髮樂齡與熟齡人生館', name: '熟齡第二春探索組（40-55歲）' },
+    { code: 'RETIRED_PRO', group: '銀髮樂齡與熟齡人生館', name: '退休職人公教榮退圈' },
+    { code: 'DINK_FREE', group: '銀髮樂齡與熟齡人生館', name: '頂客族不婚不生主義圈' },
+];
         let currentUser = null, currentProfile = null, activeMatchId = null;
         function renderCircleOptions() {
             const html = '<option value="">—— 請選擇生活圈層 ——</option>' + CIRCLES_DATA.map(c => `<option value="${c.code}">【${c.group}】${c.name}</option>`).join('');
@@ -313,6 +328,134 @@
         }
         renderCircleOptions();
         initUserSession();
-    </script>
+    
+        // ---------- 產生 9 大領域九宮格卡片 ----------
+        function renderDomainGrid() {
+            const grid = document.getElementById('domainGrid');
+            grid.innerHTML = '';
+            const domainLabels = ['校園與學術探索館','科技數位與工程館','醫護健康與守護者館','商務金融與體制菁英館',
+                '特殊作息與日夜時差館','創意美學與職人手作館','二次元與次文化同好館','無業休養與人生轉場館','銀髮樂齡與熟齡人生館'];
+            const domainCodes = [
+                'UNI_ROOKIE', 'GRAD_RESEARCH', 'OVERSEAS_RETURN', 'CAMPUS_CLUB',
+                'TECH_DEV', 'AI_PRODUCT', 'ECOM_MARKETING', 'MFG_ENG',
+                'MED_SHIFT', 'DOC_THERAPY', 'HERO_GUARD', 'SOCIAL_CARE',
+                'BIZ_ELITE', 'LAW_FINANCE', 'PUBLIC_STABLE', 'FRESH_GRAD',
+                'NIGHT_OWL', 'BAR_DINING', 'WEEKDAY_OFF', 'AVIATION_NOMAD',
+                'CREATIVE_SOUL', 'CRAFT_MASTER', 'CREATOR_MEDIA', 'AUTO_CRAFT',
+                'ACG_CORE', 'COS_DOUJIN', 'BOARD_LARP', 'INDIE_MUSIC',
+                'GAP_RECHARGE', 'FULLTIME_EXAM', 'FIRE_CHILL', 'CARE_HEAL',
+                'SENIOR_GOLD', 'SECOND_SPRING', 'RETIRED_PRO', 'DINK_FREE'
+            ];
+            domainLabels.forEach((label, idx) => {
+                const code = domainCodes[idx];
+                const card = document.createElement('div');
+                card.className = 'domain-card';
+                card.innerHTML = `<div class="text-lg font-bold text-emerald-800 mb-2">${label}</div>`;
+                card.onclick = () => showDomainSubButtons(code);
+                grid.appendChild(card);
+            });
+        }
+
+        // 點選領域後，顯示下方 4 個圈層按鈕
+        function showDomainSubButtons(domainCode) {
+            document.querySelectorAll('.sub-buttons').forEach(el => el.remove());
+            const codes = CIRCLES_DATA.filter(c => c.group === DOMAIN_NAMES[domainCode] || (c.group && DOMAIN_NAMES.some(k=>k===c.group))).map(c => c.code);
+            const container = document.createElement('div');
+            container.className = 'sub-buttons';
+            (codes.slice(0,4)).forEach(c => {
+                const btn = document.createElement('button');
+                btn.className = 'sub-btn';
+                btn.textContent = CIRCLES_DATA.find(x => x.code === c)?.name || c;
+                btn.onclick = () => openRegisterWithCircle(c);
+                container.appendChild(btn);
+            });
+            const chatBtn = document.querySelector('button[onclick="switchSection(\'chat\')"]');
+            if (chatBtn) {
+                chatBtn.parentNode.appendChild(container);
+            } else {
+                document.querySelector('.flex.flex-wrap.gap-2').appendChild(container);
+            }
+        }
+
+        // 開啟註冊彈窗並預選圈層
+        function openRegisterWithCircle(circleCode) {
+            document.getElementById('authMode').value = 'signup';
+            showAuth('signup');
+            const circleSelect = document.getElementById('circleSelect');
+            for (let opt of circleSelect.options) {
+                if (opt.value === circleCode) { opt.selected = true; break; }
+            }
+        }
+
+        // ---------- 產生 domain 下拉選單選項 ----------
+        function populateDomainSelect() {
+            const domainSelect = document.getElementById('domainSelect');
+            const oauthDomainSelect = document.getElementById('oauthDomainSelect');
+            domainSelect.innerHTML = '';
+            oauthDomainSelect.innerHTML = '';
+            const seen = new Set();
+            CIRCLES_DATA.forEach(c => {
+                if (!seen.has(c.group)) {
+                    seen.add(c.group);
+                    const opt = document.createElement('option');
+                    opt.value = c.code;
+                    opt.textContent = c.group;
+                    domainSelect.appendChild(opt);
+                    const oopt = opt.cloneNode(true);
+                    oauthDomainSelect.appendChild(oopt);
+                }
+            });
+        }
+
+        // 當 domain 變更時，更新 circle 下拉選單
+        function updateCircleSelect() {
+            const domainVal = document.getElementById('domainSelect').value;
+            const circleSelect = document.getElementById('circleSelect');
+            circleSelect.innerHTML = '<option value="">—— 請選擇圈層 ——</option>';
+            if (!domainVal) return;
+            const groupMap = {
+                '校園與學術探索館': ['UNI_ROOKIE','GRAD_RESEARCH','OVERSEAS_RETURN','CAMPUS_CLUB'],
+                '科技數位與工程館': ['TECH_DEV','AI_PRODUCT','ECOM_MARKETING','MFG_ENG'],
+                '醫護健康與守護者館': ['MED_SHIFT','DOC_THERAPY','HERO_GUARD','SOCIAL_CARE'],
+                '商務金融與體制菁英館': ['BIZ_ELITE','LAW_FINANCE','PUBLIC_STABLE','FRESH_GRAD'],
+                '特殊作息與日夜時差館': ['NIGHT_OWL','BAR_DINING','WEEKDAY_OFF','AVIATION_NOMAD'],
+                '創意美學與職人手作館': ['CREATIVE_SOUL','CRAFT_MASTER','CREATOR_MEDIA','AUTO_CRAFT'],
+                '二次元與次文化同好館': ['ACG_CORE','COS_DOUJIN','BOARD_LARP','INDIE_MUSIC'],
+                '無業休養與人生轉場館': ['GAP_RECHARGE','FULLTIME_EXAM','FIRE_CHILL','CARE_HEAL'],
+                '銀髮樂齡與熟齡人生館': ['SENIOR_GOLD','SECOND_SPRING','RETIRED_PRO','DINK_FREE']
+            };
+            const group = document.querySelector('#domainSelect option:checked')?.textContent || '';
+            const codes = groupMap[group] || [];
+            codes.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = CIRCLES_DATA.find(x => x.code === c)?.name || c;
+                circleSelect.appendChild(opt);
+            });
+        }
+
+        // ---------- 產生 circle 下拉選單 (oauth) ----------
+        function populateOracleCircleSelect() {
+            const oauthCircleSelect = document.getElementById('oauthCircleSelect');
+            oauthCircleSelect.innerHTML = '<option value="">—— 請選擇圈層 ——</option>';
+            CIRCLES_DATA.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.code;
+                opt.textContent = `${c.group ? '[' + c.group + ']' : ''}${c.name}`;
+                oauthCircleSelect.appendChild(opt);
+            });
+        }
+
+        // 在 authForm 中顯示/隱藏 domain 下拉
+        // (already handled by showAuth function)
+
+        // 初始化：渲染九宮格、填入下拉選單
+        renderDomainGrid();
+        populateDomainSelect();
+        // domain 變更時更新 circle
+        document.getElementById('domainSelect').addEventListener('change', updateCircleSelect);
+        // oauth 圈層選單
+        populateOracleCircleSelect();
+    
 </body>
 </html>
