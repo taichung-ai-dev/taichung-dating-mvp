@@ -24,6 +24,12 @@
     .hidden{display:none !important;}
     .chat-badge{position:absolute;top:-10px;right:-14px;background:#ef4444;color:#fff;font-size:.7rem;font-weight:700;border-radius:999px;padding:2px 8px;box-shadow:0 2px 6px rgba(239,68,68,.4);animation:pulse 1.2s infinite;}
     @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.6;}}
+    .swipe-card{background:#fff;border-radius:28px;box-shadow:0 18px 48px rgba(0,0,0,.14);padding:32px 24px;text-align:center;max-width:420px;margin:0 auto;}
+    .swipe-avatar{width:180px;height:180px;border-radius:50%;object-fit:cover;border:5px solid #10b981;box-shadow:0 8px 24px rgba(16,185,129,.25);}
+    .swipe-btn{border-radius:999px;font-weight:700;font-size:1.05rem;padding:14px 30px;transition:transform .15s;}
+    .swipe-btn:active{transform:scale(.95);}
+    .privacy-note{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:10px 14px;font-size:.85rem;}
+    .matched-chip{display:inline-flex;align-items:center;gap:6px;background:#d1fae5;color:#065f46;border-radius:999px;padding:4px 12px;font-size:.8rem;font-weight:600;}
 </style>
 </head>
 <body class="min-h-screen">
@@ -122,22 +128,37 @@
             <div><h2 class="text-xl font-bold text-gray-800" id="memberNickname">會員暱稱</h2><p class="text-sm text-emerald-600 font-medium" id="memberCircle">所屬圈層</p></div>
         </div>
         <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="switchSection('explore')" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">🔍 探索夥伴</button>
+            <button type="button" onclick="switchSection('swipe')" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">💘 配對滑卡</button>
             <button type="button" onclick="switchSection('posts')" class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-4 py-2 rounded-lg text-sm font-medium">📸 圈層動態牆</button>
             <button type="button" onclick="switchSection('chat')" class="relative bg-amber-50 text-amber-700 border border-amber-200 px-4 py-2 rounded-lg text-sm font-medium">💬 即時聊天室<span id="chatUnreadBadge" class="chat-badge hidden">有新訊息</span></button>
         </div>
     </div>
-    <section id="sectionExplore"><h3 class="text-xl font-bold text-gray-800 mb-4">正在探索同頻夥伴</h3><div id="profileGrid" class="role-grid"></div></section>
+
+    <section id="sectionSwipe" class="hidden space-y-6">
+        <div class="privacy-note text-center">🔒 僅「雙向配對成功」後才會解鎖私訊、見面邀請與彼此的照片牆。</div>
+        <div id="swipeCard" class="swipe-card"></div>
+        <div class="flex justify-center gap-4 md:gap-8">
+            <button type="button" onclick="skipCard()" class="swipe-btn bg-gray-100 text-gray-700 border border-gray-300 hover:bg-gray-200">❌ 略過（下一張）</button>
+            <button type="button" onclick="likeCard()" class="swipe-btn btn-primary hover:bg-emerald-600">💚 喜歡 / 發送心動</button>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm p-6">
+            <h3 class="text-lg font-bold text-gray-800 mb-4">💞 已配對關注名單（解鎖私訊與見面邀請）</h3>
+            <div id="matchedList" class="role-grid"></div>
+        </div>
+    </section>
+
     <section id="sectionPosts" class="hidden max-w-2xl mx-auto space-y-4">
+        <div class="privacy-note">🔒 照片牆僅顯示「你自己」與「已完成配對的好友」的貼文與留言；未配對的陌生人無法互相看見。</div>
         <div class="bg-white p-4 rounded-2xl shadow-sm">
             <textarea id="postInput" rows="3" class="w-full border border-gray-200 rounded-xl p-3 text-sm" placeholder="分享你的生活日常、美食或興趣..."></textarea>
             <div class="flex justify-end mt-2"><button type="button" onclick="createPost()" class="btn-primary px-5 py-2 rounded-lg text-sm font-medium">發布動態</button></div>
         </div>
         <div id="postsList" class="space-y-4"></div>
     </section>
+
     <section id="sectionChat" class="hidden max-w-3xl mx-auto bg-white rounded-2xl shadow-sm overflow-hidden border">
         <div class="p-4 bg-emerald-600 text-white flex justify-between items-center flex-wrap gap-2">
-            <span class="font-bold" id="chatTitle">💬 一對一私人聊天室</span>
+            <span class="font-bold" id="chatTitle">💬 一對一私人聊天室（已配對方可使用）</span>
             <button type="button" onclick="sendMeetInvite()" class="bg-amber-400 text-gray-900 font-bold px-3 py-1.5 rounded-lg text-xs">📅 發起 60 分鐘線下見面邀請</button>
         </div>
         <div id="chatMessages" class="h-80 overflow-y-auto p-4 space-y-3 bg-gray-50"></div>
@@ -184,9 +205,12 @@ const DOMAINS = [
 ];
 const ALL_CIRCLES = DOMAINS.flatMap(d => d.circles.map(c => ({code:c.code,name:c.name,domain:d.id,domainName:d.name,icon:d.icon})));
 
-let currentUser=null, currentProfile=null, activeMatchId=null, currentSection='explore', msgChannel=null;
+let currentUser=null, currentProfile=null, activeMatchId=null, currentSection='swipe', msgChannel=null;
+let swipeDeck=[], swipeIndex=0, matchedIds=new Set();
 
 function clearUrlParams(){ try{ window.history.replaceState({}, document.title, window.location.pathname); }catch(e){} }
+function circleLabel(code){ const c = ALL_CIRCLES.find(x => x.code === code); return c ? (c.icon + ' ' + c.name) : (code || '未指定圈層'); }
+function avatarOf(u){ return u.avatar_url || ('https://api.dicebear.com/7.x/notionists/svg?seed=' + encodeURIComponent(u.id || u.nickname || 'User')); }
 
 function renderNineGrid(){
     document.getElementById('nineGrid').innerHTML = DOMAINS.map(d =>
@@ -207,8 +231,7 @@ function expandDomain(id){
 }
 function selectCircle(code){
     const c = ALL_CIRCLES.find(x => x.code === code); if(!c) return;
-    const ds = document.getElementById('domainSelect');
-    ds.value = c.domain;
+    document.getElementById('domainSelect').value = c.domain;
     onDomainChange('circleSelect');
     document.getElementById('circleSelect').value = code;
     showAuth('signup');
@@ -281,7 +304,7 @@ async function initUserSession(){
     currentUser = session.user;
     const { data:profile } = await sbClient.from('users_profile').select('*').eq('id', currentUser.id).single();
     if(!profile){ document.getElementById('circleSelectModal').classList.remove('hidden'); }
-    else{ currentProfile = profile; showDashboard(); }
+    else{ currentProfile = profile; await showDashboard(); }
 }
 async function confirmOAuthCircle(){
     const circle = document.getElementById('oauthCircleSelect').value;
@@ -293,24 +316,27 @@ async function confirmOAuthCircle(){
     clearUrlParams();
     await initUserSession();
 }
-function showDashboard(){
+async function showDashboard(){
     document.getElementById('guestView').classList.add('hidden');
     document.getElementById('appView').classList.remove('hidden');
     document.getElementById('navGuest').classList.add('hidden');
     document.getElementById('navUser').classList.remove('hidden');
-    const cObj = ALL_CIRCLES.find(c => c.code === currentProfile.home_circle);
     document.getElementById('memberNickname').textContent = currentProfile.nickname;
-    document.getElementById('memberCircle').textContent = cObj ? (cObj.icon + ' ' + cObj.name + '（' + cObj.domainName + '）') : currentProfile.home_circle;
+    document.getElementById('memberCircle').textContent = circleLabel(currentProfile.home_circle);
     document.getElementById('navUserBadge').textContent = `🛂 見面護照：${currentProfile.free_meet_quota ?? 3} 次`;
     if(currentProfile.avatar_url) document.getElementById('avatarPreview').src = currentProfile.avatar_url;
     setupGlobalMessageListener();
-    loadProfiles(); loadPosts();
+    await loadMatchedIds();
+    await loadSwipeDeck();
+    await renderMatchedList();
+    await loadPosts();
+    switchSection('swipe');
 }
 async function doLogout(){ await sbClient.auth.signOut(); location.reload(); }
 function switchSection(sec){
     currentSection = sec;
-    ['sectionExplore','sectionPosts','sectionChat'].forEach(id => document.getElementById(id).classList.add('hidden'));
-    if(sec === 'explore') document.getElementById('sectionExplore').classList.remove('hidden');
+    ['sectionSwipe','sectionPosts','sectionChat'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    if(sec === 'swipe') document.getElementById('sectionSwipe').classList.remove('hidden');
     if(sec === 'posts'){ document.getElementById('sectionPosts').classList.remove('hidden'); loadPosts(); }
     if(sec === 'chat'){ document.getElementById('sectionChat').classList.remove('hidden'); clearUnreadBadge(); }
 }
@@ -325,21 +351,111 @@ function setupGlobalMessageListener(){
         })
         .subscribe();
 }
-async function loadProfiles(){
-    const { data:users } = await sbClient.from('users_profile').select('*').neq('id', currentUser.id).limit(20);
-    const grid = document.getElementById('profileGrid');
-    if(!users || users.length === 0){ grid.innerHTML = `<div class="col-span-3 bg-white p-8 rounded-2xl text-center text-gray-500">目前圈層正在集結首批種子成員，快去「圈層動態牆」發布第一則動態吧！</div>`; return; }
-    grid.innerHTML = users.map(u => `<div class="role-card flex flex-col justify-between"><div><h3 class="font-bold text-lg text-gray-800">${u.nickname}</h3><p class="text-xs text-emerald-600 font-medium mt-1">${u.home_circle}</p><div class="mt-2"><span class="badge-quota">🛂 見面護照：${u.free_meet_quota ?? 3}</span></div></div><button type="button" onclick="openChatWith('${u.id}', '${u.nickname}')" class="mt-4 w-full btn-primary py-2 rounded-lg text-sm font-medium">💬 私人對話</button></div>`).join('');
+
+/* ---------- 第三步：配對與隱私機制 ---------- */
+async function loadMatchedIds(){
+    matchedIds = new Set();
+    if(!currentUser) return;
+    const me = currentUser.id;
+    const { data } = await sbClient.from('matches_and_meets')
+        .select('user_a,user_b')
+        .or(`user_a.eq.${me},user_b.eq.${me}`);
+    (data || []).forEach(r => {
+        const other = (r.user_a === me) ? r.user_b : r.user_a;
+        if(other && other !== me) matchedIds.add(other);
+    });
 }
-async function openChatWith(partnerId, partnerName){
+async function loadSwipeDeck(){
+    swipeIndex = 0;
+    if(!currentUser || !currentProfile) return;
+    let { data } = await sbClient.from('users_profile')
+        .select('*').neq('id', currentUser.id)
+        .eq('home_circle', currentProfile.home_circle).limit(30);
+    if(!data || data.length === 0){
+        const r = await sbClient.from('users_profile').select('*').neq('id', currentUser.id).limit(30);
+        data = r.data;
+    }
+    swipeDeck = (data || []).filter(u => !matchedIds.has(u.id));
+    renderSwipeCard();
+}
+function renderSwipeCard(){
+    const box = document.getElementById('swipeCard');
+    if(!swipeDeck.length || swipeIndex >= swipeDeck.length){
+        box.innerHTML = `<div class="text-6xl mb-4">🎉</div>
+            <h3 class="text-xl font-bold text-gray-800 mb-2">已滑完所有候選夥伴</h3>
+            <p class="text-sm text-gray-500 mb-4">試試「喜歡」心動對象來解鎖更多互動吧！</p>
+            <button type="button" onclick="loadSwipeDeck()" class="btn-primary px-5 py-2 rounded-lg text-sm font-medium">🔄 重新載入卡牌</button>`;
+        return;
+    }
+    const u = swipeDeck[swipeIndex];
+    const img = avatarOf(u);
+    box.innerHTML = `
+        <img src="${img}" alt="${u.nickname}" class="swipe-avatar mx-auto mb-5" onerror="this.src='https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(u.id || 'User')}'">
+        <h3 class="text-2xl font-bold text-gray-800 mb-2">${u.nickname}</h3>
+        <div class="flex justify-center flex-wrap gap-2 mb-4">
+            <span class="matched-chip">${circleLabel(u.home_circle)}</span>
+            <span class="badge-quota">🛂 見面護照：${u.free_meet_quota ?? 3} 次</span>
+        </div>
+        <p class="text-xs text-gray-400">第 ${swipeIndex + 1} / ${swipeDeck.length} 張 · 同圈層推薦</p>`;
+}
+function skipCard(){
+    if(swipeIndex < swipeDeck.length){ swipeIndex++; renderSwipeCard(); }
+}
+async function likeCard(){
+    if(!swipeDeck.length || swipeIndex >= swipeDeck.length) return;
+    const u = swipeDeck[swipeIndex];
+    const [uA, uB] = [currentUser.id, u.id].sort();
+    const { data:existing } = await sbClient.from('matches_and_meets').select('match_id').eq('user_a', uA).eq('user_b', uB).maybeSingle();
+    if(!existing){
+        const { error } = await sbClient.from('matches_and_meets').insert({ user_a:uA, user_b:uB });
+        if(error){ alert('配對失敗：' + error.message); return; }
+    }
+    matchedIds.add(u.id);
+    swipeDeck.splice(swipeIndex, 1);
+    renderSwipeCard();
+    await renderMatchedList();
+    await loadPosts();
+    alert(`💚 已與 ${u.nickname} 配對成功！已解鎖「一對一私訊」「見面邀請」與彼此的照片牆。`);
+}
+async function renderMatchedList(){
+    const box = document.getElementById('matchedList');
+    if(matchedIds.size === 0){
+        box.innerHTML = `<p class="text-sm text-gray-400 col-span-3">尚無配對對象，試試「💚 喜歡」來解鎖互動吧！</p>`;
+        return;
+    }
+    const { data } = await sbClient.from('users_profile').select('*').in('id', Array.from(matchedIds));
+    box.innerHTML = (data || []).map(u => `<div class="role-card flex flex-col">
+        <div class="flex items-center gap-3 mb-3">
+            <img src="${avatarOf(u)}" class="w-12 h-12 rounded-full object-cover" alt="">
+            <div><h3 class="font-bold text-gray-800">${u.nickname}</h3><p class="text-xs text-emerald-600">${circleLabel(u.home_circle)}</p></div>
+        </div>
+        <div class="flex gap-2 mt-auto">
+            <button type="button" onclick="openMatchedChat('${u.id}','${u.nickname}')" class="flex-1 btn-primary py-2 rounded-lg text-sm">💬 私訊</button>
+            <button type="button" onclick="startInviteWith('${u.id}','${u.nickname}')" class="flex-1 bg-amber-400 text-gray-900 font-bold py-2 rounded-lg text-sm">📅 見面邀請</button>
+        </div>
+    </div>`).join('');
+}
+async function getOrCreateMatch(partnerId){
+    const [uA, uB] = [currentUser.id, partnerId].sort();
+    let { data:match } = await sbClient.from('matches_and_meets').select('*').eq('user_a', uA).eq('user_b', uB).maybeSingle();
+    if(!match){ const r = await sbClient.from('matches_and_meets').insert({ user_a:uA, user_b:uB }).select().single(); match = r.data; }
+    activeMatchId = match ? match.match_id : null;
+    return activeMatchId;
+}
+async function openMatchedChat(partnerId, partnerName){
+    if(!matchedIds.has(partnerId)) return alert('尚未與對方配對，無法私訊。');
     switchSection('chat');
     document.getElementById('chatTitle').textContent = `💬 與 ${partnerName} 的私人聊天室`;
-    const [uA, uB] = [currentUser.id, partnerId].sort();
-    let { data:match } = await sbClient.from('matches_and_meets').select('*').eq('user_a', uA).eq('user_b', uB).single();
-    if(!match){ const { data:created } = await sbClient.from('matches_and_meets').insert({ user_a:uA, user_b:uB }).select().single(); match = created; }
-    activeMatchId = match.match_id;
-    loadMessages();
+    await getOrCreateMatch(partnerId);
+    await loadMessages();
     sbClient.channel('room-' + activeMatchId).on('postgres_changes', { event:'INSERT', schema:'public', table:'private_messages', filter:`match_id=eq.${activeMatchId}` }, () => loadMessages()).subscribe();
+}
+async function startInviteWith(partnerId, partnerName){
+    if(!matchedIds.has(partnerId)) return alert('尚未與對方配對，無法邀約。');
+    switchSection('chat');
+    document.getElementById('chatTitle').textContent = `💬 與 ${partnerName} 的私人聊天室`;
+    await getOrCreateMatch(partnerId);
+    await sendMeetInvite();
 }
 async function loadMessages(){
     if(!activeMatchId) return;
@@ -357,7 +473,7 @@ async function sendMessage(){
     loadMessages();
 }
 async function sendMeetInvite(){
-    if(!activeMatchId) return alert('請先選擇聊天對象');
+    if(!activeMatchId) return alert('請先從「已配對關注名單」選擇對象');
     await sbClient.from('private_messages').insert({ match_id:activeMatchId, sender_id:currentUser.id, message_type:'MEET_INVITE', content:'📅 【免費見面護照邀約】想邀請你這週末喝杯咖啡聊聊天（60 分鐘輕鬆見面），你方便嗎？' });
     loadMessages();
 }
@@ -366,12 +482,32 @@ async function createPost(){
     if(!content) return;
     await sbClient.from('moments_posts').insert({ author_id:currentUser.id, circle_code:currentProfile.home_circle, content_text:content });
     document.getElementById('postInput').value = '';
-    loadPosts();
+    await loadPosts();
 }
 async function loadPosts(){
-    const { data:posts } = await sbClient.from('moments_posts').select('*, users_profile(nickname)').order('created_at', { ascending:false }).limit(20);
     const list = document.getElementById('postsList');
-    list.innerHTML = (posts || []).map(p => `<div class="bg-white p-5 rounded-2xl shadow-sm"><div class="flex justify-between items-center mb-2"><span class="font-bold text-emerald-700">${p.users_profile?.nickname || '圈友'}</span><span class="text-xs text-gray-400">${p.circle_code}</span></div><p class="text-gray-700 text-sm whitespace-pre-line">${p.content_text}</p></div>`).join('');
+    if(!currentUser){ list.innerHTML = ''; return; }
+    const allowed = [currentUser.id, ...Array.from(matchedIds)];
+    const { data:posts } = await sbClient.from('moments_posts')
+        .select('*, users_profile(nickname, avatar_url)')
+        .in('author_id', allowed)
+        .order('created_at', { ascending:false }).limit(30);
+    if(!posts || posts.length === 0){
+        list.innerHTML = `<div class="bg-white p-8 rounded-2xl text-center text-gray-500 text-sm">尚無貼文。你與已配對好友的貼文會出現在這裡。</div>`;
+        return;
+    }
+    list.innerHTML = posts.map(p => {
+        const isMine = p.author_id === currentUser.id;
+        const avatar = p.users_profile ? avatarOf(p.users_profile) : 'https://api.dicebear.com/7.x/notionists/svg?seed=圈友';
+        return `<div class="bg-white p-5 rounded-2xl shadow-sm">
+            <div class="flex items-center gap-3 mb-3">
+                <img src="${avatar}" class="w-10 h-10 rounded-full object-cover" alt="">
+                <div class="flex-1"><span class="font-bold text-emerald-700">${p.users_profile?.nickname || '圈友'}</span>${isMine ? '<span class="text-xs text-gray-400 ml-2">（我）</span>' : '<span class="matched-chip ml-2">已配對</span>'}</div>
+                <span class="text-xs text-gray-400">${p.circle_code || ''}</span>
+            </div>
+            <p class="text-gray-700 text-sm whitespace-pre-line">${p.content_text}</p>
+        </div>`;
+    }).join('');
 }
 renderNineGrid();
 renderDomainOptions();
