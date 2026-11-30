@@ -48,6 +48,13 @@
     .carousel-progress{display:flex;gap:4px;padding:8px 8px 0;background:#d1fae5;border-radius:12px;}
     .carousel-seg{height:4px;flex:1;border-radius:999px;background:rgba(255,255,255,.7);}
     .carousel-seg.active{background:#10b981;}
+    .partner-modal-card{background:#fff;border-radius:20px;width:100%;max-width:420px;max-height:92vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,.25);}
+    .partner-photo{width:100%;height:340px;object-fit:cover;display:block;}
+    @media(max-width:480px){.partner-photo{height:300px;}}
+    .partner-nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.88);color:#374151;border-radius:999px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18);}
+    .partner-nav.left{left:10px;}
+    .partner-nav.right{right:10px;}
+    .partner-counter{text-align:center;font-size:.75rem;color:#9ca3af;margin-top:6px;}
 </style>
 </head>
 <body class="min-h-screen">
@@ -209,6 +216,14 @@
     </section>
 </main>
 
+<div id="partnerProfileModal" class="modal-overlay fixed inset-0 flex items-center justify-center z-[60] hidden p-3">
+    <div class="partner-modal-card relative">
+        <button type="button" onclick="closePartnerProfile()" class="absolute top-2 right-3 z-10 bg-white/90 text-gray-700 rounded-full w-9 h-9 font-bold text-xl leading-none shadow">&times;</button>
+        <div id="partnerCarousel" class="swipe-media" style="margin-top:0;border-radius:20px 20px 0 0;"></div>
+        <div id="partnerInfo" class="p-5"></div>
+    </div>
+</div>
+
 <script>
 const SUPABASE_URL = 'https://kvicwvqjrfygnvqrzhah.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_f0zl8u-g5aUnvODo_UoQlg_Io7dRsA3';
@@ -248,10 +263,12 @@ const ALL_CIRCLES = DOMAINS.flatMap(d => d.circles.map(c => ({code:c.code,name:c
 let currentUser=null, currentProfile=null, activeMatchId=null, currentSection='swipe', msgChannel=null;
 let swipeDeck=[], swipeIndex=0, matchedIds=new Set(), routedCircle=null;
 let galleryPhotos=[], carouselIndex=0;
+let matchedProfiles={}, partnerPhotos=[], partnerIndex=0, partnerCurrent=null;
 
 function clearUrlParams(){ try{ window.history.replaceState({}, document.title, window.location.pathname); }catch(e){} }
 function circleLabel(code){ const c = ALL_CIRCLES.find(x => x.code === code); return c ? (c.icon + ' ' + c.name) : (code || '未指定圈層'); }
 function avatarOf(u){ return u.avatar_url || ('https://api.dicebear.com/7.x/notionists/svg?seed=' + encodeURIComponent(u.id || u.nickname || 'User')); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 
 /* ---------- 單一圈層網址分身術（URL Parameter Routing）---------- */
 function readRoutedCircle(){
@@ -680,16 +697,70 @@ async function renderMatchedList(){
         return;
     }
     const { data } = await sbClient.from('users_profile').select('*').in('id', Array.from(matchedIds));
+    matchedProfiles = {};
+    (data || []).forEach(u => { matchedProfiles[u.id] = u; });
     box.innerHTML = (data || []).map(u => `<div class="role-card flex flex-col">
-        <div class="flex items-center gap-3 mb-3">
+        <div class="flex items-center gap-3 mb-3 cursor-pointer" onclick="openPartnerProfile('${u.id}')">
             <img src="${avatarOf(u)}" class="w-12 h-12 rounded-full object-cover" alt="">
             <div><h3 class="font-bold text-gray-800">${u.nickname}</h3><p class="text-xs text-emerald-600">${circleLabel(u.home_circle)}</p></div>
         </div>
         <div class="flex gap-2 mt-auto">
+            <button type="button" onclick="openPartnerProfile('${u.id}')" class="flex-1 bg-purple-50 text-purple-700 border border-purple-200 py-2 rounded-lg text-sm font-medium">🖼️ 看相簿</button>
             <button type="button" onclick="openMatchedChat('${u.id}','${u.nickname}')" class="flex-1 btn-primary py-2 rounded-lg text-sm">💬 私訊</button>
             <button type="button" onclick="startInviteWith('${u.id}','${u.nickname}')" class="flex-1 bg-amber-400 text-gray-900 font-bold py-2 rounded-lg text-sm">📅 見面邀請</button>
         </div>
     </div>`).join('');
+}
+function partnerPhotosOf(u){
+    const arr = Array.isArray(u && u.photo_gallery) ? u.photo_gallery.filter(x => typeof x === 'string' && x) : [];
+    return arr.length ? arr.slice(0,6) : [avatarOf(u || {})];
+}
+function renderPartnerCarousel(){
+    const u = partnerCurrent; if(!u) return;
+    const photos = partnerPhotos;
+    if(partnerIndex >= photos.length) partnerIndex = 0;
+    if(partnerIndex < 0) partnerIndex = photos.length - 1;
+    const segs = photos.map((_,i) => `<div class="carousel-seg ${i === partnerIndex ? 'active' : ''}"></div>`).join('');
+    document.getElementById('partnerCarousel').innerHTML = `
+        <div class="carousel-progress" style="border-radius:16px 16px 0 0;">${segs}</div>
+        <div class="swipe-media" style="margin-top:0;border-radius:0;">
+            <img src="${photos[partnerIndex]}" alt="${esc(u.nickname || '')}" class="partner-photo" onerror="this.src='https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(u.id || 'User')}'">
+            ${photos.length > 1 ? `
+            <button type="button" class="partner-nav left" onclick="partnerPhotoNav(-1)">◀</button>
+            <button type="button" class="partner-nav right" onclick="partnerPhotoNav(1)">▶</button>` : ''}
+        </div>
+        <div class="partner-counter">照片 ${partnerIndex + 1} / ${photos.length}</div>`;
+    const intro = u.bio || u.self_intro || u.introduction || '這個會員還沒寫自我介紹，來主動打招呼吧！';
+    document.getElementById('partnerInfo').innerHTML = `
+        <h2 class="text-2xl font-bold text-gray-800 mb-2">${esc(u.nickname || '')}</h2>
+        <div class="flex flex-wrap gap-2 mb-3">
+            <span class="matched-chip">${circleLabel(u.home_circle)}</span>
+            <span class="badge-quota">🛂 見面護照：${u.free_meet_quota ?? 3} 次</span>
+        </div>
+        <p class="text-sm text-gray-600 whitespace-pre-line">${esc(intro)}</p>
+        <div class="flex gap-2 mt-4">
+            <button type="button" onclick="closePartnerProfile();openMatchedChat('${u.id}','${esc(u.nickname || '')}')" class="flex-1 btn-primary py-2 rounded-lg text-sm">💬 私訊</button>
+            <button type="button" onclick="closePartnerProfile();startInviteWith('${u.id}','${esc(u.nickname || '')}')" class="flex-1 bg-amber-400 text-gray-900 font-bold py-2 rounded-lg text-sm">📅 見面邀請</button>
+        </div>`;
+}
+function openPartnerProfile(id){
+    const u = matchedProfiles[id];
+    if(!u){ alert('找不到這位會員的資料'); return; }
+    partnerCurrent = u;
+    partnerPhotos = partnerPhotosOf(u);
+    partnerIndex = 0;
+    renderPartnerCarousel();
+    document.getElementById('partnerProfileModal').classList.remove('hidden');
+}
+function closePartnerProfile(){
+    document.getElementById('partnerProfileModal').classList.add('hidden');
+    partnerCurrent = null;
+}
+function partnerPhotoNav(dir){
+    const n = partnerPhotos.length;
+    if(n <= 1) return;
+    partnerIndex = (partnerIndex + dir + n) % n;
+    renderPartnerCarousel();
 }
 async function getOrCreateMatch(partnerId){
     const [uA, uB] = [currentUser.id, partnerId].sort();
