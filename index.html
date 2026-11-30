@@ -248,7 +248,8 @@ body{display:flex;justify-content:center;}
       </div>
       <div class="row" style="margin-bottom:16px;">
         <button class="btn-ghost" style="flex:1;padding:10px;" onclick="onGoogleLogin()">🔵 Google</button>
-        <button class="btn-ghost" style="flex:1;padding:10px;" onclick="onFacebookLogin()">📘 Facebook</button>
+        <!-- Facebook 登入功能暫停中（需 Meta 商業驗證） -->
+        <!-- <button class="btn-ghost" style="flex:1;padding:10px;" onclick="onFacebookLogin()">📘 Facebook</button> -->
       </div>
       <form id="authForm" onsubmit="onAuthSubmit(event)">
         <input type="hidden" id="authMode" value="signup">
@@ -433,7 +434,7 @@ function showAuth(mode){
 function closeAuth(){ document.getElementById('authModal').classList.add('hidden'); }
 function toggleAuthMode(){ showAuth(document.getElementById('authMode').value==='login'?'signup':'login'); }
 async function onGoogleLogin(){ const {error}=await sbClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:MAIN_SITE}}); if(error) alert('Google 登入錯誤：'+error.message); }
-async function onFacebookLogin(){ const {error}=await sbClient.auth.signInWithOAuth({provider:'facebook',options:{redirectTo:MAIN_SITE}}); if(error) alert('Facebook 登入錯誤：'+error.message); }
+// async function onFacebookLogin(){ const {error}=await sbClient.auth.signInWithOAuth({provider:'facebook',options:{redirectTo:MAIN_SITE}}); if(error) alert('Facebook 登入錯誤：'+error.message); }
 async function onAuthSubmit(e){
     e.preventDefault(); const mode=document.getElementById('authMode').value;
     const email=document.getElementById('email').value.trim(), password=document.getElementById('password').value;
