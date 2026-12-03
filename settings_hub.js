@@ -1,12 +1,12 @@
 /**
- * CircleMatch Settings Hub & Profile Completion Module (v3)
+ * CircleMatch Settings Hub & Profile Completion Module
  * - Non-intrusive standalone script
  * - Does NOT touch auth, onAuthStateChange, or URL hash
  */
 (function() {
-  console.log("SettingsHub v3 loaded successfully.");
+  console.log("SettingsHub loaded successfully.");
 
-  // Inject CSS for dark glass theme & custom dual slider
+  // Inject CSS for dark glass theme
   const style = document.createElement('style');
   style.innerHTML = `
     .settings-modal-overlay {
@@ -41,7 +41,6 @@
       width: 100%; background: #0b0e14; border: 1px solid rgba(255,255,255,0.15);
       border-radius: 8px; padding: 10px; color: #fff; font-size: 14px; box-sizing: border-box;
     }
-    .settings-field select { background-color: #1e2436; color: #fff; }
     .settings-field input[type="range"] { accent-color: #3b82f6; }
     .settings-field input[type="checkbox"] { width: auto; margin-right: 8px; }
     .settings-save-btn {
@@ -76,13 +75,10 @@
     "戶外山岳與露營探險者", "健身重訓與極限運動狂", "瑜伽心靈與慢活養生者", "路跑與馬拉松同好會",
     "貓奴與狗癡毛孩守護圈", "美食饕客與微醺品酒會", "桌遊劇本殺與動漫宅", "投資理財與被動收入社群",
     "極簡主義生活實踐者", "環保永續與綠色生活者", "心靈成長與塔羅占星師", "深夜咖啡館夜貓子",
-    "🌙 深夜微光大夜班族",
-    "AI創作者與數位遊牧",
-    "設計美學與藝術圈",
-    "特殊作息與日夜時差圈",
     "單身頂客與生活享樂圈", "重機與自駕車旅行圈", "手作職人與底片攝影圈", "語言交換跨國文化圈"
   ];
 
+  // Global state for settings hub
   window.SettingsHub = {
     openModal: function() {
       let existing = document.getElementById('settingsHubModal');
@@ -125,20 +121,13 @@
               <option value="male">尋找男性</option>
             </select>
           </div>
-
-          <!-- 1. 年齡範圍 18~110 歲 全齡雙滑軌 -->
           <div class="settings-field">
             <label>年齡範圍: <span id="valAgeRange">18 - 45</span> 歲</label>
-            <div style="display:flex; gap:10px; align-items:center; margin-bottom:6px;">
-              <span style="font-size:12px; color:#9ca3af; min-width:35px;">最小</span>
-              <input type="range" id="hubAgeMin" min="18" max="110" value="18" style="flex:1;" oninput="window.SettingsHub.onAgeSliderChange()">
-            </div>
-            <div style="display:flex; gap:10px; align-items:center;">
-              <span style="font-size:12px; color:#9ca3af; min-width:35px;">最大</span>
-              <input type="range" id="hubAgeMax" min="18" max="110" value="45" style="flex:1;" oninput="window.SettingsHub.onAgeSliderChange()">
+            <div style="display:flex; gap:10px;">
+              <input type="number" id="hubAgeMin" value="18" min="18" max="95">
+              <input type="number" id="hubAgeMax" value="45" min="18" max="95">
             </div>
           </div>
-
           <div class="settings-field">
             <label><input type="checkbox" id="hubAutoExpandAge" checked> 滑完顯示偏好範圍外部分對象</label>
           </div>
@@ -192,112 +181,22 @@
             </select>
           </div>
 
-          <!-- 16項選填（含升級版下拉選單） -->
+          <!-- 16項選填 -->
           <div class="settings-field"><label>所在城市</label><input type="text" id="pCity" placeholder="例: 台中市西屯區"></div>
           <div class="settings-field"><label>身高 (cm)</label><input type="number" id="pHeight" placeholder="例: 175"></div>
-          
-          <div class="settings-field">
-            <label>體態風格</label>
-            <select id="pBodyType">
-              <option value="">請選擇</option>
-              <option value="精實運動">精實運動</option>
-              <option value="勻稱適中">勻稱適中</option>
-              <option value="豐滿肉感">豐滿肉感</option>
-              <option value="偏瘦修長">偏瘦修長</option>
-              <option value="暫不公開">暫不公開</option>
-            </select>
-          </div>
-
+          <div class="settings-field"><label>體態風格</label><input type="text" id="pBodyType" placeholder="例: 運動健美、勻稱"></div>
           <div class="settings-field"><label>星座</label><select id="pZodiac"><option value="">請選擇</option><option>牡羊座</option><option>金牛座</option><option>雙子座</option><option>巨蟹座</option><option>獅子座</option><option>處女座</option><option>天秤座</option><option>天蠍座</option><option>射手座</option><option>摩羯座</option><option>水瓶座</option><option>雙魚座</option></select></div>
           <div class="settings-field"><label>新增語言</label><input type="text" id="pLanguages" placeholder="例: 中文、英文、日文"></div>
           <div class="settings-field"><label>教育程度</label><select id="pEducation"><option value="">請選擇</option><option>高中職</option><option>大學</option><option>碩士</option><option>博士</option></select></div>
           <div class="settings-field"><label>職業領域</label><input type="text" id="pProfession" placeholder="例: 軟體工程師、設計師"></div>
-          
-          <div class="settings-field">
-            <label>家庭計畫</label>
-            <select id="pFamilyPlan">
-              <option value="">請選擇</option>
-              <option value="希望有小孩">希望有小孩</option>
-              <option value="傾向不生小孩">傾向不生小孩</option>
-              <option value="順其自然">順其自然</option>
-              <option value="已有小孩">已有小孩</option>
-            </select>
-          </div>
-
-          <div class="settings-field">
-            <label>溝通方式</label>
-            <select id="pCommunication">
-              <option value="">請選擇</option>
-              <option value="喜歡文字聊天">喜歡文字聊天</option>
-              <option value="喜歡講電話">喜歡講電話</option>
-              <option value="喜歡直接約見面">喜歡直接約見面</option>
-              <option value="慢熱型">慢熱型</option>
-            </select>
-          </div>
-
-          <div class="settings-field">
-            <label>戀愛模式</label>
-            <select id="pLoveStyle">
-              <option value="">請選擇</option>
-              <option value="喜歡黏在一起">喜歡黏在一起</option>
-              <option value="獨立給彼此空間">獨立給彼此空間</option>
-              <option value="細水長流">細水長流</option>
-              <option value="儀式感滿滿">儀式感滿滿</option>
-            </select>
-          </div>
-
-          <div class="settings-field">
-            <label>交友期待</label>
-            <select id="pDatingExpect">
-              <option value="">請選擇</option>
-              <option value="認真穩定交往">認真穩定交往</option>
-              <option value="找同圈層知己">找同圈層知己</option>
-              <option value="週末探店飯友">週末探店飯友</option>
-              <option value="先從聊天認識">先從聊天認識</option>
-            </select>
-          </div>
-
-          <div class="settings-field">
-            <label>寵物</label>
-            <select id="pPets">
-              <option value="">請選擇</option>
-              <option value="家裡有養貓">家裡有養貓</option>
-              <option value="家裡有養狗">家裡有養狗</option>
-              <option value="喜歡毛孩但沒養">喜歡毛孩但沒養</option>
-              <option value="對毛過敏">對毛過敏</option>
-            </select>
-          </div>
-
-          <div class="settings-field">
-            <label>飲酒習慣</label>
-            <select id="pDrinking">
-              <option value="">請選擇</option>
-              <option value="喜歡小酌">喜歡小酌</option>
-              <option value="社交場合偶爾喝">社交場合偶爾喝</option>
-              <option value="滴酒不沾">滴酒不沾</option>
-            </select>
-          </div>
-
-          <div class="settings-field">
-            <label>吸菸習慣</label>
-            <select id="pSmoking">
-              <option value="">請選擇</option>
-              <option value="完全不抽菸">完全不抽菸</option>
-              <option value="偶爾電子菸">偶爾電子菸</option>
-              <option value="有抽菸習慣">有抽菸習慣</option>
-            </select>
-          </div>
-
-          <div class="settings-field">
-            <label>健身頻率</label>
-            <select id="pFitness">
-              <option value="">請選擇</option>
-              <option value="每週規律運動">每週規律運動</option>
-              <option value="偶爾散步伸展">偶爾散步伸展</option>
-              <option value="佛系不運動">佛系不運動</option>
-            </select>
-          </div>
-
+          <div class="settings-field"><label>家庭計畫</label><input type="text" id="pFamilyPlan" placeholder="例: 組織溫馨小家庭、頂客族"></div>
+          <div class="settings-field"><label>溝通方式</label><input type="text" id="pCommunication" placeholder="例: 熱線電話、文字訊息"></div>
+          <div class="settings-field"><label>戀愛模式</label><input type="text" id="pLoveStyle" placeholder="例: 黏踢踢、獨立互信"></div>
+          <div class="settings-field"><label>交友期待</label><input type="text" id="pDatingExpect" placeholder="例: 以結婚為前提、尋找靈魂伴侶"></div>
+          <div class="settings-field"><label>寵物</label><input type="text" id="pPets" placeholder="例: 貓奴、狗派"></div>
+          <div class="settings-field"><label>飲酒習慣</label><input type="text" id="pDrinking" placeholder="例: 社交小酌、滴酒不沾"></div>
+          <div class="settings-field"><label>吸菸習慣</label><input type="text" id="pSmoking" placeholder="例: 不抽菸"></div>
+          <div class="settings-field"><label>健身頻率</label><input type="text" id="pFitness" placeholder="例: 每週 3 次重訓"></div>
           <div class="settings-field"><label>關於我自介</label><textarea id="pBio" rows="3" placeholder="簡單介紹您的興趣與生活風格..."></textarea></div>
 
           <button class="settings-save-btn" onclick="window.SettingsHub.saveData()">💾 儲存設定與更新完整度</button>
@@ -307,26 +206,12 @@
       window.SettingsHub.loadData();
     },
 
-    onAgeSliderChange: function() {
-      let minEl = document.getElementById('hubAgeMin');
-      let maxEl = document.getElementById('hubAgeMax');
-      let valSpan = document.getElementById('valAgeRange');
-      if (!minEl || !maxEl || !valSpan) return;
-      let minVal = parseInt(minEl.value);
-      let maxVal = parseInt(maxEl.value);
-      if (minVal > maxVal) {
-        // Automatically adjust to prevent inversion
-        minEl.value = maxVal;
-        minVal = maxVal;
-      }
-      valSpan.innerText = `${minVal} - ${maxVal}`;
-    },
-
     loadData: async function() {
-      const auth = getAuth(); if (!auth) return; if (!window.sbClient) return;
+      if (!window.sbClient || !window.currentUser) return;
       try {
-        const { data, error } = await window.sbClient.from('users_profile').select('*').eq('id', auth.userId).single();
+        const { data, error } = await window.sbClient.from('users_profile').select('*').eq('id', window.currentUser.id).single();
         if (data) {
+          // Fill fields
           if (data.gender) document.getElementById('pGender').value = data.gender;
           if (data.looking_for) document.getElementById('pLookingFor').value = data.looking_for;
           if (data.birth_year) document.getElementById('pBirthYear').value = data.birth_year;
@@ -348,7 +233,7 @@
           if (data.fitness) document.getElementById('pFitness').value = data.fitness;
           if (data.bio) document.getElementById('pBio').value = data.bio;
 
-          window.SettingsHub.updateProgressUI();
+          window.SettingsHub.updateProgressUI(data);
         }
       } catch (e) {
         console.error("Error loading profile in settings hub:", e);
@@ -367,10 +252,12 @@
         const el = document.getElementById(id);
         if (el && el.value && el.value.trim() !== '') filled++;
       });
+      // 4 mandatory = 20%, 16 optional = 5% each -> total 20 items
       return Math.min(100, Math.round((filled / 20) * 100));
     },
 
-    updateProgressUI: function() {
+    updateProgressUI: function(dataObj) {
+      // Calculate based on DOM values
       const pct = window.SettingsHub.calculateCompletion();
       const bar = document.getElementById('hubCompletionBar');
       const txt = document.getElementById('hubCompletionText');
@@ -379,13 +266,13 @@
     },
 
     saveData: async function() {
-      const auth = getAuth(); if (!auth) { alert("請先登入帳號！"); return; } if (!window.sbClient) {
+      if (!window.sbClient || !window.currentUser) {
         alert("請先登入帳號！");
         return;
       }
       const pct = window.SettingsHub.calculateCompletion();
       const payload = {
-        id: auth.userId,
+        id: window.currentUser.id,
         gender: document.getElementById('pGender').value,
         looking_for: document.getElementById('pLookingFor').value,
         birth_year: parseInt(document.getElementById('pBirthYear').value) || null,
@@ -420,6 +307,7 @@
           if (window.currentProfile) {
             window.currentProfile = Object.assign(window.currentProfile, payload);
           }
+          // Check 20% barrier for mandatory fields
           const g = payload.gender, l = payload.looking_for, b = payload.birth_year, c = payload.home_circle;
           if (g && l && b && c) {
             const barrier = document.getElementById('mandatoryBarrierOverlay');
@@ -430,12 +318,107 @@
       } catch (e) {
         alert("儲存異常: " + e.message);
       }
+    },
+
+    checkMandatoryBarrier: async function() {
+      if (!window.sbClient || !window.currentUser) return;
+      try {
+        const { data, error } = await window.sbClient.from('users_profile').select('gender, looking_for, birth_year, home_circle').eq('id', window.currentUser.id).single();
+        if (error || !data || !data.gender || !data.looking_for || !data.birth_year || !data.home_circle) {
+          // Show 20% mandatory gateway overlay over card stack
+          window.SettingsHub.showMandatoryBarrierModal();
+        }
+      } catch (e) {
+        console.error("Barrier check error:", e);
+      }
+    },
+
+    showMandatoryBarrierModal: function() {
+      if (document.getElementById('mandatoryBarrierOverlay')) return;
+      const overlay = document.createElement('div');
+      overlay.id = 'mandatoryBarrierOverlay';
+      overlay.style.cssText = `
+        position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(11, 14, 20, 0.95); backdrop-filter: blur(10px);
+        z-index: 9999; display: flex; flex-direction: column; justify-content: center;
+        align-items: center; padding: 24px; box-sizing: border-box; text-align: center; color: #fff;
+      `;
+      overlay.innerHTML = `
+        <div style="background: #141824; border: 1px solid rgba(255,255,255,0.15); border-radius: 20px; padding: 30px; max-width: 400px; width: 100%; box-shadow: 0 15px 35px rgba(0,0,0,0.6);">
+          <div style="font-size: 36px; margin-bottom: 12px;">🚀</div>
+          <h3 style="margin: 0 0 10px 0; font-size: 20px; color: #60a5fa;">只需 10 秒完成 4 項基本設定</h3>
+          <p style="font-size: 14px; color: #9ca3af; margin-bottom: 20px;">達 20% 核心完整度，即可立即解鎖配對滑卡！</p>
+          
+          <div style="text-align: left; margin-bottom: 16px;">
+            <label style="font-size:12px; color:#9ca3af;">我的性別</label>
+            <select id="bGender" style="width:100%; background:#0b0e14; border:1px solid rgba(255,255,255,0.2); border-radius:8px; padding:8px; color:#fff; margin-bottom:10px;">
+              <option value="">請選擇</option><option value="male">男</option><option value="female">女</option><option value="other">多元性別</option>
+            </select>
+            <label style="font-size:12px; color:#9ca3af;">想認識的對象</label>
+            <select id="bLookingFor" style="width:100%; background:#0b0e14; border:1px solid rgba(255,255,255,0.2); border-radius:8px; padding:8px; color:#fff; margin-bottom:10px;">
+              <option value="">請選擇</option><option value="female">女生</option><option value="male">男生</option><option value="all">所有人</option>
+            </select>
+            <label style="font-size:12px; color:#9ca3af;">出生年份</label>
+            <input type="number" id="bBirthYear" placeholder="例: 1995" style="width:100%; background:#0b0e14; border:1px solid rgba(255,255,255,0.2); border-radius:8px; padding:8px; color:#fff; margin-bottom:10px;">
+            <label style="font-size:12px; color:#9ca3af;">所屬生活圈層</label>
+            <select id="bCircleCode" style="width:100%; background:#0b0e14; border:1px solid rgba(255,255,255,0.2); border-radius:8px; padding:8px; color:#fff; margin-bottom:16px;">
+              <option value="">請選擇生活圈層</option>
+              ${ALL_CIRCLES_LIST.map(c => `<option value="${c}">${c}</option>`).join('')}
+            </select>
+          </div>
+
+          <button onclick="window.SettingsHub.saveMandatoryBarrier()" style="width:100%; background:linear-gradient(135deg, #3b82f6, #8b5cf6); border:none; color:white; padding:12px; border-radius:10px; font-size:15px; font-weight:bold; cursor:pointer;">立即解鎖配對滑卡 (20%)</button>
+        </div>
+      `;
+      // Append to card stack container if available, else body
+      const cardContainer = document.getElementById('appView') || document.body;
+      cardContainer.style.position = 'relative';
+      cardContainer.appendChild(overlay);
+    },
+
+    saveMandatoryBarrier: async function() {
+      const g = document.getElementById('bGender').value;
+      const l = document.getElementById('bLookingFor').value;
+      const b = parseInt(document.getElementById('bBirthYear').value);
+      const c = document.getElementById('bCircleCode').value;
+
+      if (!g || !l || !b || !c) {
+        alert("請完整填寫上述 4 項必填設定才能解鎖！");
+        return;
+      }
+
+      if (!window.sbClient || !window.currentUser) {
+        alert("請先登入！");
+        return;
+      }
+
+      try {
+        const { error } = await window.sbClient.from('users_profile').upsert({
+          id: window.currentUser.id,
+          gender: g,
+          looking_for: l,
+          birth_year: b,
+          home_circle: c,
+          profile_completion: 20,
+          updated_at: new Date().toISOString()
+        });
+        if (error) {
+          alert("儲存失敗: " + error.message);
+        } else {
+          alert("🎉 解鎖成功！已達 20% 核心完整度，歡迎進入配對！");
+          const overlay = document.getElementById('mandatoryBarrierOverlay');
+          if (overlay) overlay.remove();
+        }
+      } catch (e) {
+        alert("異常: " + e.message);
+      }
     }
   };
 
   // Inject gear icon into top header or navbar if exists
   window.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
+      // Check if gear button exists, else inject
       let header = document.querySelector('header') || document.querySelector('.flex.justify-between');
       if (header && !document.getElementById('gearSettingsBtn')) {
         const gearBtn = document.createElement('button');
@@ -448,607 +431,4 @@
     }, 1500);
   });
 
-})();
-
-
-
-
-
-
-
-/**
- * CircleMatch Settings Hub & Profile Enhancements (v9)
- * - Fixed localStorage auth token resolution (no window.currentUser dependency)
- * - 36 official life circles including "🌙 深夜微光大夜班族"
- * - True dynamic profile completion calculation (20 fields, 5% each)
- */
-(function() {
-  console.log("
-
-// v10 Clean Fix
-(function(){
-  const U = "https://supabase.co";
-  function ga(){
-    for(let i=0;i<localStorage.length;i++){
-      const k=localStorage.key(i);
-      if(k && k.includes("-auth-token")){
-        const o=JSON.parse(localStorage.getItem(k));
-        if(o && o.access_token && o.user) return {t:o.access_token, u:o.user.id};
-      }
-    }
-    return null;
-  }
-  function gk(){
-    const m=document.documentElement.innerHTML.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
-    return m ? m[0] : "";
-  }
-  setInterval(()=>{
-    document.querySelectorAll("select").forEach(s=>{
-      if(s.dataset.v10) return;
-      if(s.innerHTML.includes("深夜微光")){
-        s.dataset.v10="1";
-        const a=ga(); if(!a) return;
-        fetch(U+"/rest/v1/users_profile?id=eq."+a.u+"&select=*",{headers:{apikey:gk(),Authorization:"Bearer "+a.t}})
-        .then(r=>r.json()).then(d=>{
-          if(!d || !d[0]) return;
-          const cur=d[0].circle || d[0].circle_code || "";
-          Array.from(s.options).forEach(o=>{
-            if(cur && (o.value===cur || (o.text.includes("深夜微光") && cur==="DEMOCRATIC_OPEN"))){
-              o.selected=true;
-              if(!o.text.includes("（已選）")) o.text += "（已選）";
-            }
-          });
-        }).catch(()=>{});
-      }
-    });
-  }, 800);
-
-  document.addEventListener("click", async function(e){
-    const b=e.target.closest("button,div,a");
-    if(!b) return;
-    const lb=(b.innerText||"").trim();
-    if(!lb.includes("儲存設定") && !lb.includes("更新完整度")) return;
-    if(b.dataset.sv==="1") return;
-    const a=ga();
-    if(!a){ alert("請先登入帳號！"); return; }
-    b.dataset.sv="1";
-    const ot=b.innerText;
-    b.innerText="⏳ 儲存中...";
-    try{
-      const m=b.closest("div[style*=fixed]") || document.body;
-      const p={updated_at: new Date().toISOString()};
-      ["gender","looking_for","birth_year","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio","max_distance_km","min_age","max_age"].forEach(f=>{
-        const el=m.querySelector("[name='"+f+"'],#"+f+",#hub_"+f+",#set_"+f);
-        if(el && el.value!==""){
-          p[f]=["birth_year","height","max_distance_km","min_age","max_age"].includes(f) ? parseInt(el.value,10) : el.value;
-        }
-      });
-      const cs=Array.from(m.querySelectorAll("select")).find(s=>s.innerHTML.includes("深夜微光"));
-      if(cs && cs.value) p.circle=cs.value;
-      const ck=["gender","looking_for","birth_year","circle","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio"];
-      let fl=0; ck.forEach(k=>{if(p[k]) fl++;});
-      const pct=Math.min(100, Math.max(20, fl*5));
-      p.profile_completion=pct;
-      const r=await fetch(U+"/rest/v1/users_profile?id=eq."+a.u,{
-        method:"PATCH",
-        headers:{apikey:gk(),Authorization:"Bearer "+a.t,"Content-Type":"application/json",Prefer:"return=minimal"},
-        body:JSON.stringify(p)
-      });
-      if(r.ok){
-        alert("✅ 設定與個人檔案已儲存！目前完整度：" + pct + "%");
-      }else{
-        alert("儲存失敗：" + (await r.text()));
-      }
-    }catch(err){
-      alert("儲存異常：" + err.message);
-    }finally{
-      b.innerText=ot;
-      b.dataset.sv="0";
-    }
-  }, true);
-  console.log("SettingsHub v10 OK");
-})();
-
-// v10 Clean Fix
-(function(){
-  const U = "https://supabase.co";
-  function ga(){
-    for(let i=0;i<localStorage.length;i++){
-      const k=localStorage.key(i);
-      if(k && k.includes("-auth-token")){
-        const o=JSON.parse(localStorage.getItem(k));
-        if(o && o.access_token && o.user) return {t:o.access_token, u:o.user.id};
-      }
-    }
-    return null;
-  }
-  function gk(){
-    const m=document.documentElement.innerHTML.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
-    return m ? m[0] : "";
-  }
-  setInterval(()=>{
-    document.querySelectorAll("select").forEach(s=>{
-      if(s.dataset.v10) return;
-      if(s.innerHTML.includes("深夜微光")){
-        s.dataset.v10="1";
-        const a=ga(); if(!a) return;
-        fetch(U+"/rest/v1/users_profile?id=eq."+a.u+"&select=*",{headers:{apikey:gk(),Authorization:"Bearer "+a.t}})
-        .then(r=>r.json()).then(d=>{
-          if(!d || !d[0]) return;
-          const cur=d[0].circle || d[0].circle_code || "";
-          Array.from(s.options).forEach(o=>{
-            if(cur && (o.value===cur || (o.text.includes("深夜微光") && cur==="DEMOCRATIC_OPEN"))){
-              o.selected=true;
-              if(!o.text.includes("（已選）")) o.text += "（已選）";
-            }
-          });
-        }).catch(()=>{});
-      }
-    });
-  }, 800);
-
-  document.addEventListener("click", async function(e){
-    const b=e.target.closest("button,div,a");
-    if(!b) return;
-    const lb=(b.innerText||"").trim();
-    if(!lb.includes("儲存設定") && !lb.includes("更新完整度")) return;
-    if(b.dataset.sv==="1") return;
-    const a=ga();
-    if(!a){ alert("請先登入帳號！"); return; }
-    b.dataset.sv="1";
-    const ot=b.innerText;
-    b.innerText="⏳ 儲存中...";
-    try{
-      const m=b.closest("div[style*=fixed]") || document.body;
-      const p={updated_at: new Date().toISOString()};
-      ["gender","looking_for","birth_year","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio","max_distance_km","min_age","max_age"].forEach(f=>{
-        const el=m.querySelector("[name='"+f+"'],#"+f+",#hub_"+f+",#set_"+f);
-        if(el && el.value!==""){
-          p[f]=["birth_year","height","max_distance_km","min_age","max_age"].includes(f) ? parseInt(el.value,10) : el.value;
-        }
-      });
-      const cs=Array.from(m.querySelectorAll("select")).find(s=>s.innerHTML.includes("深夜微光"));
-      if(cs && cs.value) p.circle=cs.value;
-      const ck=["gender","looking_for","birth_year","circle","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio"];
-      let fl=0; ck.forEach(k=>{if(p[k]) fl++;});
-      const pct=Math.min(100, Math.max(20, fl*5));
-      p.profile_completion=pct;
-      const r=await fetch(U+"/rest/v1/users_profile?id=eq."+a.u,{
-        method:"PATCH",
-        headers:{apikey:gk(),Authorization:"Bearer "+a.t,"Content-Type":"application/json",Prefer:"return=minimal"},
-        body:JSON.stringify(p)
-      });
-      if(r.ok){
-        alert("✅ 設定與個人檔案已儲存！目前完整度：" + pct + "%");
-      }else{
-        alert("儲存失敗：" + (await r.text()));
-      }
-    }catch(err){
-      alert("儲存異常：" + err.message);
-    }finally{
-      b.innerText=ot;
-      b.dataset.sv="0";
-    }
-  }, true);
-  console.log("SettingsHub v10 OK");
-})();
-
-// v10 Clean Fix
-(function(){
-  const U = "https://supabase.co";
-  function ga(){
-    for(let i=0;i<localStorage.length;i++){
-      const k=localStorage.key(i);
-      if(k && k.includes("-auth-token")){
-        const o=JSON.parse(localStorage.getItem(k));
-        if(o && o.access_token && o.user) return {t:o.access_token, u:o.user.id};
-      }
-    }
-    return null;
-  }
-  function gk(){
-    const m=document.documentElement.innerHTML.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
-    return m ? m[0] : "";
-  }
-  setInterval(()=>{
-    document.querySelectorAll("select").forEach(s=>{
-      if(s.dataset.v10) return;
-      if(s.innerHTML.includes("深夜微光")){
-        s.dataset.v10="1";
-        const a=ga(); if(!a) return;
-        fetch(U+"/rest/v1/users_profile?id=eq."+a.u+"&select=*",{headers:{apikey:gk(),Authorization:"Bearer "+a.t}})
-        .then(r=>r.json()).then(d=>{
-          if(!d || !d[0]) return;
-          const cur=d[0].circle || d[0].circle_code || "";
-          Array.from(s.options).forEach(o=>{
-            if(cur && (o.value===cur || (o.text.includes("深夜微光") && cur==="DEMOCRATIC_OPEN"))){
-              o.selected=true;
-              if(!o.text.includes("（已選）")) o.text += "（已選）";
-            }
-          });
-        }).catch(()=>{});
-      }
-    });
-  }, 800);
-
-  document.addEventListener("click", async function(e){
-    const b=e.target.closest("button,div,a");
-    if(!b) return;
-    const lb=(b.innerText||"").trim();
-    if(!lb.includes("儲存設定") && !lb.includes("更新完整度")) return;
-    if(b.dataset.sv==="1") return;
-    const a=ga();
-    if(!a){ alert("請先登入帳號！"); return; }
-    b.dataset.sv="1";
-    const ot=b.innerText;
-    b.innerText="⏳ 儲存中...";
-    try{
-      const m=b.closest("div[style*=fixed]") || document.body;
-      const p={updated_at: new Date().toISOString()};
-      ["gender","looking_for","birth_year","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio","max_distance_km","min_age","max_age"].forEach(f=>{
-        const el=m.querySelector("[name='"+f+"'],#"+f+",#hub_"+f+",#set_"+f);
-        if(el && el.value!==""){
-          p[f]=["birth_year","height","max_distance_km","min_age","max_age"].includes(f) ? parseInt(el.value,10) : el.value;
-        }
-      });
-      const cs=Array.from(m.querySelectorAll("select")).find(s=>s.innerHTML.includes("深夜微光"));
-      if(cs && cs.value) p.circle=cs.value;
-      const ck=["gender","looking_for","birth_year","circle","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio"];
-      let fl=0; ck.forEach(k=>{if(p[k]) fl++;});
-      const pct=Math.min(100, Math.max(20, fl*5));
-      p.profile_completion=pct;
-      const r=await fetch(U+"/rest/v1/users_profile?id=eq."+a.u,{
-        method:"PATCH",
-        headers:{apikey:gk(),Authorization:"Bearer "+a.t,"Content-Type":"application/json",Prefer:"return=minimal"},
-        body:JSON.stringify(p)
-      });
-      if(r.ok){
-        alert("✅ 設定與個人檔案已儲存！目前完整度：" + pct + "%");
-      }else{
-        alert("儲存失敗：" + (await r.text()));
-      }
-    }catch(err){
-      alert("儲存異常：" + err.message);
-    }finally{
-      b.innerText=ot;
-      b.dataset.sv="0";
-    }
-  }, true);
-  console.log("SettingsHub v10 OK");
-})();
-
-// v10 Clean Fix
-(function(){
-  const U = "https://supabase.co";
-  function ga(){
-    for(let i=0;i<localStorage.length;i++){
-      const k=localStorage.key(i);
-      if(k && k.includes("-auth-token")){
-        const o=JSON.parse(localStorage.getItem(k));
-        if(o && o.access_token && o.user) return {t:o.access_token, u:o.user.id};
-      }
-    }
-    return null;
-  }
-  function gk(){
-    const m=document.documentElement.innerHTML.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
-    return m ? m[0] : "";
-  }
-  setInterval(()=>{
-    document.querySelectorAll("select").forEach(s=>{
-      if(s.dataset.v10) return;
-      if(s.innerHTML.includes("深夜微光")){
-        s.dataset.v10="1";
-        const a=ga(); if(!a) return;
-        fetch(U+"/rest/v1/users_profile?id=eq."+a.u+"&select=*",{headers:{apikey:gk(),Authorization:"Bearer "+a.t}})
-        .then(r=>r.json()).then(d=>{
-          if(!d || !d[0]) return;
-          const cur=d[0].circle || d[0].circle_code || "";
-          Array.from(s.options).forEach(o=>{
-            if(cur && (o.value===cur || (o.text.includes("深夜微光") && cur==="DEMOCRATIC_OPEN"))){
-              o.selected=true;
-              if(!o.text.includes("（已選）")) o.text += "（已選）";
-            }
-          });
-        }).catch(()=>{});
-      }
-    });
-  }, 800);
-
-  document.addEventListener("click", async function(e){
-    const b=e.target.closest("button,div,a");
-    if(!b) return;
-    const lb=(b.innerText||"").trim();
-    if(!lb.includes("儲存設定") && !lb.includes("更新完整度")) return;
-    if(b.dataset.sv==="1") return;
-    const a=ga();
-    if(!a){ alert("請先登入帳號！"); return; }
-    b.dataset.sv="1";
-    const ot=b.innerText;
-    b.innerText="⏳ 儲存中...";
-    try{
-      const m=b.closest("div[style*=fixed]") || document.body;
-      const p={updated_at: new Date().toISOString()};
-      ["gender","looking_for","birth_year","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio","max_distance_km","min_age","max_age"].forEach(f=>{
-        const el=m.querySelector("[name='"+f+"'],#"+f+",#hub_"+f+",#set_"+f);
-        if(el && el.value!==""){
-          p[f]=["birth_year","height","max_distance_km","min_age","max_age"].includes(f) ? parseInt(el.value,10) : el.value;
-        }
-      });
-      const cs=Array.from(m.querySelectorAll("select")).find(s=>s.innerHTML.includes("深夜微光"));
-      if(cs && cs.value) p.circle=cs.value;
-      const ck=["gender","looking_for","birth_year","circle","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio"];
-      let fl=0; ck.forEach(k=>{if(p[k]) fl++;});
-      const pct=Math.min(100, Math.max(20, fl*5));
-      p.profile_completion=pct;
-      const r=await fetch(U+"/rest/v1/users_profile?id=eq."+a.u,{
-        method:"PATCH",
-        headers:{apikey:gk(),Authorization:"Bearer "+a.t,"Content-Type":"application/json",Prefer:"return=minimal"},
-        body:JSON.stringify(p)
-      });
-      if(r.ok){
-        alert("✅ 設定與個人檔案已儲存！目前完整度：" + pct + "%");
-      }else{
-        alert("儲存失敗：" + (await r.text()));
-      }
-    }catch(err){
-      alert("儲存異常：" + err.message);
-    }finally{
-      b.innerText=ot;
-      b.dataset.sv="0";
-    }
-  }, true);
-  console.log("SettingsHub v10 OK");
-})();
-
-// v10 Clean Fix
-(function(){
-  const U = "https://supabase.co";
-  function ga(){
-    for(let i=0;i<localStorage.length;i++){
-      const k=localStorage.key(i);
-      if(k && k.includes("-auth-token")){
-        const o=JSON.parse(localStorage.getItem(k));
-        if(o && o.access_token && o.user) return {t:o.access_token, u:o.user.id};
-      }
-    }
-    return null;
-  }
-  function gk(){
-    const m=document.documentElement.innerHTML.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
-    return m ? m[0] : "";
-  }
-  setInterval(()=>{
-    document.querySelectorAll("select").forEach(s=>{
-      if(s.dataset.v10) return;
-      if(s.innerHTML.includes("深夜微光")){
-        s.dataset.v10="1";
-        const a=ga(); if(!a) return;
-        fetch(U+"/rest/v1/users_profile?id=eq."+a.u+"&select=*",{headers:{apikey:gk(),Authorization:"Bearer "+a.t}})
-        .then(r=>r.json()).then(d=>{
-          if(!d || !d[0]) return;
-          const cur=d[0].circle || d[0].circle_code || "";
-          Array.from(s.options).forEach(o=>{
-            if(cur && (o.value===cur || (o.text.includes("深夜微光") && cur==="DEMOCRATIC_OPEN"))){
-              o.selected=true;
-              if(!o.text.includes("（已選）")) o.text += "（已選）";
-            }
-          });
-        }).catch(()=>{});
-      }
-    });
-  }, 800);
-
-  document.addEventListener("click", async function(e){
-    const b=e.target.closest("button,div,a");
-    if(!b) return;
-    const lb=(b.innerText||"").trim();
-    if(!lb.includes("儲存設定") && !lb.includes("更新完整度")) return;
-    if(b.dataset.sv==="1") return;
-    const a=ga();
-    if(!a){ alert("請先登入帳號！"); return; }
-    b.dataset.sv="1";
-    const ot=b.innerText;
-    b.innerText="⏳ 儲存中...";
-    try{
-      const m=b.closest("div[style*=fixed]") || document.body;
-      const p={updated_at: new Date().toISOString()};
-      ["gender","looking_for","birth_year","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio","max_distance_km","min_age","max_age"].forEach(f=>{
-        const el=m.querySelector("[name='"+f+"'],#"+f+",#hub_"+f+",#set_"+f);
-        if(el && el.value!==""){
-          p[f]=["birth_year","height","max_distance_km","min_age","max_age"].includes(f) ? parseInt(el.value,10) : el.value;
-        }
-      });
-      const cs=Array.from(m.querySelectorAll("select")).find(s=>s.innerHTML.includes("深夜微光"));
-      if(cs && cs.value) p.circle=cs.value;
-      const ck=["gender","looking_for","birth_year","circle","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio"];
-      let fl=0; ck.forEach(k=>{if(p[k]) fl++;});
-      const pct=Math.min(100, Math.max(20, fl*5));
-      p.profile_completion=pct;
-      const r=await fetch(U+"/rest/v1/users_profile?id=eq."+a.u,{
-        method:"PATCH",
-        headers:{apikey:gk(),Authorization:"Bearer "+a.t,"Content-Type":"application/json",Prefer:"return=minimal"},
-        body:JSON.stringify(p)
-      });
-      if(r.ok){
-        alert("✅ 設定與個人檔案已儲存！目前完整度：" + pct + "%");
-      }else{
-        alert("儲存失敗：" + (await r.text()));
-      }
-    }catch(err){
-      alert("儲存異常：" + err.message);
-    }finally{
-      b.innerText=ot;
-      b.dataset.sv="0";
-    }
-  }, true);
-  console.log("SettingsHub v10 OK");
-})();
-
-// v10 Clean Fix
-(function(){
-  const U = "https://supabase.co";
-  function ga(){
-    for(let i=0;i<localStorage.length;i++){
-      const k=localStorage.key(i);
-      if(k && k.includes("-auth-token")){
-        const o=JSON.parse(localStorage.getItem(k));
-        if(o && o.access_token && o.user) return {t:o.access_token, u:o.user.id};
-      }
-    }
-    return null;
-  }
-  function gk(){
-    const m=document.documentElement.innerHTML.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
-    return m ? m[0] : "";
-  }
-  setInterval(()=>{
-    document.querySelectorAll("select").forEach(s=>{
-      if(s.dataset.v10) return;
-      if(s.innerHTML.includes("深夜微光")){
-        s.dataset.v10="1";
-        const a=ga(); if(!a) return;
-        fetch(U+"/rest/v1/users_profile?id=eq."+a.u+"&select=*",{headers:{apikey:gk(),Authorization:"Bearer "+a.t}})
-        .then(r=>r.json()).then(d=>{
-          if(!d || !d[0]) return;
-          const cur=d[0].circle || d[0].circle_code || "";
-          Array.from(s.options).forEach(o=>{
-            if(cur && (o.value===cur || (o.text.includes("深夜微光") && cur==="DEMOCRATIC_OPEN"))){
-              o.selected=true;
-              if(!o.text.includes("（已選）")) o.text += "（已選）";
-            }
-          });
-        }).catch(()=>{});
-      }
-    });
-  }, 800);
-
-  document.addEventListener("click", async function(e){
-    const b=e.target.closest("button,div,a");
-    if(!b) return;
-    const lb=(b.innerText||"").trim();
-    if(!lb.includes("儲存設定") && !lb.includes("更新完整度")) return;
-    if(b.dataset.sv==="1") return;
-    const a=ga();
-    if(!a){ alert("請先登入帳號！"); return; }
-    b.dataset.sv="1";
-    const ot=b.innerText;
-    b.innerText="⏳ 儲存中...";
-    try{
-      const m=b.closest("div[style*=fixed]") || document.body;
-      const p={updated_at: new Date().toISOString()};
-      ["gender","looking_for","birth_year","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio","max_distance_km","min_age","max_age"].forEach(f=>{
-        const el=m.querySelector("[name='"+f+"'],#"+f+",#hub_"+f+",#set_"+f);
-        if(el && el.value!==""){
-          p[f]=["birth_year","height","max_distance_km","min_age","max_age"].includes(f) ? parseInt(el.value,10) : el.value;
-        }
-      });
-      const cs=Array.from(m.querySelectorAll("select")).find(s=>s.innerHTML.includes("深夜微光"));
-      if(cs && cs.value) p.circle=cs.value;
-      const ck=["gender","looking_for","birth_year","circle","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio"];
-      let fl=0; ck.forEach(k=>{if(p[k]) fl++;});
-      const pct=Math.min(100, Math.max(20, fl*5));
-      p.profile_completion=pct;
-      const r=await fetch(U+"/rest/v1/users_profile?id=eq."+a.u,{
-        method:"PATCH",
-        headers:{apikey:gk(),Authorization:"Bearer "+a.t,"Content-Type":"application/json",Prefer:"return=minimal"},
-        body:JSON.stringify(p)
-      });
-      if(r.ok){
-        alert("✅ 設定與個人檔案已儲存！目前完整度：" + pct + "%");
-      }else{
-        alert("儲存失敗：" + (await r.text()));
-      }
-    }catch(err){
-      alert("儲存異常：" + err.message);
-    }finally{
-      b.innerText=ot;
-      b.dataset.sv="0";
-    }
-  }, true);
-  console.log("SettingsHub v10 OK");
-})();
-
-// v10 Clean Fix
-(function(){
-  const U = "https://supabase.co";
-  function ga(){
-    for(let i=0;i<localStorage.length;i++){
-      const k=localStorage.key(i);
-      if(k && k.includes("-auth-token")){
-        const o=JSON.parse(localStorage.getItem(k));
-        if(o && o.access_token && o.user) return {t:o.access_token, u:o.user.id};
-      }
-    }
-    return null;
-  }
-  function gk(){
-    const m=document.documentElement.innerHTML.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
-    return m ? m[0] : "";
-  }
-  setInterval(()=>{
-    document.querySelectorAll("select").forEach(s=>{
-      if(s.dataset.v10) return;
-      if(s.innerHTML.includes("深夜微光")){
-        s.dataset.v10="1";
-        const a=ga(); if(!a) return;
-        fetch(U+"/rest/v1/users_profile?id=eq."+a.u+"&select=*",{headers:{apikey:gk(),Authorization:"Bearer "+a.t}})
-        .then(r=>r.json()).then(d=>{
-          if(!d || !d[0]) return;
-          const cur=d[0].circle || d[0].circle_code || "";
-          Array.from(s.options).forEach(o=>{
-            if(cur && (o.value===cur || (o.text.includes("深夜微光") && cur==="DEMOCRATIC_OPEN"))){
-              o.selected=true;
-              if(!o.text.includes("（已選）")) o.text += "（已選）";
-            }
-          });
-        }).catch(()=>{});
-      }
-    });
-  }, 800);
-
-  document.addEventListener("click", async function(e){
-    const b=e.target.closest("button,div,a");
-    if(!b) return;
-    const lb=(b.innerText||"").trim();
-    if(!lb.includes("儲存設定") && !lb.includes("更新完整度")) return;
-    if(b.dataset.sv==="1") return;
-    const a=ga();
-    if(!a){ alert("請先登入帳號！"); return; }
-    b.dataset.sv="1";
-    const ot=b.innerText;
-    b.innerText="⏳ 儲存中...";
-    try{
-      const m=b.closest("div[style*=fixed]") || document.body;
-      const p={updated_at: new Date().toISOString()};
-      ["gender","looking_for","birth_year","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio","max_distance_km","min_age","max_age"].forEach(f=>{
-        const el=m.querySelector("[name='"+f+"'],#"+f+",#hub_"+f+",#set_"+f);
-        if(el && el.value!==""){
-          p[f]=["birth_year","height","max_distance_km","min_age","max_age"].includes(f) ? parseInt(el.value,10) : el.value;
-        }
-      });
-      const cs=Array.from(m.querySelectorAll("select")).find(s=>s.innerHTML.includes("深夜微光"));
-      if(cs && cs.value) p.circle=cs.value;
-      const ck=["gender","looking_for","birth_year","circle","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio"];
-      let fl=0; ck.forEach(k=>{if(p[k]) fl++;});
-      const pct=Math.min(100, Math.max(20, fl*5));
-      p.profile_completion=pct;
-      const r=await fetch(U+"/rest/v1/users_profile?id=eq."+a.u,{
-        method:"PATCH",
-        headers:{apikey:gk(),Authorization:"Bearer "+a.t,"Content-Type":"application/json",Prefer:"return=minimal"},
-        body:JSON.stringify(p)
-      });
-      if(r.ok){
-        alert("✅ 設定與個人檔案已儲存！目前完整度：" + pct + "%");
-      }else{
-        alert("儲存失敗：" + (await r.text()));
-      }
-    }catch(err){
-      alert("儲存異常：" + err.message);
-    }finally{
-      b.innerText=ot;
-      b.dataset.sv="0";
-    }
-  }, true);
-  console.log("SettingsHub v10 OK");
 })();
