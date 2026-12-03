@@ -76,6 +76,10 @@
     "戶外山岳與露營探險者", "健身重訓與極限運動狂", "瑜伽心靈與慢活養生者", "路跑與馬拉松同好會",
     "貓奴與狗癡毛孩守護圈", "美食饕客與微醺品酒會", "桌遊劇本殺與動漫宅", "投資理財與被動收入社群",
     "極簡主義生活實踐者", "環保永續與綠色生活者", "心靈成長與塔羅占星師", "深夜咖啡館夜貓子",
+    "🌙 深夜微光大夜班族",
+    "AI創作者與數位遊牧",
+    "設計美學與藝術圈",
+    "特殊作息與日夜時差圈",
     "單身頂客與生活享樂圈", "重機與自駕車旅行圈", "手作職人與底片攝影圈", "語言交換跨國文化圈"
   ];
 
@@ -319,9 +323,9 @@
     },
 
     loadData: async function() {
-      if (!window.sbClient || !window.currentUser) return;
+      const auth = getAuth(); if (!auth) return; if (!window.sbClient) return;
       try {
-        const { data, error } = await window.sbClient.from('users_profile').select('*').eq('id', window.currentUser.id).single();
+        const { data, error } = await window.sbClient.from('users_profile').select('*').eq('id', auth.userId).single();
         if (data) {
           if (data.gender) document.getElementById('pGender').value = data.gender;
           if (data.looking_for) document.getElementById('pLookingFor').value = data.looking_for;
@@ -375,13 +379,13 @@
     },
 
     saveData: async function() {
-      if (!window.sbClient || !window.currentUser) {
+      const auth = getAuth(); if (!auth) { alert("請先登入帳號！"); return; } if (!window.sbClient) {
         alert("請先登入帳號！");
         return;
       }
       const pct = window.SettingsHub.calculateCompletion();
       const payload = {
-        id: window.currentUser.id,
+        id: auth.userId,
         gender: document.getElementById('pGender').value,
         looking_for: document.getElementById('pLookingFor').value,
         birth_year: parseInt(document.getElementById('pBirthYear').value) || null,
@@ -476,7 +480,7 @@
         }
       }
     } catch (e) {}
-    if (window.currentUser) return { userId: window.currentUser.id, token: null };
+    const auth = getAuth(); if (auth) return { userId: auth.userId, token: auth.token };
     return null;
   }
 
