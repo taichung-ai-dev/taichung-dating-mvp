@@ -447,21 +447,22 @@
 })();
 
 
+
 /**
- * CircleMatch Profile Page Visual Guide & Soul Prompts Wall (v4)
- * - Appended safely without overwriting existing hub logic
+ * CircleMatch Profile Page Visual Guide & Soul Prompts Wall (v5)
+ * - Fixed DOM polling injection near "修改圈層" and "登出" buttons
+ * - Fixed JSON profile_prompts storage & custom modal prompt
  */
 (function() {
-  console.log("SettingsHub v4 Profile Enhancements loaded.");
+  console.log("SettingsHub v5 Profile Enhancements loaded.");
 
-  // Inject additional CSS for v4 components
-  const styleV4 = document.createElement('style');
-  styleV4.innerHTML = `
+  const styleV5 = document.createElement('style');
+  styleV5.innerHTML = `
     .profile-alert-banner {
       background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(185, 28, 28, 0.3));
       border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 12px;
-      padding: 14px 18px; margin: 16px 0; display: flex; justify-content: space-between; align-items: center;
-      cursor: pointer; transition: transform 0.2s;
+      padding: 14px 18px; margin: 12px 0; display: flex; justify-content: space-between; align-items: center;
+      cursor: pointer; transition: transform 0.2s; width: 100%; box-sizing: border-box;
     }
     .profile-alert-banner:hover { transform: scale(1.01); }
     .profile-alert-banner.completed {
@@ -470,7 +471,7 @@
     }
     .pill-scroll-container {
       display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 12px 0;
-      scrollbar-width: none;
+      scrollbar-width: none; width: 100%; box-sizing: border-box;
     }
     .pill-scroll-container::-webkit-scrollbar { display: none; }
     .red-dot-pill {
@@ -486,25 +487,26 @@
     .soul-prompt-card {
       background: #141824; border: 1px solid rgba(255,255,255,0.1);
       border-radius: 14px; padding: 16px; margin-bottom: 12px; cursor: pointer;
-      transition: border-color 0.2s;
+      transition: border-color 0.2s; width: 100%; box-sizing: border-box;
     }
     .soul-prompt-card:hover { border-color: rgba(59,130,246,0.5); }
     .soul-prompt-title { font-size: 13px; color: #60a5fa; margin-bottom: 6px; font-weight: bold; }
     .soul-prompt-content { font-size: 14px; color: #9ca3af; font-style: italic; }
+    
+    /* Custom Modal for Prompts */
+    .custom-prompt-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(11, 14, 20, 0.85); backdrop-filter: blur(10px);
+      z-index: 999999; display: flex; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box;
+    }
+    .custom-prompt-box {
+      background: #141824; border: 1px solid rgba(255,255,255,0.2); border-radius: 16px;
+      padding: 24px; max-width: 450px; width: 100%; color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    }
   `;
-  document.head.appendChild(styleV4);
+  document.head.appendChild(styleV5);
 
-  // Function to render profile enhancements inside the "profile" tab view
-  window.SettingsHub.renderProfileEnhancements = async function() {
-    // Locate the profile section / tab in index.html (usually id="profileView" or similar, or inspect main container)
-    // Let's find where "✏ 修改圈層" or profile management UI resides
-    let profileTab = document.getElementById('profileView') || document.querySelector('[data-tab="profile"]') || document.querySelector('#appView');
-    if (!profileTab) return;
-
-    // Check if v4 enhancements container already exists
-    let existingV4 = document.getElementById('profileV4Container');
-    if (existingV4) existingV4.remove();
-
+  window.SettingsHub.injectProfileEnhancements = async function() {
     if (!window.sbClient || !window.currentUser) return;
 
     let profileData = {};
@@ -516,119 +518,212 @@
     const pct = profileData.profile_completion || window.SettingsHub.calculateCompletion() || 20;
     const isCompleted = pct >= 100;
 
-    const container = document.createElement('div');
-    container.id = 'profileV4Container';
-    container.style.cssText = 'padding: 16px; box-sizing: border-box;';
+    // Parse profile_prompts json
+    let promptsObj = {};
+    try {
+      if (typeof profileData.profile_prompts === 'string') {
+        promptsObj = JSON.parse(profileData.profile_prompts);
+      } else if (typeof profileData.profile_prompts === 'object' && profileData.profile_prompts !== null) {
+        promptsObj = profileData.profile_prompts;
+      }
+    } catch (e) { promptsObj = {}; }
 
-    // 1. Alert Banner
-    const banner = document.createElement('div');
-    banner.className = `profile-alert-banner ${isCompleted ? 'completed' : ''}`;
-    banner.innerHTML = `
-      <div>
-        <div style="font-weight:bold; font-size:15px; color:${isCompleted ? '#fbbf24' : '#f87171'};">
-          ${isCompleted ? '✨ 個人資料已 100% 滿分' : `❗ 完成您的個人資料（目前 ${pct}%）`}
+    // 1. Find "修改圈層" button to insert alert banner and pills after it
+    const allButtons = Array.from(document.querySelectorAll('button'));
+    const changeCircleBtn = allButtons.find(b => b.innerText && b.innerText.includes('修改圈層'));
+    
+    if (changeCircleBtn && !changeCircleBtn.dataset.v5Injected) {
+      changeCircleBtn.dataset.v5Injected = '1';
+
+      const wrapper = document.createElement('div');
+      wrapper.id = 'v5TopWrapper';
+      wrapper.style.cssText = 'width: 100%; margin-top: 12px;';
+
+      // Alert Banner
+      const banner = document.createElement('div');
+      banner.className = `profile-alert-banner ${isCompleted ? 'completed' : ''}`;
+      banner.innerHTML = `
+        <div>
+          <div style="font-weight:bold; font-size:15px; color:${isCompleted ? '#fbbf24' : '#f87171'};">
+            ${isCompleted ? '✨ 個人資料已 100% 滿分' : `❗ 完成您的個人資料（目前 ${pct}%）`}
+          </div>
+          <div style="font-size:12px; color:#9ca3af; margin-top:2px;">點擊快速開啟全能設定面板，解鎖 5 倍配對率！</div>
         </div>
-        <div style="font-size:12px; color:#9ca3af; margin-top:2px;">點擊快速開啟全能設定面板，解鎖 5 倍配對率！</div>
-      </div>
-      <div style="font-size:18px;">⚙️</div>
-    `;
-    banner.onclick = () => window.SettingsHub.openModal();
-    container.appendChild(banner);
-
-    // 2. Red Dot Pill Row
-    const pillRow = document.createElement('div');
-    pillRow.className = 'pill-scroll-container';
-    
-    const pillFields = [
-      { key: 'height', label: '身高', val: profileData.height ? profileData.height + 'cm' : null },
-      { key: 'profession', label: '職業', val: profileData.profession },
-      { key: 'education', label: '學歷', val: profileData.education },
-      { key: 'gender_looking', label: '性別與對象', val: (profileData.gender && profileData.looking_for) ? '已設定' : null },
-      { key: 'body_type', label: '體態風格', val: profileData.body_type },
-      { key: 'family_plan', label: '家庭計畫', val: profileData.family_plan },
-      { key: 'pets', label: '寵物習慣', val: profileData.pets },
-      { key: 'languages', label: '語言能力', val: profileData.languages }
-    ];
-
-    pillFields.forEach(f => {
-      const isFilled = f.val && f.val.trim() !== '';
-      const pill = document.createElement('div');
-      pill.className = `red-dot-pill ${isFilled ? 'filled' : ''}`;
-      pill.innerHTML = `
-        <span>${isFilled ? f.val : '＋ ' + f.label}</span>
-        ${!isFilled ? '<span class="red-dot-indicator"></span>' : ''}
+        <div style="font-size:18px;">⚙️</div>
       `;
-      pill.onclick = () => window.SettingsHub.openModal();
-      pillRow.appendChild(pillpill || pill); // fix ref
-    });
-    container.appendChild(pillRow);
+      banner.onclick = () => window.SettingsHub.openModal();
+      wrapper.appendChild(banner);
 
-    // 3. Soul Prompts Wall & Favorite Song
-    const soulHeader = document.createElement('div');
-    soulHeader.style.cssText = 'font-size: 16px; font-weight: bold; color: #60a5fa; margin: 20px 0 10px 0; display:flex; justify-content:space-between; align-items:center;';
-    soulHeader.innerHTML = `<span>💬 我的「靈魂提示」破冰牆</span> <span style="font-size:12px; color:#9ca3af;">點擊編輯</span>`;
-    container.appendChild(soulHeader);
+      // Red Dot Pills
+      const pillRow = document.createElement('div');
+      pillRow.className = 'pill-scroll-container';
+      
+      const pillFields = [
+        { key: 'height', label: '身高', val: profileData.height ? profileData.height + 'cm' : null },
+        { key: 'profession', label: '職業', val: profileData.profession },
+        { key: 'education', label: '學歷', val: profileData.education },
+        { key: 'gender_looking', label: '性別與對象', val: (profileData.gender && profileData.looking_for) ? '已設定' : null },
+        { key: 'body_type', label: '體態風格', val: profileData.body_type },
+        { key: 'family_plan', label: '家庭計畫', val: profileData.family_plan },
+        { key: 'pets', label: '寵物習慣', val: profileData.pets },
+        { key: 'languages', label: '語言能力', val: profileData.languages }
+      ];
 
-    const promptsGrid = document.createElement('div');
-    promptsGrid.style.cssText = 'display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;';
-    
-    const promptQuestions = [
-      { key: 'prompt_1', title: '絕對不會做的事…', q: profileData.prompt_1 },
-      { key: 'prompt_2', title: '我最奇怪但真實的故事是…', q: profileData.prompt_2 },
-      { key: 'prompt_3', title: '深夜下班最放鬆的儀式…', q: profileData.prompt_3 }
-    ];
+      pillFields.forEach(f => {
+        const isFilled = f.val && f.val.trim() !== '';
+        const pill = document.createElement('div');
+        pill.className = `red-dot-pill ${isFilled ? 'filled' : ''}`;
+        pill.innerHTML = `
+          <span>${isFilled ? f.val : '＋ ' + f.label}</span>
+          ${!isFilled ? '<span class="red-dot-indicator"></span>' : ''}
+        `;
+        pill.onclick = () => window.SettingsHub.openModal();
+        pillRow.appendChild(pill);
+      });
+      wrapper.appendChild(pillRow);
 
-    promptQuestions.forEach((item, idx) => {
-      const card = document.createElement('div');
-      card.className = 'soul-prompt-card';
-      if (idx === 2) card.style.gridColumn = 'span 2'; // span full row for 3rd
-      card.innerHTML = `
-        <div class="soul-prompt-title">${item.title}</div>
-        <div class="soul-prompt-content">${item.q ? item.q : '點此填寫您的靈魂回答...'}</div>
+      changeCircleBtn.parentNode.insertBefore(wrapper, changeCircleBtn.nextSibling);
+    }
+
+    // 2. Find "登出" button to insert soul prompts wall before it
+    const logoutBtn = allButtons.find(b => b.innerText && (b.innerText.includes('登出') || b.innerText.includes('登出帳號')));
+    if (logoutBtn && !logoutBtn.dataset.v5PromptsInjected) {
+      logoutBtn.dataset.v5PromptsInjected = '1';
+
+      const promptsWrapper = document.createElement('div');
+      promptsWrapper.id = 'v5PromptsWrapper';
+      promptsWrapper.style.cssText = 'width: 100%; margin-bottom: 20px;';
+
+      const soulHeader = document.createElement('div');
+      soulHeader.style.cssText = 'font-size: 16px; font-weight: bold; color: #60a5fa; margin: 20px 0 10px 0; display:flex; justify-content:space-between; align-items:center;';
+      soulHeader.innerHTML = `<span>💬 我的「靈魂提示」破冰牆</span> <span style="font-size:12px; color:#9ca3af;">點擊編輯</span>`;
+      promptsWrapper.appendChild(soulHeader);
+
+      const promptsGrid = document.createElement('div');
+      promptsGrid.style.cssText = 'display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;';
+      
+      const promptConfigs = [
+        { key: 'p1', title: '絕對不會做的事…', val: promptsObj.p1 },
+        { key: 'p2', title: '我最奇怪但真實的故事是…', val: promptsObj.p2 },
+        { key: 'p3', title: '深夜下班最放鬆的儀式…', val: promptsObj.p3 }
+      ];
+
+      promptConfigs.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'soul-prompt-card';
+        if (idx === 2) card.style.gridColumn = 'span 2';
+        card.innerHTML = `
+          <div class="soul-prompt-title">${item.title}</div>
+          <div class="soul-prompt-content">${item.val ? item.val : '點此填寫您的靈魂回答...'}</div>
+        `;
+        card.onclick = () => window.SettingsHub.editSoulPrompt(item.key, item.title, item.val, promptsObj);
+        promptsGrid.appendChild(card);
+      });
+      promptsWrapper.appendChild(promptsGrid);
+
+      // Favorite Song Card
+      const songCard = document.createElement('div');
+      songCard.className = 'soul-prompt-card';
+      songCard.innerHTML = `
+        <div class="soul-prompt-title">🎵 最近都在聽的歌 / Suno 創作</div>
+        <div class="soul-prompt-content">${profileData.favorite_song ? profileData.favorite_song : '點此輸入歌曲名稱或 Suno 連結...'}</div>
       `;
-      card.onclick = () => window.SettingsHub.editSoulPrompt(item.key, item.title, item.q);
-      promptsGrid.appendChild(card);
-    });
-    container.appendChild(promptsGrid);
+      songCard.onclick = () => window.SettingsHub.editSongModal(profileData.favorite_song);
+      promptsWrapper.appendChild(songCard);
 
-    // Favorite Song
-    const songCard = document.createElement('div');
-    songCard.className = 'soul-prompt-card';
-    songCard.innerHTML = `
-      <div class="soul-prompt-title">🎵 最近都在聽的歌 / Suno 創作</div>
-      <div class="soul-prompt-content">${profileData.favorite_song ? profileData.favorite_song : '點此輸入歌曲名稱或 Suno 連結...'}</div>
-    `;
-    songCard.onclick = () => window.SettingsHub.editSoulPrompt('favorite_song', '🎵 最近都在聽的歌 / Suno 創作', profileData.favorite_song);
-    container.appendChild(songCard);
-
-    // Append to profile view or appView
-    // Let's find where logout button or profile management section is
-    let targetParent = document.querySelector('#profileView') || document.querySelector('.profile-section') || document.querySelector('#appView');
-    if (targetParent) {
-      targetParent.appendChild(container);
+      logoutBtn.parentNode.insertBefore(promptsWrapper, logoutBtn);
     }
   };
 
-  window.SettingsHub.editSoulPrompt = function(columnKey, titleText, currentVal) {
-    let val = prompt(`編輯 ${titleText}:`, currentVal || '');
-    if (val !== null) {
-      window.sbClient.from('users_profile').update({ [columnKey]: val, updated_at: new Date().toISOString() }).eq('id', window.currentUser.id).then(({error}) => {
+  window.SettingsHub.editSoulPrompt = function(promptKey, titleText, currentVal, existingObj) {
+    const overlay = document.createElement('div');
+    overlay.className = 'custom-prompt-overlay';
+    overlay.innerHTML = `
+      <div class="custom-prompt-box">
+        <h3 style="margin-top:0; color:#60a5fa;">編輯 ${titleText}</h3>
+        <textarea id="modalPromptInput" rows="4" style="width:100%; background:#0b0e14; border:1px solid rgba(255,255,255,0.2); border-radius:8px; padding:10px; color:#fff; font-size:14px; box-sizing:border-box; margin-bottom:16px;">${currentVal || ''}</textarea>
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+          <button id="modalCancelBtn" style="background:rgba(255,255,255,0.1); border:none; color:#fff; padding:8px 16px; border-radius:8px; cursor:pointer;">取消</button>
+          <button id="modalSaveBtn" style="background:#3b82f6; border:none; color:#fff; padding:8px 16px; border-radius:8px; cursor:pointer; font-weight:bold;">儲存</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    document.getElementById('modalCancelBtn').onclick = () => overlay.remove();
+    document.getElementById('modalSaveBtn').onclick = async () => {
+      const newVal = document.getElementById('modalPromptInput').value.trim();
+      existingObj[promptKey] = newVal;
+      
+      try {
+        const { error } = await window.sbClient.from('users_profile').update({
+          profile_prompts: JSON.stringify(existingObj),
+          updated_at: new Date().toISOString()
+        }).eq('id', window.currentUser.id);
+
         if (error) alert("更新失敗: " + error.message);
         else {
-          alert("更新成功！");
-          window.SettingsHub.renderProfileEnhancements();
+          alert("靈魂提示儲存成功！");
+          overlay.remove();
+          // Remove injected elements to force re-render
+          let topW = document.getElementById('v5TopWrapper'); if(topW) topW.remove();
+          let promW = document.getElementById('v5PromptsWrapper'); if(promW) promW.remove();
+          // reset flags
+          document.querySelectorAll('[data-v5-injected]').forEach(el => delete el.dataset.v5Injected);
+          document.querySelectorAll('[data-v5-prompts-injected]').forEach(el => delete el.dataset.v5PromptsInjected);
+          window.SettingsHub.injectProfileEnhancements();
         }
-      });
-    }
+      } catch (e) {
+        alert("異常: " + e.message);
+      }
+    };
   };
 
-  // Trigger render when switching to profile tab or loading
-  window.addEventListener('DOMContentLoaded', () => {
-    setTimeout(() => {
-      if (window.SettingsHub.renderProfileEnhancements) {
-        window.SettingsHub.renderProfileEnhancements();
+  window.SettingsHub.editSongModal = function(currentSong) {
+    const overlay = document.createElement('div');
+    overlay.className = 'custom-prompt-overlay';
+    overlay.innerHTML = `
+      <div class="custom-prompt-box">
+        <h3 style="margin-top:0; color:#60a5fa;">🎵 最近都在聽的歌 / Suno 創作</h3>
+        <input type="text" id="modalSongInput" value="${currentSong || ''}" placeholder="輸入歌名或 Suno 連結..." style="width:100%; background:#0b0e14; border:1px solid rgba(255,255,255,0.2); border-radius:8px; padding:10px; color:#fff; font-size:14px; box-sizing:border-box; margin-bottom:16px;">
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+          <button id="modalSongCancel" style="background:rgba(255,255,255,0.1); border:none; color:#fff; padding:8px 16px; border-radius:8px; cursor:pointer;">取消</button>
+          <button id="modalSongSave" style="background:#3b82f6; border:none; color:#fff; padding:8px 16px; border-radius:8px; cursor:pointer; font-weight:bold;">儲存</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    document.getElementById('modalSongCancel').onclick = () => overlay.remove();
+    document.getElementById('modalSongSave').onclick = async () => {
+      const newVal = document.getElementById('modalSongInput').value.trim();
+      try {
+        const { error } = await window.sbClient.from('users_profile').update({
+          favorite_song: newVal,
+          updated_at: new Date().toISOString()
+        }).eq('id', window.currentUser.id);
+
+        if (error) alert("更新失敗: " + error.message);
+        else {
+          alert("歌曲儲存成功！");
+          overlay.remove();
+          let topW = document.getElementById('v5TopWrapper'); if(topW) topW.remove();
+          let promW = document.getElementById('v5PromptsWrapper'); if(promW) promW.remove();
+          document.querySelectorAll('[data-v5-injected]').forEach(el => delete el.dataset.v5Injected);
+          document.querySelectorAll('[data-v5-prompts-injected]').forEach(el => delete el.dataset.v5PromptsInjected);
+          window.SettingsHub.injectProfileEnhancements();
+        }
+      } catch (e) {
+        alert("異常: " + e.message);
       }
-    }, 2000);
-  });
+    };
+  };
+
+  // Polling mechanism to ensure injection works smoothly whenever profile tab/view is active
+  setInterval(() => {
+    if (window.SettingsHub && window.SettingsHub.injectProfileEnhancements) {
+      window.SettingsHub.injectProfileEnhancements();
+    }
+  }, 1000);
 
 })();
