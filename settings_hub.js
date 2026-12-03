@@ -565,68 +565,86 @@
     }, 200);
   };
 
-  // Override save function to use localStorage auth token
-  window.SettingsHub.saveSettingsV9 = async function() {
-    const auth = getAuth();
-    if (!auth) {
-      alert("請先登入帳號！");
-      return;
-    }
-
-    const homeCircle = (document.getElementById('hubHomeCircle') || document.querySelector('select[name="home_circle"]'))?.value || '';
-    const city = (document.getElementById('hubCity') || document.querySelector('input[name="city"]'))?.value || '';
-    const height = parseInt((document.getElementById('hubHeight') || document.querySelector('input[name="height"]'))?.value) || 170;
-    const profession = (document.getElementById('hubProfession') || document.querySelector('input[name="profession"]'))?.value || '';
-
-    // Fetch current profile to calculate true completion
-    let profile = {};
-    try {
-      const headers = { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' };
-      if (auth.token) headers['Authorization'] = `Bearer ${auth.token}`;
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/users_profile?id=eq.${auth.userId}&select=*`, { headers });
-      const data = await res.json();
-      if (data && data.length > 0) profile = data[0];
-    } catch (e) {}
-
-    profile.home_circle = homeCircle || profile.home_circle;
-    profile.city = city || profile.city;
-    profile.height = height || profile.height;
-    profile.profession = profession || profile.profession;
-
-    const newPct = window.SettingsHub.calculateCompletionV9(profile);
-
-    try {
-      const headers = { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' };
-      if (auth.token) headers['Authorization'] = `Bearer ${auth.token}`;
-
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/users_profile?id=eq.${auth.userId}`, {
-        method: 'PATCH',
-        headers: headers,
-        body: JSON.stringify({
-          home_circle: profile.home_circle,
-          city: profile.city,
-          height: profile.height,
-          profession: profile.profession,
-          profile_completion: newPct,
-          updated_at: new Date().toISOString()
-        })
-      });
-
-      if (res.ok) {
-        alert(`設定儲存成功！目前檔案完整度：${newPct}%`);
-        // Close modal if exists
-        const modal = document.getElementById('settingsHubModal') || document.querySelector('.settings-modal');
-        if (modal) modal.remove();
-        // Refresh injection
-        if (window.SettingsHub.v8Inject) window.SettingsHub.v8Inject();
-      } else {
-        const errText = await res.text();
-        alert("儲存失敗: " + errText);
+// v10 Clean Fix
+(function(){
+  const U = "https://supabase.co";
+  function ga(){
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(k && k.includes("-auth-token")){
+        const o=JSON.parse(localStorage.getItem(k));
+        if(o && o.access_token && o.user) return {t:o.access_token, u:o.user.id};
       }
-    } catch (e) {
-      alert("儲存異常: " + e.message);
     }
-  };
+    return null;
+  }
+  function gk(){
+    const m=document.documentElement.innerHTML.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
+    return m ? m[0] : "";
+  }
+  setInterval(()=>{
+    document.querySelectorAll("select").forEach(s=>{
+      if(s.dataset.v10) return;
+      if(s.innerHTML.includes("深夜微光")){
+        s.dataset.v10="1";
+        const a=ga(); if(!a) return;
+        fetch(U+"/rest/v1/users_profile?id=eq."+a.u+"&select=*",{headers:{apikey:gk(),Authorization:"Bearer "+a.t}})
+        .then(r=>r.json()).then(d=>{
+          if(!d || !d[0]) return;
+          const cur=d[0].circle || d[0].circle_code || "";
+          Array.from(s.options).forEach(o=>{
+            if(cur && (o.value===cur || (o.text.includes("深夜微光") && cur==="DEMOCRATIC_OPEN"))){
+              o.selected=true;
+              if(!o.text.includes("（已選）")) o.text += "（已選）";
+            }
+          });
+        }).catch(()=>{});
+      }
+    });
+  }, 800);
 
-  console.log("SettingsHub v9 initialized successfully.");
+  document.addEventListener("click", async function(e){
+    const b=e.target.closest("button,div,a");
+    if(!b) return;
+    const lb=(b.innerText||"").trim();
+    if(!lb.includes("儲存設定") && !lb.includes("更新完整度")) return;
+    if(b.dataset.sv==="1") return;
+    const a=ga();
+    if(!a){ alert("請先登入帳號！"); return; }
+    b.dataset.sv="1";
+    const ot=b.innerText;
+    b.innerText="⏳ 儲存中...";
+    try{
+      const m=b.closest("div[style*=fixed]") || document.body;
+      const p={updated_at: new Date().toISOString()};
+      ["gender","looking_for","birth_year","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio","max_distance_km","min_age","max_age"].forEach(f=>{
+        const el=m.querySelector("[name='"+f+"'],#"+f+",#hub_"+f+",#set_"+f);
+        if(el && el.value!==""){
+          p[f]=["birth_year","height","max_distance_km","min_age","max_age"].includes(f) ? parseInt(el.value,10) : el.value;
+        }
+      });
+      const cs=Array.from(m.querySelectorAll("select")).find(s=>s.innerHTML.includes("深夜微光"));
+      if(cs && cs.value) p.circle=cs.value;
+      const ck=["gender","looking_for","birth_year","circle","city","height","body_type","zodiac","languages","education","profession","family_plan","communication_style","love_style","dating_expect","pets","drinking","smoking","fitness","bio"];
+      let fl=0; ck.forEach(k=>{if(p[k]) fl++;});
+      const pct=Math.min(100, Math.max(20, fl*5));
+      p.profile_completion=pct;
+      const r=await fetch(U+"/rest/v1/users_profile?id=eq."+a.u,{
+        method:"PATCH",
+        headers:{apikey:gk(),Authorization:"Bearer "+a.t,"Content-Type":"application/json",Prefer:"return=minimal"},
+        body:JSON.stringify(p)
+      });
+      if(r.ok){
+        alert("✅ 設定與個人檔案已儲存！目前完整度：" + pct + "%");
+      }else{
+        alert("儲存失敗：" + (await r.text()));
+      }
+    }catch(err){
+      alert("儲存異常：" + err.message);
+    }finally{
+      b.innerText=ot;
+      b.dataset.sv="0";
+    }
+  }, true);
+  console.log("SettingsHub v10 OK");
 })();
