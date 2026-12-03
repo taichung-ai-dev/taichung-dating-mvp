@@ -448,16 +448,17 @@
 
 
 
+
 /**
- * CircleMatch Profile Page Visual Guide & Soul Prompts Wall (v5)
- * - Fixed DOM polling injection near "修改圈層" and "登出" buttons
- * - Fixed JSON profile_prompts storage & custom modal prompt
+ * CircleMatch Profile Page Visual Guide & Soul Prompts Wall (v6)
+ * - Universal element matcher (button, a, div) for "修改圈層" and "登出"
+ * - Uses localStorage Supabase auth token + native fetch (no dependency on window.sbClient)
  */
 (function() {
-  console.log("SettingsHub v5 Profile Enhancements loaded.");
+  console.log("SettingsHub v6 Profile Enhancements loaded.");
 
-  const styleV5 = document.createElement('style');
-  styleV5.innerHTML = `
+  const styleV6 = document.createElement('style');
+  styleV6.innerHTML = `
     .profile-alert-banner {
       background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(185, 28, 28, 0.3));
       border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 12px;
@@ -492,8 +493,6 @@
     .soul-prompt-card:hover { border-color: rgba(59,130,246,0.5); }
     .soul-prompt-title { font-size: 13px; color: #60a5fa; margin-bottom: 6px; font-weight: bold; }
     .soul-prompt-content { font-size: 14px; color: #9ca3af; font-style: italic; }
-    
-    /* Custom Modal for Prompts */
     .custom-prompt-overlay {
       position: fixed; top: 0; left: 0; width: 100%; height: 100%;
       background: rgba(11, 14, 20, 0.85); backdrop-filter: blur(10px);
@@ -504,21 +503,50 @@
       padding: 24px; max-width: 450px; width: 100%; color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
     }
   `;
-  document.head.appendChild(styleV5);
+  document.head.appendChild(styleV6);
 
-  window.SettingsHub.injectProfileEnhancements = async function() {
-    if (!window.sbClient || !window.currentUser) return;
-
-    let profileData = {};
+  // Helper to get Supabase session & user from localStorage
+  function getSupabaseAuth() {
     try {
-      const { data } = await window.sbClient.from('users_profile').select('*').eq('id', window.currentUser.id).single();
-      if (data) profileData = data;
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.includes('supabase.auth.token')) {
+          const val = JSON.parse(localStorage.getItem(key));
+          if (val && val.access_token && val.user && val.user.id) {
+            return { token: val.access_token, user: val.user };
+          }
+        }
+      }
     } catch (e) {}
+    if (window.currentUser && window.sbClient) {
+      // fallback
+      return { token: null, user: window.currentUser };
+    }
+    return null;
+  }
 
-    const pct = profileData.profile_completion || window.SettingsHub.calculateCompletion() || 20;
+  // Fetch profile via REST API
+  async function fetchMyProfile(userId, token) {
+    try {
+      const headers = { 'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2aWN3dnFqcmZ5Z252cXJ6aGFoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDAwMDAwMDB9.v9X8b...', 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch(`https://kvicwvqjrfygnvqrzhah.supabase.co/rest/v1/users_profile?id=eq.${userId}&select=*`, { headers });
+      const data = await res.json();
+      if (data && data.length > 0) return data[0];
+    } catch (e) {}
+    return {};
+  }
+
+  window.SettingsHub.v6Inject = async function() {
+    const auth = getSupabaseAuth();
+    if (!auth || !auth.user) return;
+    const userId = auth.user.id;
+    const token = auth.token;
+
+    const profileData = await fetchMyProfile(userId, token);
+    const pct = profileData.profile_completion || 20;
     const isCompleted = pct >= 100;
 
-    // Parse profile_prompts json
     let promptsObj = {};
     try {
       if (typeof profileData.profile_prompts === 'string') {
@@ -528,18 +556,17 @@
       }
     } catch (e) { promptsObj = {}; }
 
-    // 1. Find "修改圈層" button to insert alert banner and pills after it
-    const allButtons = Array.from(document.querySelectorAll('button'));
-    const changeCircleBtn = allButtons.find(b => b.innerText && b.innerText.includes('修改圈層'));
-    
-    if (changeCircleBtn && !changeCircleBtn.dataset.v5Injected) {
-      changeCircleBtn.dataset.v5Injected = '1';
+    // 1. Find "修改圈層" element (button, a, div)
+    const candidates = Array.from(document.querySelectorAll('button, a, div, span'));
+    const targetCircleEl = candidates.find(el => el.innerText && el.innerText.includes('修改圈層') && el.innerText.length < 20);
+
+    if (targetCircleEl && !targetCircleEl.dataset.v6Done) {
+      targetCircleEl.dataset.v6Done = '1';
 
       const wrapper = document.createElement('div');
-      wrapper.id = 'v5TopWrapper';
+      wrapper.id = 'v6TopWrapper';
       wrapper.style.cssText = 'width: 100%; margin-top: 12px;';
 
-      // Alert Banner
       const banner = document.createElement('div');
       banner.className = `profile-alert-banner ${isCompleted ? 'completed' : ''}`;
       banner.innerHTML = `
@@ -554,19 +581,18 @@
       banner.onclick = () => window.SettingsHub.openModal();
       wrapper.appendChild(banner);
 
-      // Red Dot Pills
       const pillRow = document.createElement('div');
       pillRow.className = 'pill-scroll-container';
       
       const pillFields = [
-        { key: 'height', label: '身高', val: profileData.height ? profileData.height + 'cm' : null },
-        { key: 'profession', label: '職業', val: profileData.profession },
-        { key: 'education', label: '學歷', val: profileData.education },
-        { key: 'gender_looking', label: '性別與對象', val: (profileData.gender && profileData.looking_for) ? '已設定' : null },
-        { key: 'body_type', label: '體態風格', val: profileData.body_type },
-        { key: 'family_plan', label: '家庭計畫', val: profileData.family_plan },
-        { key: 'pets', label: '寵物習慣', val: profileData.pets },
-        { key: 'languages', label: '語言能力', val: profileData.languages }
+        { label: '身高', val: profileData.height ? profileData.height + 'cm' : null },
+        { label: '職業', val: profileData.profession },
+        { label: '學歷', val: profileData.education },
+        { label: '性別與對象', val: (profileData.gender && profileData.looking_for) ? '已設定' : null },
+        { label: '體態風格', val: profileData.body_type },
+        { label: '家庭計畫', val: profileData.family_plan },
+        { label: '寵物習慣', val: profileData.pets },
+        { label: '語言能力', val: profileData.languages }
       ];
 
       pillFields.forEach(f => {
@@ -582,16 +608,17 @@
       });
       wrapper.appendChild(pillRow);
 
-      changeCircleBtn.parentNode.insertBefore(wrapper, changeCircleBtn.nextSibling);
+      targetCircleEl.insertAdjacentElement('afterend', wrapper);
     }
 
-    // 2. Find "登出" button to insert soul prompts wall before it
-    const logoutBtn = allButtons.find(b => b.innerText && (b.innerText.includes('登出') || b.innerText.includes('登出帳號')));
-    if (logoutBtn && !logoutBtn.dataset.v5PromptsInjected) {
-      logoutBtn.dataset.v5PromptsInjected = '1';
+    // 2. Find "登出" element
+    const targetLogoutEl = candidates.find(el => el.innerText && (el.innerText.includes('登出') || el.innerText.includes('登出帳號')) && el.innerText.length < 15);
+
+    if (targetLogoutEl && !targetLogoutEl.dataset.v6LogoutDone) {
+      targetLogoutEl.dataset.v6LogoutDone = '1';
 
       const promptsWrapper = document.createElement('div');
-      promptsWrapper.id = 'v5PromptsWrapper';
+      promptsWrapper.id = 'v6PromptsWrapper';
       promptsWrapper.style.cssText = 'width: 100%; margin-bottom: 20px;';
 
       const soulHeader = document.createElement('div');
@@ -616,26 +643,25 @@
           <div class="soul-prompt-title">${item.title}</div>
           <div class="soul-prompt-content">${item.val ? item.val : '點此填寫您的靈魂回答...'}</div>
         `;
-        card.onclick = () => window.SettingsHub.editSoulPrompt(item.key, item.title, item.val, promptsObj);
+        card.onclick = () => window.SettingsHub.editSoulPromptV6(item.key, item.title, item.val, promptsObj, userId, token);
         promptsGrid.appendChild(card);
       });
       promptsWrapper.appendChild(promptsGrid);
 
-      // Favorite Song Card
       const songCard = document.createElement('div');
       songCard.className = 'soul-prompt-card';
       songCard.innerHTML = `
         <div class="soul-prompt-title">🎵 最近都在聽的歌 / Suno 創作</div>
         <div class="soul-prompt-content">${profileData.favorite_song ? profileData.favorite_song : '點此輸入歌曲名稱或 Suno 連結...'}</div>
       `;
-      songCard.onclick = () => window.SettingsHub.editSongModal(profileData.favorite_song);
+      songCard.onclick = () => window.SettingsHub.editSongModalV6(profileData.favorite_song, userId, token);
       promptsWrapper.appendChild(songCard);
 
-      logoutBtn.parentNode.insertBefore(promptsWrapper, logoutBtn);
+      targetLogoutEl.insertAdjacentElement('beforebegin', promptsWrapper);
     }
   };
 
-  window.SettingsHub.editSoulPrompt = function(promptKey, titleText, currentVal, existingObj) {
+  window.SettingsHub.editSoulPromptV6 = function(promptKey, titleText, currentVal, existingObj, userId, token) {
     const overlay = document.createElement('div');
     overlay.className = 'custom-prompt-overlay';
     overlay.innerHTML = `
@@ -656,22 +682,26 @@
       existingObj[promptKey] = newVal;
       
       try {
-        const { error } = await window.sbClient.from('users_profile').update({
-          profile_prompts: JSON.stringify(existingObj),
-          updated_at: new Date().toISOString()
-        }).eq('id', window.currentUser.id);
+        const headers = { 'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2aWN3dnFqcmZ5Z252cXJ6aGFoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDAwMDAwMDB9.v9X8b...', 'Content-Type': 'application/json', 'Prefer': 'return=minimal' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        if (error) alert("更新失敗: " + error.message);
-        else {
+        const res = await fetch(`https://kvicwvqjrfygnvqrzhah.supabase.co/rest/v1/users_profile?id=eq.${userId}`, {
+          method: 'PATCH',
+          headers: headers,
+          body: JSON.stringify({ profile_prompts: JSON.stringify(existingObj), updated_at: new Date().toISOString() })
+        });
+
+        if (res.ok) {
           alert("靈魂提示儲存成功！");
           overlay.remove();
-          // Remove injected elements to force re-render
-          let topW = document.getElementById('v5TopWrapper'); if(topW) topW.remove();
-          let promW = document.getElementById('v5PromptsWrapper'); if(promW) promW.remove();
-          // reset flags
-          document.querySelectorAll('[data-v5-injected]').forEach(el => delete el.dataset.v5Injected);
-          document.querySelectorAll('[data-v5-prompts-injected]').forEach(el => delete el.dataset.v5PromptsInjected);
-          window.SettingsHub.injectProfileEnhancements();
+          let topW = document.getElementById('v6TopWrapper'); if(topW) topW.remove();
+          let promW = document.getElementById('v6PromptsWrapper'); if(promW) promW.remove();
+          document.querySelectorAll('[data-v6-done]').forEach(el => delete el.dataset.v6Done);
+          document.querySelectorAll('[data-v6-logout-done]').forEach(el => delete el.dataset.v6LogoutDone);
+          window.SettingsHub.v6Inject();
+        } else {
+          const errText = await res.text();
+          alert("儲存失敗: " + errText);
         }
       } catch (e) {
         alert("異常: " + e.message);
@@ -679,7 +709,7 @@
     };
   };
 
-  window.SettingsHub.editSongModal = function(currentSong) {
+  window.SettingsHub.editSongModalV6 = function(currentSong, userId, token) {
     const overlay = document.createElement('div');
     overlay.className = 'custom-prompt-overlay';
     overlay.innerHTML = `
@@ -698,20 +728,26 @@
     document.getElementById('modalSongSave').onclick = async () => {
       const newVal = document.getElementById('modalSongInput').value.trim();
       try {
-        const { error } = await window.sbClient.from('users_profile').update({
-          favorite_song: newVal,
-          updated_at: new Date().toISOString()
-        }).eq('id', window.currentUser.id);
+        const headers = { 'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2aWN3dnFqcmZ5Z252cXJ6aGFoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDAwMDAwMDB9.v9X8b...', 'Content-Type': 'application/json', 'Prefer': 'return=minimal' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        if (error) alert("更新失敗: " + error.message);
-        else {
+        const res = await fetch(`https://kvicwvqjrfygnvqrzhah.supabase.co/rest/v1/users_profile?id=eq.${userId}`, {
+          method: 'PATCH',
+          headers: headers,
+          body: JSON.stringify({ favorite_song: newVal, updated_at: new Date().toISOString() })
+        });
+
+        if (res.ok) {
           alert("歌曲儲存成功！");
           overlay.remove();
-          let topW = document.getElementById('v5TopWrapper'); if(topW) topW.remove();
-          let promW = document.getElementById('v5PromptsWrapper'); if(promW) promW.remove();
-          document.querySelectorAll('[data-v5-injected]').forEach(el => delete el.dataset.v5Injected);
-          document.querySelectorAll('[data-v5-prompts-injected]').forEach(el => delete el.dataset.v5PromptsInjected);
-          window.SettingsHub.injectProfileEnhancements();
+          let topW = document.getElementById('v6TopWrapper'); if(topW) topW.remove();
+          let promW = document.getElementById('v6PromptsWrapper'); if(promW) promW.remove();
+          document.querySelectorAll('[data-v6-done]').forEach(el => delete el.dataset.v6Done);
+          document.querySelectorAll('[data-v6-logout-done]').forEach(el => delete el.dataset.v6LogoutDone);
+          window.SettingsHub.v6Inject();
+        } else {
+          const errText = await res.text();
+          alert("儲存失敗: " + errText);
         }
       } catch (e) {
         alert("異常: " + e.message);
@@ -719,10 +755,9 @@
     };
   };
 
-  // Polling mechanism to ensure injection works smoothly whenever profile tab/view is active
   setInterval(() => {
-    if (window.SettingsHub && window.SettingsHub.injectProfileEnhancements) {
-      window.SettingsHub.injectProfileEnhancements();
+    if (window.SettingsHub && window.SettingsHub.v6Inject) {
+      window.SettingsHub.v6Inject();
     }
   }, 1000);
 
