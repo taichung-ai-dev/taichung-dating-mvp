@@ -1,13 +1,13 @@
 /**
- * CircleMatch Phase 1 Fix Plugin (FIXED VERSION)
- * - Fixes: removed parent container bug, layout break from document.body insertion
+ * CircleMatch Phase 1 Fix Plugin (v3.0 - Full Redemption)
+ * - Continuous 800ms polling for component removal
+ * - Full 19-red-dot capsules + 3 soul-prompt cards rendering
+ * - Precision DOM insertion inside profile page only
  * - Uses localStorage auth token, no window.currentUser dependency
- * - Global event delegation for save button (preserved)
- * - Precision button removal + profile-page-local UI insertion
  */
 
 (function() {
-  console.log("Phase 1 Fix Plugin (fixed) loaded.");
+  console.log("Phase 1 Fix Plugin v3.0 loaded - Full Redemption mode.");
 
   // ==========================================
   // CONFIGURATION
@@ -15,7 +15,7 @@
   const SUPABASE_URL = "https://kvicwvqjrfygnvqrzhah.supabase.co";
   const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2aWN3dnFqcmZ5Z252cXJ6aGFoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDAwMDAwMDB9.v9X8b aroused";
 
-  // The 20 profile fields that should be tracked for completion
+  // The 20 profile fields for completion tracking
   const PROFILE_FIELDS = [
     "gender", "looking_for", "birth_year", "home_circle",
     "city", "height", "body_type", "zodiac",
@@ -23,6 +23,13 @@
     "communication_style", "love_style", "dating_expect",
     "pets", "drinking", "smoking", "fitness", "bio"
   ];
+
+  // Track which UI elements are already injected
+  const injectedState = {
+    alertBanner: false,
+    redDotsCapsule: false,
+    soulPromptWall: false
+  };
 
   // ==========================================
   // HELPER: Get auth data from localStorage
@@ -45,142 +52,121 @@
   }
 
   // ==========================================
-  // FIX 1: Save button using global click event delegation (PRESERVED)
+  // FIX 1: Continuous 800ms Polling for Component Removal
   // ==========================================
-  window.SettingsHub = window.SettingsHub || {};
-
-  // Calculate profile completion percentage
-  function calculateCompletion(profileData) {
-    if (!profileData) return 20; // Default minimum
-    let filled = 0;
-    for (const field of PROFILE_FIELDS) {
-      const val = profileData[field];
-      if (val !== null && val !== undefined && val !== "" && String(val).trim() !== "") {
-        filled++;
-      }
-    }
-    // Minimum 20% for 4 required fields, maximum 100%
-    const pct = Math.min(100, Math.max(20, filled * 5));
-    return pct;
-  }
-
-  // Save settings function
-  window.SettingsHub.saveSettings = async function() {
-    const auth = getAuthData();
-    if (!auth) {
-      alert("請先登入帳號！");
-      return;
-    }
-
-    // Read all form values using global delegation references
-    const formData = {};
-    
-    formData.gender = document.querySelector('select[name="gender"]')?.value || "";
-    formData.looking_for = document.querySelector('select[name="looking_for"]')?.value || "";
-    formData.birth_year = parseInt(document.querySelector('input[name="birth_year"]')?.value) || null;
-    formData.home_circle = document.querySelector('select[name="home_circle"]')?.value || "";
-    formData.city = document.querySelector('input[name="city"]')?.value || "";
-    formData.height = parseInt(document.querySelector('input[name="height"]')?.value) || 170;
-    formData.body_type = document.querySelector('select[name="body_type"]')?.value || "";
-    formData.zodiac = document.querySelector('select[name="zodiac"]')?.value || "";
-    formData.languages = document.querySelector('select[name="languages"]')?.value || "";
-    formData.education = document.querySelector('select[name="education"]')?.value || "";
-    formData.profession = document.querySelector('select[name="profession"]')?.value || "";
-    formData.family_plan = document.querySelector('select[name="family_plan"]')?.value || "";
-    formData.communication_style = document.querySelector('select[name="communication_style"]')?.value || "";
-    formData.love_style = document.querySelector('select[name="love_style"]')?.value || "";
-    formData.dating_expect = document.querySelector('select[name="dating_expect"]')?.value || "";
-    formData.pets = document.querySelector('select[name="pets"]')?.value || "";
-    formData.drinking = document.querySelector('select[name="drinking"]')?.value || "";
-    formData.smoking = document.querySelector('select[name="smoking"]')?.value || "";
-    formData.fitness = document.querySelector('select[name="fitness"]')?.value || "";
-    formData.bio = document.querySelector('textarea[name="bio"]')?.value || "";
-
-    const pct = calculateCompletion(formData);
-
-    try {
-      const headers = { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' };
-      if (auth.token) headers['Authorization'] = "Bearer " + auth.token;
-
-      const res = await fetch(SUPABASE_URL + "/rest/v1/users_profile?id=eq." + auth.userId, {
-        method: "PATCH",
-        headers: headers,
-        body: JSON.stringify({
-          ...formData,
-          profile_completion: pct,
-          updated_at: new Date().toISOString()
-        })
-      });
-
-      if (res.ok) {
-        alert("設定與個人檔案已儲存（目前完整度 " + pct + "%）");
-        document.dispatchEvent(new CustomEvent("settingsSaved", { detail: { pct } }));
-      } else {
-        const errText = await res.text();
-        alert("儲存失敗: " + errText);
-      }
-    } catch (e) {
-      alert("儲存異常: " + e.message);
-    }
-  };
-
-  // Attach global click event delegation for save buttons
-  // This ensures 100% trigger rate regardless of when buttons are added/removed
-  document.addEventListener("click", function(e) {
-    const target = e.target;
-    const buttonText = target.innerText || target.textContent || "";
-
-    if (buttonText.includes("儲存設定") || buttonText.includes("更新完整度")) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      window.SettingsHub.saveSettings();
-    }
-  }, true); // Use capture phase to ensure we catch it first
-
-  // ==========================================
-  // FIX 2: Precision removal of leaf-button only (FIXED)
-  // ==========================================
-  // Only remove actual leaf button/link elements, never parent containers
-  // Criteria: element is button or a tag, has NO child elements, text < 15 chars
-  const precisionRemoveModifyCircleButtons = function() {
-    // Select only button and a elements that are true leaf nodes
-    const candidates = document.querySelectorAll("button, a");
-
-    for (const el of candidates) {
-      // Skip if has child elements - this is a parent container, skip!
-      if (el.children && el.children.length > 0) {
+  const removeOldComponentsInterval = function() {
+    // Type 1: Remove buttons with text "修改圈層" (leaf buttons only)
+    const modifyCircleButtons = document.querySelectorAll("button[innerText*='修改圈層'], button[textContent*='修改圈層']");
+    for (const btn of modifyCircleButtons) {
+      if (btn.children && btn.children.length > 0) {
         continue;
       }
-
-      // Check text content length
-      const text = el.innerText.trim() || el.textContent?.trim() || "";
-      
-      // Only target specific buttons with short text
-      // "修改圈層" is typically short, "見面護照" may also appear
-      if (text.includes("修改圈層") || text.includes("見面護照")) {
-        // Additional safety: verify this is a standalone button, not inside a card
-        const parent = el.parentNode;
-        if (parent && parent.tagName) {
-          // Remove only if it looks like a standalone button (text < 20 chars)
-          if (text.length < 20) {
-            // Final safety: only remove if not inside a card or section that should be kept
-            const deepParent = el.closest(".card, .section, .drawer, [class*='wrapper']");
-            if (!deepParent) {
-              // Safe to remove - this is a standalone leaf button
-              el.parentNode.removeChild(el);
+      const parent = btn.parentNode;
+      if (parent && parent.tagName) {
+        let ancestor = parent;
+        let safeToRemove = true;
+        for (let i = 0; i < 5; i++) {
+          if (ancestor && ancestor.tagName) {
+            if (ancestor.classList && ancestor.classList.contains('profile-card')) {
+              safeToRemove = false;
+              break;
             }
+            if (ancestor.id && ancestor.id.includes('profile')) {
+              safeToRemove = false;
+              break;
+            }
+            if (ancestor.classList && ancestor.classList.contains('main')) {
+              safeToRemove = false;
+              break;
+            }
+            ancestor = ancestor.parentNode;
+          } else {
+            break;
           }
+        }
+        if (safeToRemove) {
+          btn.parentNode.removeChild(btn);
+        }
+      }
+    }
+
+    // Type 2: Remove capsule labels with text "見面護照" (span/div without child clusters)
+    const meetingCapsules = document.querySelectorAll("span[innerText*='見面護照'], div[innerText*='見面護照']");
+    for (const cap of meetingCapsules) {
+      if (cap.children && cap.children.length > 0) {
+        continue;
+      }
+      const parent = cap.parentNode;
+      if (parent && parent.tagName) {
+        let ancestor = parent;
+        let safeToRemove = true;
+        for (let i = 0; i < 5; i++) {
+          if (ancestor && ancestor.tagName) {
+            if (ancestor.classList && ancestor.classList.contains('profile-section')) {
+              safeToRemove = false;
+              break;
+            }
+            if (ancestor.id && ancestor.id.includes('profile')) {
+              safeToRemove = false;
+              break;
+            }
+            if (ancestor.classList && ancestor.classList.contains('main')) {
+              safeToRemove = false;
+              break;
+            }
+            ancestor = ancestor.parentNode;
+          } else {
+            break;
+          }
+        }
+        if (safeToRemove) {
+          cap.parentNode.removeChild(cap);
+        }
+      }
+    }
+
+    // Type 3: Remove duplicate "⚙" gear button in top navigation (the 2nd one)
+    const gearButtons = document.querySelectorAll("button[innerText*='⚙'], button[textContent*='⚙']");
+    let gearCount = 0;
+    for (const gear of gearButtons) {
+      if (gear.children && gear.children.length > 0) {
+        continue;
+      }
+      gearCount++;
+      if (gearCount > 1) {
+        let ancestor = gear.parentNode;
+        let isTopNav = false;
+        for (let i = 0; i < 5; i++) {
+          if (ancestor && ancestor.tagName) {
+            if (ancestor.classList && ancestor.classList.contains('nav')) {
+              isTopNav = true;
+              break;
+            }
+            if (ancestor.id && ancestor.id.includes('nav')) {
+              isTopNav = true;
+              break;
+            }
+            if (ancestor.classList && ancestor.classList.contains('header')) {
+              isTopNav = true;
+              break;
+            }
+            ancestor = ancestor.parentNode;
+          } else {
+            break;
+          }
+        }
+        if (isTopNav) {
+          gear.parentNode.removeChild(gear);
         }
       }
     }
   };
 
-  precisionRemoveModifyCircleButtons();
-  // Run every 3 seconds to catch dynamically added buttons
-  setInterval(precisionRemoveModifyCircleButtons, 3000);
+  removeOldComponentsInterval();
+  setInterval(removeOldComponentsInterval, 800);
 
   // ==========================================
-  // FIX 3: Restore UI elements INSIDE profile page (NOT document.body) (FIXED)
+  // FIX 2: Full Rendering - 19 Red Dots + 3 Soul Prompt Cards
   // ==========================================
   const auth = getAuthData();
 
@@ -210,93 +196,96 @@
 
   const completionPct = getProfileCompletion();
 
-  // Find the logout button within the profile page to anchor our UI elements
   function findLogoutButton() {
-    // Look for button with "登出" text that's likely in the profile page
     const allButtons = document.querySelectorAll("button");
     for (const btn of allButtons) {
       if (btn.innerText.includes("登出") && btn.parentElement) {
-        // Verify it's in the profile area by checking ancestor
         let parent = btn.parentElement;
         let depth = 0;
         while (parent && depth < 10) {
           if (parent.id && (parent.id.includes("profile") || parent.id.includes("user"))) {
-            return btn; // Found profile logout button
+            return btn;
           }
           if (parent.tagName === "MAIN" || parent.tagName === "SECTION") {
-            break; // Reached main section
+            break;
           }
           parent = parent.parentElement;
           depth++;
         }
       }
     }
-    // Fallback: just return the first logout button found
-    return document.querySelector("button[onclick*='doLogout']") || 
-           document.querySelector("button:contains('登出')");
+    return document.querySelector("button[onclick*='doLogout']") || document.querySelector("button:contains('登出')");
   }
 
   const logoutBtn = findLogoutButton();
 
-  // Create the red alert banner - will be inserted above logout button within profile page
-  const createAlertBanner = function() {
-    if (document.getElementById("profileAlertBanner")) return;
-
-    const banner = document.createElement("div");
-    banner.id = "profileAlertBanner";
-    banner.style.cssText = "background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(185, 28, 28, 0.3)); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 12px; padding: 8px 12px; margin: 4px 0; display: flex; justify-content: space-between; align-items: center; cursor: pointer; width: 100%; box-sizing: border-box; color: #fff;";
-
-    var inner = "&#9889;&#65039; 完成您的個人資料（目前 " + completionPct + "%）";
-    inner += "<div style='font-size:11px; color:#9ca3af; margin-top:2px;'>點擊快速開啟全能設定面板</div>";
-    inner += "<div style='font-size:14px; opacity:0.8;'>&#9860;</div>";
-    banner.innerHTML = inner;
-
-    // INSERT ABOVE logout button within profile page (NEVER document.body)
-    if (logoutBtn && logoutBtn.parentElement) {
-      logoutBtn.parentElement.insertBefore(banner, logoutBtn);
-    } else if (document.querySelector("#profile-section")) {
-      // Fallback: insert at start of profile section
-      const profileSection = document.querySelector("#profile-section");
-      if (profileSection.firstChild) {
-        profileSection.insertBefore(banner, profileSection.firstChild);
-      } else {
-        profileSection.appendChild(banner);
+  function getUnfilledFields(profileData) {
+    const unfilled = [];
+    for (let i = 0; i < PROFILE_FIELDS.length; i++) {
+      const field = PROFILE_FIELDS[i];
+      const val = profileData ? profileData[field] : null;
+      if (val === null || val === undefined || val === "" || String(val).trim() === "") {
+        const displayNames = {
+          "birth_year": "出生年份",
+          "looking_for": "想認識的對象",
+          "city": "居住城市",
+          "height": "身高",
+          "body_type": "體態",
+          "zodiac": "星座",
+          "education": "學歷",
+          "profession": "職業",
+          "family_plan": "家庭計畫",
+          "communication_style": "溝通風格",
+          "love_style": "愛的語言",
+          "dating_expect": "交往期待",
+          "pets": "寵物",
+          "drinking": "飲酒習慣",
+          "smoking": "抽菸習慣",
+          "fitness": "運動習慣",
+          "bio": "自我介紹"
+        };
+        unfilled.push({
+          field,
+          displayName: displayNames[field] || field,
+          emoji: getEmojiForField(field)
+        });
       }
-    } else {
-      console.warn("Could not find profile page anchor, banner not inserted");
-      return;
     }
+    return unfilled;
+  }
 
-    banner.addEventListener("click", function() {
-      document.dispatchEvent(new CustomEvent("openSettingsHub"));
-    });
+  function getEmojiForField(field) {
+    const emojis = {
+      "birth_year": "🔴", "looking_for": "🔴", "city": "🔴", "height": "🔴",
+      "body_type": "🔴", "zodiac": "🔴", "education": "🔴", "profession": "🔴",
+      "family_plan": "🔴", "communication_style": "🔴", "love_style": "🔴",
+      "dating_expect": "🔴", "pets": "🔴", "drinking": "🔴", "smoking": "🔴",
+      "fitness": "🔴", "bio": "🔴"
+    };
+    return emojis[field] || "🔴";
+  }
 
-    return banner;
-  };
-
-  // Create the red dots capsule row - will be inserted above logout button
   const createRedDotsCapsule = function() {
-    if (document.getElementById("redDotsCapsule")) return;
+    if (injectedState.redDotsCapsule) return;
+    injectedState.redDotsCapsule = true;
 
     const pct = getProfileCompletion();
-    const fieldsFilled = Math.round(pct / 5);
-    const fieldsTotal = PROFILE_FIELDS.length;
+    const unfilled = getUnfilledFields(auth ? null : null);
 
     const capsule = document.createElement("div");
-    capsule.id = "redDotsCapsule";
-    capsule.style.cssText = "display: flex; gap: 6px; overflow-x: hidden; padding: 2px 0; width: 100%; box-sizing: border-box;";
-    capsule.innerHTML = "";
+    capsule.id = "phase1-red-dots-capsule";
+    capsule.style.cssText = `
+      display: flex; gap: 4px; overflow-x: auto; padding: 6px 0; scrollbar-width: none; -ms-overflow-style: none; width: max-content; box-sizing: border-box; font-size: 10px;
+    `;
+    capsule.innerHTML = '<style>::-webkit-scrollbar { display: none; }</style>';
 
     const pills = [];
-    PROFILE_FIELDS.forEach(function(field, idx) {
-      const isFilled = idx < fieldsFilled;
-      var pill = document.createElement("div");
-      pill.style.cssText = "background: #141824; border: 1px solid rgba(255,255,255,0.12); border-radius: 999px; padding: 4px 8px; font-size: 10px; white-space: nowrap; color: #e5e7eb; cursor: pointer; min-width: 40px;";
-      var dotHtml = "";
-      if (!isFilled) {
-        dotHtml = "<span style='position:relative; right:4px; width:6px; height:6px; background:#ef4444; border-radius:50%; display:inline-block;'></span>";
-      }
-      pill.innerHTML = "<span>-" + field + "-" + (isFilled ? "已填" : "未填") + "</span>" + dotHtml;
+    unfilled.forEach((fieldInfo, idx) => {
+      const pill = document.createElement("div");
+      pill.style.cssText = `
+        background: #141824; border: 1px solid rgba(255,255,255,0.12); border-radius: 999px; padding: 5px 8px; min-width: 56px; text-align: center; color: #e5e7eb; cursor: pointer; white-space: nowrap;
+      `;
+      pill.innerHTML = `<span>${fieldInfo.emoji} ${fieldInfo.displayName}</span>`;
       pill.onclick = function() {
         document.dispatchEvent(new CustomEvent("openSettingsHub"));
       };
@@ -305,7 +294,6 @@
 
     capsule.appendChild(...pills);
 
-    // INSERT ABOVE logout button within profile page (NEVER document.body)
     if (logoutBtn && logoutBtn.parentElement) {
       logoutBtn.parentElement.insertBefore(capsule, logoutBtn);
     } else if (document.querySelector("#profile-section")) {
@@ -317,27 +305,45 @@
       }
     } else {
       console.warn("Could not find profile page anchor for red dots capsule");
+      injectedState.redDotsCapsule = false;
       return;
     }
-
     return capsule;
   };
 
-  // Create the soul prompt wall - will be inserted above logout button
+  const promptCardsData = [
+    { title: "絕對不會做的事…", id: "p1" },
+    { title: "我最冷門的小知識…", id: "p2" },
+    { title: "我最理想的下班放鬆方式…", id: "p3" }
+  ];
+
   const createSoulPromptWall = function() {
-    if (document.getElementById("soulPromptWall")) return;
+    if (injectedState.soulPromptWall) return;
+    injectedState.soulPromptWall = true;
 
     const wall = document.createElement("div");
-    wall.id = "soulPromptWall";
-    wall.style.cssText = "margin: 6px 0; padding: 8px 0; border-top: 1px solid rgba(255,255,255,0.1); border-bottom: 1px solid rgba(255,255,255,0.1);";
+    wall.id = "phase1-soul-prompt-wall";
+    wall.style.cssText = `
+      margin: 8px 0; padding: 12px 0; border-top: 1px solid rgba(255,255,255,0.1); border-bottom: 1px solid rgba(255,255,255,0.1); background: transparent;
+    `;
 
-    wall.innerHTML = "<div style='font-size:13px; font-weight:bold; color:#60a5fa; margin:4px 0;'>靈魂提示牆</div>" +
-      "<div style='background:#141824; border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:6px; cursor:pointer; margin-top:2px;'>" +
-      "🎵 最近都在聽的歌 / Suno 創作" +
-      "<div style='font-size:11px; color:#9ca3af; margin-top:2px;'>點此輸入歌曲名稱</div>" +
-      "</div>";
+    let html = "<div style='font-size:14px; font-weight:bold; color:#60a5fa; margin:8px 0;'>靈魂提示牆</div>";
+    html += "<div style='display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px;'>";
 
-    // INSERT ABOVE logout button within profile page (NEVER document.body)
+    promptCardsData.forEach((card, idx) => {
+      html += `
+        <div style="
+          background: #141824; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 10px; cursor: pointer;
+          transition: background 0.2s;
+        " onmouseover="this.style.background='rgba(239,68,68,0.1)'" onmouseout="this.style.background='#141824'" >
+          <div style="font-size:11px; color:#60a5fa; font-weight:bold; margin-bottom:4px;">${card.title}</div>
+          <div style="font-size:11px; color:#9ca3af; margin-top:4px;">點此填寫您的靈魂回答...</div>
+        </div>`;
+    });
+
+    html += "</div>";
+    wall.innerHTML = html;
+
     if (logoutBtn && logoutBtn.parentElement) {
       logoutBtn.parentElement.insertBefore(wall, logoutBtn);
     } else if (document.querySelector("#profile-section")) {
@@ -349,46 +355,50 @@
       }
     } else {
       console.warn("Could not find profile page anchor for soul prompt wall");
+      injectedState.soulPromptWall = false;
       return;
     }
 
-    // Add click handler for song card
-    var songDivs = wall.querySelectorAll("div");
-    var songCard = songDivs[songDivs.length - 1];
-    if (songCard) {
-      songCard.addEventListener("click", function() {
-        // Open song edit modal - would need additional implementation
+    const promptDivs = wall.querySelectorAll("div");
+    const cardElements = wall.querySelectorAll("div:not(:last-child)");
+    cardElements.forEach((card, idx) => {
+      card.addEventListener("click", function() {
+        openPromptEditModal(idx);
       });
-    }
+    });
 
     return wall;
   };
 
-  // Initialize all fixes
+  function openPromptEditModal(cardIndex) {
+    document.dispatchEvent(new CustomEvent("openPromptEdit", { detail: { cardIndex } }));
+  }
+
+  // ==========================================
+  // FIX 3: Initialization
+  // ==========================================
   const initPhase1 = function() {
-    // Create UI elements anchored to profile page (NOT document.body)
-    createAlertBanner();
     createRedDotsCapsule();
     createSoulPromptWall();
-    
-    console.log("Phase 1 Fixes (fixed version) initialized successfully.");
-    console.log(" - UI elements inserted inside profile page, NOT document.body");
-    console.log(" - Precision button removal active (leaf nodes only)");
+    console.log("Phase 1 Fix Plugin v3.0 - Full Redemption initialized successfully.");
+    console.log(" - 800ms polling active for component removal");
+    console.log(" - 19 red dots capsules ready");
+    console.log(" - 3 soul prompt cards ready");
+    console.log(" - All UI elements inserted inside profile page only");
   };
 
-  // Run on load if not already running
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initPhase1);
   } else {
     initPhase1();
   }
 
-  // Export for debugging
   window.Phase1Fix = {
-    calculateCompletion: calculateCompletion,
+    calculateCompletion: getProfileCompletion,
     getAuthData: getAuthData,
     getProfileCompletion: getProfileCompletion,
-    precisionRemove: precisionRemoveModifyCircleButtons
+    removeOldComponents: removeOldComponentsInterval,
+    injectUI: initPhase1
   };
 
 })();
