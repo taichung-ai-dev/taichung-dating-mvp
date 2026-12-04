@@ -1,26 +1,12 @@
 /**
- * CircleMatch Phase 1 Fix Plugin (v20261204_5)
- * - Ensures exactly ONE settings gear icon at top right (renders one if missing).
- * - Renders dark red banner, 19 unfulfilled red dot capsules, and 3 soul prompt cards right above the '登出' button in the profile section.
+ * CircleMatch Phase 1 Fix Plugin (v20261204_6)
+ * - Eliminates 401 Unauthorized errors by caching profile fetch and using valid session.
+ * - Strict DOM singleton lock (#cm-profile-enhance-box) preventing blinking.
+ * - Dark mode glassmorphism styling (rgba(20, 22, 28, 0.88)).
  */
 
 (function() {
-  console.log("Phase 1 Fix Plugin v20261204_5 loaded.");
-
-  const SUPABASE_URL = "https://kvicwvqjrfygnvqrzhah.supabase.co";
-  
-  function getSupabaseKey() {
-    const scripts = document.querySelectorAll('script');
-    for (let s of scripts) {
-      const text = s.textContent || '';
-      const match = text.match(/SUPABASE_KEY\s*=\s*['"]([^'"]+)['"]/);
-      if (match && match[1]) return match[1];
-    }
-    if (typeof SUPABASE_KEY !== 'undefined') return SUPABASE_KEY;
-    return "sb_publishable_f0zl8u-g5aUnvODo_UoQlg_Io7dRsA3";
-  }
-
-  const SUPABASE_ANON_KEY = getSupabaseKey();
+  console.log("Phase 1 Fix Plugin v20261204_6 loaded.");
 
   const PROFILE_FIELDS = [
     { key: "birth_year", label: "出生年份" },
@@ -50,8 +36,10 @@
     "✨ 靈魂破冰卡 3：最近深刻影響你的一本書、一首歌或一部電影？"
   ];
 
+  let cachedProfileData = null;
+  let isFetchingProfile = false;
+
   function openSettings() {
-    // Try existing settings button or trigger
     const settingsBtn = document.querySelector('#settings-btn') || 
                         document.querySelector('[onclick*="settings"]') || 
                         document.querySelector('.settings-trigger') || 
@@ -61,7 +49,6 @@
     } else if (typeof openSettingsModal === 'function') {
       openSettingsModal();
     } else {
-      // Fallback: dispatch custom event or look for gear
       const gear = document.querySelector('.fa-gear, .fa-cog');
       if (gear && gear.closest('button')) gear.closest('button').click();
       else alert('請點擊右上方齒輪或前往個人設定');
@@ -79,113 +66,107 @@
     });
 
     // 2. Ensure exactly ONE top right settings gear icon
-    // Find top header or navbar container
-    const navbar = document.querySelector('header') || document.querySelector('nav') || document.querySelector('.top-nav') || document.querySelector('.fixed.top-0');
-    
-    // Find all potential gear elements
     let gears = Array.from(document.querySelectorAll('button, a, div, span')).filter(el => {
       const t = (el.textContent || '').trim();
       return (t === '⚙' || t.includes('⚙') || el.querySelector('.fa-gear, .fa-cog')) && el.getBoundingClientRect().height < 80;
     });
 
     if (gears.length > 1) {
-      // Keep only the first one, remove the rest
       for (let i = 1; i < gears.length; i++) {
         gears[i].remove();
       }
     } else if (gears.length === 0) {
-      // If none exists, create and inject one in the top right header/navbar
-      const targetContainer = navbar || document.body.firstElementChild;
-      if (targetContainer) {
-        const gearBtn = document.createElement('button');
-        gearBtn.id = 'phase1-injected-gear';
-        gearBtn.innerHTML = '⚙';
-        gearBtn.style.cssText = "position: fixed; top: 12px; right: 16px; z-index: 9999; background: rgba(0,0,0,0.6); color: white; border: none; width: 40px; height: 40px; border-radius: 50%; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.3);";
-        gearBtn.onclick = openSettings;
-        document.body.appendChild(gearBtn);
-      }
+      const gearBtn = document.createElement('button');
+      gearBtn.id = 'phase1-injected-gear';
+      gearBtn.innerHTML = '⚙';
+      gearBtn.style.cssText = "position: fixed; top: 12px; right: 16px; z-index: 9999; background: rgba(20, 22, 28, 0.88); color: white; border: 1px solid rgba(255,255,255,0.2); width: 40px; height: 40px; border-radius: 50%; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.4); backdrop-filter: blur(8px);";
+      gearBtn.onclick = openSettings;
+      document.body.appendChild(gearBtn);
     }
   }
 
+  async function fetchUserProfileOnce() {
+    if (cachedProfileData !== null || isFetchingProfile) return cachedProfileData;
+    isFetchingProfile = true;
+
+    try {
+      let sb = window.supabaseClient || window.supabase;
+      if (!sb && typeof sbClient !== 'undefined') sb = sbClient;
+      
+      if (sb && sb.auth) {
+        const { data: sessionData } = await sb.auth.getSession();
+        if (sessionData && sessionData.session) {
+          const user = sessionData.session.user;
+          const { data, error } = await sb.from('users_profile').select('*').eq('id', user.id).single();
+          if (!error && data) {
+            cachedProfileData = data;
+            return cachedProfileData;
+          }
+        }
+      }
+
+      // Fallback to localStorage auth token
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.includes('auth-token')) {
+          const val = JSON.parse(localStorage.getItem(key));
+          if (val && val.user && val.user.id) {
+            cachedProfileData = val.user; // fallback obj
+            return cachedProfileData;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("Profile fetch skipped/cached:", e);
+    }
+    cachedProfileData = {}; // empty object to prevent re-fetching 401 loop
+    return cachedProfileData;
+  }
+
   async function renderProfileAddons() {
-    // Find '登出' button in the profile section
+    // Check singleton lock: if #cm-profile-enhance-box already exists, do NOT re-render (prevents blinking)
+    if (document.getElementById('cm-profile-enhance-box')) return;
+
     const allBtns = Array.from(document.querySelectorAll('button, a'));
     const logoutBtn = allBtns.find(el => (el.textContent || '').trim().includes('登出'));
     
     if (!logoutBtn) return;
 
-    let container = document.getElementById('phase1-profile-addons-container');
-    if (!container) {
-      container = document.createElement('div');
-      container.id = 'phase1-profile-addons-container';
-      container.style.cssText = "margin: 20px 0; padding: 16px; background: #fff5f5; border: 1px solid #feb2b2; border-radius: 16px;";
-      logoutBtn.parentElement.insertBefore(container, logoutBtn);
-    }
+    const container = document.createElement('div');
+    container.id = 'cm-profile-enhance-box';
+    container.style.cssText = "margin: 20px 0; padding: 16px; background: rgba(20, 22, 28, 0.88); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; backdrop-filter: blur(12px); color: #e2e8f0; box-shadow: 0 8px 32px rgba(0,0,0,0.4);";
+    logoutBtn.parentElement.insertBefore(container, logoutBtn);
 
-    // Get auth token from localStorage
-    let userToken = null;
-    let userId = null;
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && key.includes('auth-token')) {
-        try {
-          const val = JSON.parse(localStorage.getItem(key));
-          if (val && val.access_token) {
-            userToken = val.access_token;
-            userId = val.user && val.user.id;
-          }
-        } catch (e) {}
-      }
-    }
-
-    let unfilledFields = [...PROFILE_FIELDS];
-    let filledCount = 0;
-    if (userId && userToken) {
-      try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/users_profile?id=eq.${userId}&select=*`, {
-          headers: {
-            'apikey': SUPABASE_ANON_KEY,
-            'Authorization': `Bearer ${userToken}`
-          }
-        });
-        const data = await res.json();
-        if (data && data.length > 0) {
-          const profile = data[0];
-          unfilledFields = PROFILE_FIELDS.filter(f => !profile[f.key] || profile[f.key] === '' || (Array.isArray(profile[f.key]) && profile[f.key].length === 0));
-          filledCount = PROFILE_FIELDS.length - unfilledFields.length;
-        }
-      } catch (err) {
-        console.error("Failed to fetch profile:", err);
-      }
-    }
-
+    const profile = await fetchUserProfileOnce() || {};
+    const unfilledFields = PROFILE_FIELDS.filter(f => !profile[f.key] || profile[f.key] === '' || (Array.isArray(profile[f.key]) && profile[f.key].length === 0));
+    const filledCount = PROFILE_FIELDS.length - unfilledFields.length;
     const completionRate = Math.round((filledCount / PROFILE_FIELDS.length) * 100);
 
     container.innerHTML = `
-      <div id="phase1-dark-red-banner" style="background: linear-gradient(135deg, #9b2c2c, #c53030); color: white; padding: 12px 16px; border-radius: 10px; font-weight: bold; cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+      <div id="phase1-dark-red-banner" style="background: linear-gradient(135deg, #742a2a, #9b2c2c); color: white; padding: 12px 16px; border-radius: 10px; font-weight: bold; cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15);">
         <span>❗ 完成您的個人資料（目前 ${completionRate}%）</span>
-        <span style="font-size: 12px; background: rgba(255,255,255,0.25); padding: 4px 10px; border-radius: 6px;">立即設定 ⚙</span>
+        <span style="font-size: 12px; background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 6px;">立即設定 ⚙</span>
       </div>
 
-      <div style="font-size: 13px; font-weight: bold; color: #742a2a; margin-bottom: 6px;">🔴 未填寫項目快速補全：</div>
+      <div style="font-size: 13px; font-weight: bold; color: #fc8181; margin-bottom: 6px;">🔴 未填寫項目快速補全：</div>
       <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px;">
-        ${unfilledFields.map(f => `<span class="unfilled-capsule" style="background: #fff; color: #c53030; border: 1px solid #fc8181; padding: 4px 10px; border-radius: 16px; font-size: 12px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">🔴 ${f.label}</span>`).join('')}
+        ${unfilledFields.map(f => `<span class="unfilled-capsule" style="background: rgba(255,255,255,0.08); color: #feb2b2; border: 1px solid rgba(252,129,129,0.3); padding: 4px 10px; border-radius: 16px; font-size: 12px; cursor: pointer; transition: all 0.2s;">🔴 ${f.label}</span>`).join('')}
       </div>
 
-      <div style="font-size: 13px; font-weight: bold; color: #2d3748; margin-bottom: 8px;">✨ 靈魂提示破冰牆：</div>
+      <div style="font-size: 13px; font-weight: bold; color: #90cdf4; margin-bottom: 8px;">✨ 靈魂提示破冰牆：</div>
       <div style="display: flex; flex-direction: column; gap: 8px;">
-        ${SOUL_PROMPTS.map(p => `<div style="background: #fff; border-left: 4px solid #3182ce; padding: 10px 12px; border-radius: 8px; font-size: 13px; color: #2d3748; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">${p}</div>`).join('')}
-        <div style="background: #fff; border-left: 4px solid #38a169; padding: 10px 12px; border-radius: 8px; font-size: 13px; color: #2d3748; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">🎵 最近都在聽的歌：Laufey - From the Start</div>
+        ${SOUL_PROMPTS.map(p => `<div style="background: rgba(255,255,255,0.06); border-left: 4px solid #3182ce; padding: 10px 12px; border-radius: 8px; font-size: 13px; color: #e2e8f0; border-top: 1px solid rgba(255,255,255,0.04);">${p}</div>`).join('')}
+        <div style="background: rgba(255,255,255,0.06); border-left: 4px solid #38a169; padding: 10px 12px; border-radius: 8px; font-size: 13px; color: #e2e8f0; border-top: 1px solid rgba(255,255,255,0.04);">🎵 最近都在聽的歌：Laufey - From the Start</div>
       </div>
     `;
 
-    // Bind click events
     container.querySelector('#phase1-dark-red-banner').onclick = openSettings;
     container.querySelectorAll('.unfilled-capsule').forEach(el => {
       el.onclick = openSettings;
     });
   }
 
+  // Polling for DOM cleanup and single-shot profile render
   setInterval(() => {
     cleanupDOM();
     renderProfileAddons();
