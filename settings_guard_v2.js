@@ -120,7 +120,18 @@
       + '.cm-g-actions button{flex:1;border:none;border-radius:12px;padding:13px;font-size:14px;font-weight:800;cursor:pointer;}'
       + '.cm-g-cancel{background:rgba(255,255,255,.08);color:#cbd5e1;}'
       + '.cm-g-ok{background:linear-gradient(90deg,#f97316,#ec4899);color:#fff;}'
-      + '.cm-g-ok:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.3);}';
+      + '.cm-g-ok:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.3);}'
+      + '.cm-sg-topbar{position:sticky;top:0;z-index:30;width:100%;max-width:600px;box-sizing:border-box;'
+      + 'display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;padding:12px 16px;'
+      + 'border-radius:14px;background:rgba(18,21,32,.95);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);'
+      + 'border:1px solid rgba(255,255,255,.14);box-shadow:0 8px 24px rgba(0,0,0,.5);}'
+      + '.cm-sg-topbar .cm-sg-title{font-size:15px;font-weight:800;color:#e8eaf0;}'
+      + '.cm-sg-close{border:none;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:800;cursor:pointer;'
+      + 'color:#fff;white-space:nowrap;background:linear-gradient(90deg,#f97316,#ec4899);box-shadow:0 6px 16px rgba(236,72,153,.32);}'
+      + '.cm-sg-close:hover{opacity:.92;}'
+      + '.cm-sg-back{width:100%;margin-top:10px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);'
+      + 'color:#cbd5e1;border-radius:10px;padding:13px;font-size:15px;font-weight:700;cursor:pointer;}'
+      + '.cm-sg-back:hover{background:rgba(255,255,255,.12);}';
     var st = document.createElement('style'); st.id = 'cmGuardStyle'; st.textContent = css;
     document.head.appendChild(st);
   }
@@ -375,26 +386,148 @@
     if (!modal || applying) { return; }
     if (modal.dataset.cmGuarded === '1') { return; }
     applying = true;
-    bridge();
-    var profile = await fetchProfile();
-    if (profile) {
-      origProfile = profile;
-      var c = profile.circle_change_count;
-      risk.count = (c == null) ? 0 : Number(c);
-      risk.lastAt = profile.last_circle_change_at || null;
-      risk.status = profile.circle_review_status || null;
+    try {
+      bridge();
+      enhanceModal(modal);              /* 先加懸浮頂部列／底部返回鍵／背景與 Esc 關閉（不依賴資料） */
+      var profile = await fetchProfile();
+      if (profile) {
+        origProfile = profile;
+        var c = profile.circle_change_count;
+        risk.count = (c == null) ? 0 : Number(c);
+        risk.lastAt = profile.last_circle_change_at || null;
+        risk.status = profile.circle_review_status || null;
 
-      var g = document.getElementById('pGender');     if (g && profile.gender) { g.value = profile.gender; }
-      var l = document.getElementById('pLookingFor'); if (l && profile.looking_for) { l.value = profile.looking_for; }
-      var b = document.getElementById('pBirthYear');  if (b && profile.birth_year) { b.value = profile.birth_year; }
-      fixCircleSelect(profile.home_circle || '');
+        var g = document.getElementById('pGender');     if (g && profile.gender) { g.value = profile.gender; }
+        var l = document.getElementById('pLookingFor'); if (l && profile.looking_for) { l.value = profile.looking_for; }
+        var b = document.getElementById('pBirthYear');  if (b && profile.birth_year) { b.value = profile.birth_year; }
+        fixCircleSelect(profile.home_circle || '');
+      }
+      lockSimpleField('gender');
+      lockSimpleField('looking_for');
+      lockSimpleField('birth_year');
+      lockCircleField();
+      modal.dataset.cmGuarded = '1';
+    } catch (e) {
+      console.warn('[settings_guard] applyGuard:', e && e.message);
+    } finally {
+      applying = false;
     }
-    lockSimpleField('gender');
-    lockSimpleField('looking_for');
-    lockSimpleField('birth_year');
-    lockCircleField();
-    modal.dataset.cmGuarded = '1';
-    applying = false;
+  }
+
+  /* ---------------- 關閉設定面板並返回主畫面 ---------------- */
+  function closeSettings() {
+    var m = document.getElementById('settingsHubModal');
+    if (m) { m.remove(); }
+    try { if (typeof switchSection === 'function') { switchSection('swipe'); } } catch (e) {}
+  }
+
+  /* ---------------- 懸浮頂部列 / 底部返回鍵 / 背景與 Esc 關閉 ---------------- */
+  function enhanceModal(modal) {
+    if (!modal) { return; }
+    /* 1) 固定懸浮頂部列（position: sticky）——插入為捲動容器（overlay）的第一個子元素 */
+    if (!modal.querySelector('.cm-sg-topbar')) {
+      var bar = document.createElement('div');
+      bar.className = 'cm-sg-topbar';
+      bar.innerHTML =
+        '<span class="cm-sg-title">⚙ 設定全能面板</span>' +
+        '<button type="button" class="cm-sg-close" id="cmSgClose">✕ 關閉並返回主畫面</button>';
+      modal.insertBefore(bar, modal.firstChild);
+      var btn = bar.querySelector('#cmSgClose');
+      if (btn) { btn.addEventListener('click', function (ev) { ev.stopPropagation(); closeSettings(); }); }
+    }
+    /* 2) 底部「← 不儲存，直接返回主畫面」——置於儲存按鈕下方 */
+    var saveBtn = modal.querySelector('.settings-save-btn');
+    if (saveBtn && !modal.querySelector('.cm-sg-back')) {
+      var back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'cm-sg-back';
+      back.textContent = '← 不儲存，直接返回主畫面';
+      back.addEventListener('click', function (ev) { ev.stopPropagation(); closeSettings(); });
+      saveBtn.parentNode.insertBefore(back, saveBtn.nextSibling);
+    }
+    /* 3) 點擊半透明黑底背景直接關閉 */
+    if (modal.dataset.cmBackdrop !== '1') {
+      modal.dataset.cmBackdrop = '1';
+      modal.addEventListener('click', function (ev) {
+        if (ev.target === modal) { closeSettings(); }
+      });
+    }
+  }
+
+  /* ---------------- 儲存容錯：未知欄位自動剔除後重試 ---------------- */
+  function collectPayload(uid) {
+    function val(id) { var e = document.getElementById(id); return e ? e.value : ''; }
+    function num(id) { var e = document.getElementById(id); var v = parseInt(e && e.value, 10); return isNaN(v) ? null : v; }
+    var pct = (window.SettingsHub && typeof window.SettingsHub.calculateCompletion === 'function')
+      ? window.SettingsHub.calculateCompletion() : 0;
+    return {
+      id: uid,
+      /* 4 項反白鎖定核心必填：一律採用原始值，杜絕直接送出修改 */
+      gender:      origProfile.gender      || val('pGender'),
+      looking_for: origProfile.looking_for || val('pLookingFor'),
+      birth_year:  origProfile.birth_year  || num('pBirthYear'),
+      home_circle: origProfile.home_circle || val('pCircleCode'),
+      city: val('pCity'),
+      height: num('pHeight'),
+      body_type: val('pBodyType'),
+      zodiac: val('pZodiac'),
+      languages: val('pLanguages'),
+      education: val('pEducation'),
+      profession: val('pProfession'),
+      family_plan: val('pFamilyPlan'),
+      communication: val('pCommunication'),
+      love_style: val('pLoveStyle'),
+      dating_expect: val('pDatingExpect'),
+      pets: val('pPets'),
+      drinking: val('pDrinking'),
+      smoking: val('pSmoking'),
+      fitness: val('pFitness'),
+      bio: val('pBio'),
+      profile_completion: pct,
+      updated_at: new Date().toISOString()
+    };
+  }
+  async function robustUpsert(payload) {
+    var sb = getSb();
+    if (!sb) { return { ok: false, error: 'no-client' }; }
+    var data = Object.assign({}, payload);
+    for (var attempt = 0; attempt < 20; attempt++) {
+      var res;
+      try { res = await sb.from('users_profile').upsert(data); }
+      catch (e) { return { ok: false, error: (e && e.message) || String(e) }; }
+      if (res && !res.error) { return { ok: true, payload: data }; }
+      var msg = (res && res.error && res.error.message) || '';
+      var m = msg.match(/Could not find the '([^']+)' column/) || msg.match(/column ["']?([A-Za-z0-9_]+)["']? does not exist/);
+      if (m && m[1] && Object.prototype.hasOwnProperty.call(data, m[1])) {
+        console.warn('[settings_guard] 略過未知欄位並重試：', m[1]);
+        delete data[m[1]];
+        continue;
+      }
+      return { ok: false, error: msg };
+    }
+    return { ok: false, error: 'too-many-unknown-columns' };
+  }
+  async function guardedSave() {
+    bridge();
+    var sb = getSb();
+    var uid = bareUid() || await getUid();
+    if (!sb || !uid) { toast('請先登入帳號！'); return; }
+    var payload = collectPayload(uid);
+    var r = await robustUpsert(payload);
+    if (r.ok) {
+      try {
+        window.currentProfile = Object.assign(window.currentProfile || {}, {
+          gender: payload.gender, looking_for: payload.looking_for, birth_year: payload.birth_year,
+          home_circle: payload.home_circle, profile_completion: payload.profile_completion
+        });
+      } catch (e) {}
+      try { if (window.SettingsHub && window.SettingsHub.updateProgressUI) { window.SettingsHub.updateProgressUI(); } } catch (e) {}
+      toast('⚙ 設定與個人檔案儲存成功！完整度已達 ' + payload.profile_completion + '%', 'ok');
+      closeSettings();
+    } else {
+      console.warn('[settings_guard] 儲存失敗：', r.error);
+      toast('儲存失敗：' + (r.error || '未知錯誤') + '（已自動略過未知欄位重試）');
+    }
   }
 
   /* ---------------- 掛載 ---------------- */
@@ -415,22 +548,20 @@
       }
 
       if (typeof window.SettingsHub.saveData === 'function' && !window.SettingsHub.saveData.__cmGuardedSave) {
-        var _save = window.SettingsHub.saveData;
-        var wrappedSave = async function () {
-          bridge();
-          /* 反白鎖定：強制將 4 項核心必填還原為原始值，杜絕直接送出修改 */
-          try {
-            setIfExists('pGender', origProfile.gender);
-            setIfExists('pLookingFor', origProfile.looking_for);
-            setIfExists('pBirthYear', origProfile.birth_year);
-            setIfExists('pCircleCode', origProfile.home_circle);
-          } catch (e) {}
-          var r = await _save.apply(this, arguments);
-          return r;
-        };
-        wrappedSave.__cmGuardedSave = true;
-        window.SettingsHub.saveData = wrappedSave;
+        /* 以容錯版取代 saveData：未知欄位自動剔除重試、永不卡死、成功後關閉面板返回主畫面 */
+        guardedSave.__cmGuardedSave = true;
+        window.SettingsHub.saveData = guardedSave;
       }
+    }
+
+    /* Esc 鍵一鍵關閉設定面板 */
+    if (!document.__cmEscBound) {
+      document.__cmEscBound = true;
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' || ev.key === 'Esc') {
+          if (document.getElementById('settingsHubModal')) { closeSettings(); }
+        }
+      });
     }
 
     /* 讓 ⚙ 設定齒輪開啟「設定全能面板」（4 項核心必填所在） */
