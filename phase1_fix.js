@@ -1,14 +1,13 @@
 /**
- * CircleMatch Phase 1 Fix Plugin
- * - Fixes save button, removes old buttons, restores UI elements
+ * CircleMatch Phase 1 Fix Plugin (FIXED VERSION)
+ * - Fixes: removed parent container bug, layout break from document.body insertion
  * - Uses localStorage auth token, no window.currentUser dependency
- * - Global event delegation for save button
- * - Physical DOM removal of old buttons
- * - Restores red alert banner, red dots, and soul prompt wall
+ * - Global event delegation for save button (preserved)
+ * - Precision button removal + profile-page-local UI insertion
  */
 
 (function() {
-  console.log("Phase 1 Fix Plugin loaded.");
+  console.log("Phase 1 Fix Plugin (fixed) loaded.");
 
   // ==========================================
   // CONFIGURATION
@@ -46,7 +45,7 @@
   }
 
   // ==========================================
-  // FIX 1: Save button using global click event delegation
+  // FIX 1: Save button using global click event delegation (PRESERVED)
   // ==========================================
   window.SettingsHub = window.SettingsHub || {};
 
@@ -139,30 +138,49 @@
   }, true); // Use capture phase to ensure we catch it first
 
   // ==========================================
-  // FIX 2: Physical removal of old "修改圈層" buttons
+  // FIX 2: Precision removal of leaf-button only (FIXED)
   // ==========================================
-  const removeOldModifyCircleButtons = function() {
-    const allElements = document.querySelectorAll("*");
-    const modifyCircleElements = [];
+  // Only remove actual leaf button/link elements, never parent containers
+  // Criteria: element is button or a tag, has NO child elements, text < 15 chars
+  const precisionRemoveModifyCircleButtons = function() {
+    // Select only button and a elements that are true leaf nodes
+    const candidates = document.querySelectorAll("button, a");
 
-    for (const el of allElements) {
-      if (el.innerText && el.innerText.includes("修改圈層")) {
-        modifyCircleElements.push(el);
+    for (const el of candidates) {
+      // Skip if has child elements - this is a parent container, skip!
+      if (el.children && el.children.length > 0) {
+        continue;
       }
-    }
 
-    for (const el of modifyCircleElements) {
-      if (el.parentNode) {
-        el.parentNode.removeChild(el);
+      // Check text content length
+      const text = el.innerText.trim() || el.textContent?.trim() || "";
+      
+      // Only target specific buttons with short text
+      // "修改圈層" is typically short, "見面護照" may also appear
+      if (text.includes("修改圈層") || text.includes("見面護照")) {
+        // Additional safety: verify this is a standalone button, not inside a card
+        const parent = el.parentNode;
+        if (parent && parent.tagName) {
+          // Remove only if it looks like a standalone button (text < 20 chars)
+          if (text.length < 20) {
+            // Final safety: only remove if not inside a card or section that should be kept
+            const deepParent = el.closest(".card, .section, .drawer, [class*='wrapper']");
+            if (!deepParent) {
+              // Safe to remove - this is a standalone leaf button
+              el.parentNode.removeChild(el);
+            }
+          }
+        }
       }
     }
   };
 
-  removeOldModifyCircleButtons();
-  setInterval(removeOldModifyCircleButtons, 5000);
+  precisionRemoveModifyCircleButtons();
+  // Run every 3 seconds to catch dynamically added buttons
+  setInterval(precisionRemoveModifyCircleButtons, 3000);
 
   // ==========================================
-  // FIX 3: Restore UI elements - red alert banner, red dots, soul prompt wall
+  // FIX 3: Restore UI elements INSIDE profile page (NOT document.body) (FIXED)
   // ==========================================
   const auth = getAuthData();
 
@@ -192,25 +210,61 @@
 
   const completionPct = getProfileCompletion();
 
-  // Create the red alert banner
+  // Find the logout button within the profile page to anchor our UI elements
+  function findLogoutButton() {
+    // Look for button with "登出" text that's likely in the profile page
+    const allButtons = document.querySelectorAll("button");
+    for (const btn of allButtons) {
+      if (btn.innerText.includes("登出") && btn.parentElement) {
+        // Verify it's in the profile area by checking ancestor
+        let parent = btn.parentElement;
+        let depth = 0;
+        while (parent && depth < 10) {
+          if (parent.id && (parent.id.includes("profile") || parent.id.includes("user"))) {
+            return btn; // Found profile logout button
+          }
+          if (parent.tagName === "MAIN" || parent.tagName === "SECTION") {
+            break; // Reached main section
+          }
+          parent = parent.parentElement;
+          depth++;
+        }
+      }
+    }
+    // Fallback: just return the first logout button found
+    return document.querySelector("button[onclick*='doLogout']") || 
+           document.querySelector("button:contains('登出')");
+  }
+
+  const logoutBtn = findLogoutButton();
+
+  // Create the red alert banner - will be inserted above logout button within profile page
   const createAlertBanner = function() {
     if (document.getElementById("profileAlertBanner")) return;
 
     const banner = document.createElement("div");
     banner.id = "profileAlertBanner";
-    banner.style.cssText = "background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(185, 28, 28, 0.3)); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 12px; padding: 14px 18px; margin: 12px 0; display: flex; justify-content: space-between; align-items: center; cursor: pointer; width: 100%; box-sizing: border-box; color: #fff;";
+    banner.style.cssText = "background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(185, 28, 28, 0.3)); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 12px; padding: 8px 12px; margin: 4px 0; display: flex; justify-content: space-between; align-items: center; cursor: pointer; width: 100%; box-sizing: border-box; color: #fff;";
 
-    // Use string concatenation to avoid escaping issues
     var inner = "&#9889;&#65039; 完成您的個人資料（目前 " + completionPct + "%）";
-    inner += "<div style='font-size:12px; color:#9ca3af; margin-top:2px;'>點擊快速開啟全能設定面板</div>";
-    inner += "<div style='font-size:18px; opacity:0.8;'>&#9860;</div>";
+    inner += "<div style='font-size:11px; color:#9ca3af; margin-top:2px;'>點擊快速開啟全能設定面板</div>";
+    inner += "<div style='font-size:14px; opacity:0.8;'>&#9860;</div>";
     banner.innerHTML = inner;
 
-    const avatarSection = document.querySelector("#profile-section") || document.querySelector(".user-profile") || document.body.firstElementChild;
-    if (avatarSection && avatarSection.parentNode) {
-      avatarSection.parentNode.insertBefore(banner, avatarSection);
+    // INSERT ABOVE logout button within profile page (NEVER document.body)
+    if (logoutBtn && logoutBtn.parentElement) {
+      logoutBtn.parentElement.insertBefore(banner, logoutBtn);
+    } else if (document.querySelector("#profile-section")) {
+      // Fallback: insert at start of profile section
+      const profileSection = document.querySelector("#profile-section");
+      if (profileSection.firstChild) {
+        profileSection.insertBefore(banner, profileSection.firstChild);
+      } else {
+        profileSection.appendChild(banner);
+      }
     } else {
-      document.body.insertBefore(banner, document.body.firstChild);
+      console.warn("Could not find profile page anchor, banner not inserted");
+      return;
     }
 
     banner.addEventListener("click", function() {
@@ -220,7 +274,7 @@
     return banner;
   };
 
-  // Create the red dots capsule row
+  // Create the red dots capsule row - will be inserted above logout button
   const createRedDotsCapsule = function() {
     if (document.getElementById("redDotsCapsule")) return;
 
@@ -230,18 +284,17 @@
 
     const capsule = document.createElement("div");
     capsule.id = "redDotsCapsule";
-    capsule.style.cssText = "display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px 0; scrollbar-width: none; width: 100%; box-sizing: border-box;";
+    capsule.style.cssText = "display: flex; gap: 6px; overflow-x: hidden; padding: 2px 0; width: 100%; box-sizing: border-box;";
     capsule.innerHTML = "";
 
     const pills = [];
     PROFILE_FIELDS.forEach(function(field, idx) {
       const isFilled = idx < fieldsFilled;
       var pill = document.createElement("div");
-      pill.style.cssText = "background: #141824; border: 1px solid rgba(255,255,255,0.12); border-radius: 999px; padding: 6px 12px; font-size: 11px; white-space: nowrap; color: #e5e7eb; cursor: pointer; position: relative;";
-      // Use fromCharCode for the red dot
+      pill.style.cssText = "background: #141824; border: 1px solid rgba(255,255,255,0.12); border-radius: 999px; padding: 4px 8px; font-size: 10px; white-space: nowrap; color: #e5e7eb; cursor: pointer; min-width: 40px;";
       var dotHtml = "";
       if (!isFilled) {
-        dotHtml = "<span style='position:absolute; right:6px; width:8px; height:8px; background:#ef4444; border-radius:50%;'></span>";
+        dotHtml = "<span style='position:relative; right:4px; width:6px; height:6px; background:#ef4444; border-radius:50%; display:inline-block;'></span>";
       }
       pill.innerHTML = "<span>-" + field + "-" + (isFilled ? "已填" : "未填") + "</span>" + dotHtml;
       pill.onclick = function() {
@@ -252,39 +305,51 @@
 
     capsule.appendChild(...pills);
 
-    const banner = document.getElementById("profileAlertBanner");
-    if (banner && banner.parentNode) {
-      banner.parentNode.insertBefore(capsule, banner.nextSibling);
+    // INSERT ABOVE logout button within profile page (NEVER document.body)
+    if (logoutBtn && logoutBtn.parentElement) {
+      logoutBtn.parentElement.insertBefore(capsule, logoutBtn);
+    } else if (document.querySelector("#profile-section")) {
+      const profileSection = document.querySelector("#profile-section");
+      if (profileSection.firstChild) {
+        profileSection.insertBefore(capsule, profileSection.firstChild);
+      } else {
+        profileSection.appendChild(capsule);
+      }
     } else {
-      document.body.insertBefore(capsule, document.body.firstChild);
+      console.warn("Could not find profile page anchor for red dots capsule");
+      return;
     }
 
     return capsule;
   };
 
-  // Create the soul prompt wall (simplified)
+  // Create the soul prompt wall - will be inserted above logout button
   const createSoulPromptWall = function() {
     if (document.getElementById("soulPromptWall")) return;
 
     const wall = document.createElement("div");
     wall.id = "soulPromptWall";
-    wall.style.cssText = "margin: 20px 0; padding: 12px 0; border-top: 1px solid rgba(255,255,255,0.1); border-bottom: 1px solid rgba(255,255,255,0.1);";
+    wall.style.cssText = "margin: 6px 0; padding: 8px 0; border-top: 1px solid rgba(255,255,255,0.1); border-bottom: 1px solid rgba(255,255,255,0.1);";
 
-    // Simplified HTML - just the title and one prompt
-    wall.innerHTML = "<div style='font-size:16px; font-weight:bold; color:#60a5fa; margin:12px 0;'>靈魂提示牆</div>" +
-      "<div style='background:#141824; border:1px solid rgba(255,255,255,0.1); border-radius:14px; padding:12px; cursor:pointer; margin-top:8px;'>" +
+    wall.innerHTML = "<div style='font-size:13px; font-weight:bold; color:#60a5fa; margin:4px 0;'>靈魂提示牆</div>" +
+      "<div style='background:#141824; border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:6px; cursor:pointer; margin-top:2px;'>" +
       "🎵 最近都在聽的歌 / Suno 創作" +
-      "<div style='font-size:13px; color:#9ca3af; margin-top:4px;'>點此輸入歌曲名稱</div>" +
+      "<div style='font-size:11px; color:#9ca3af; margin-top:2px;'>點此輸入歌曲名稱</div>" +
       "</div>";
 
-    // Insert after the red dots capsule
-    const capsule = document.getElementById("redDotsCapsule");
-    if (capsule && capsule.parentNode) {
-      capsule.parentNode.insertBefore(wall, capsule.nextSibling);
-    } else if (document.getElementById("profileAlertBanner") && document.getElementById("profileAlertBanner").parentNode) {
-      document.getElementById("profileAlertBanner").parentNode.insertBefore(wall, document.getElementById("profileAlertBanner").nextSibling);
+    // INSERT ABOVE logout button within profile page (NEVER document.body)
+    if (logoutBtn && logoutBtn.parentElement) {
+      logoutBtn.parentElement.insertBefore(wall, logoutBtn);
+    } else if (document.querySelector("#profile-section")) {
+      const profileSection = document.querySelector("#profile-section");
+      if (profileSection.firstChild) {
+        profileSection.insertBefore(wall, profileSection.firstChild);
+      } else {
+        profileSection.appendChild(wall);
+      }
     } else {
-      document.body.insertBefore(wall, document.body.firstChild);
+      console.warn("Could not find profile page anchor for soul prompt wall");
+      return;
     }
 
     // Add click handler for song card
@@ -301,10 +366,14 @@
 
   // Initialize all fixes
   const initPhase1 = function() {
+    // Create UI elements anchored to profile page (NOT document.body)
     createAlertBanner();
     createRedDotsCapsule();
     createSoulPromptWall();
-    console.log("Phase 1 Fixes initialized successfully.");
+    
+    console.log("Phase 1 Fixes (fixed version) initialized successfully.");
+    console.log(" - UI elements inserted inside profile page, NOT document.body");
+    console.log(" - Precision button removal active (leaf nodes only)");
   };
 
   // Run on load if not already running
@@ -318,7 +387,8 @@
   window.Phase1Fix = {
     calculateCompletion: calculateCompletion,
     getAuthData: getAuthData,
-    getProfileCompletion: getProfileCompletion
+    getProfileCompletion: getProfileCompletion,
+    precisionRemove: precisionRemoveModifyCircleButtons
   };
 
 })();
