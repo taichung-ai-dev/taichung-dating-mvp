@@ -1,19 +1,15 @@
 /**
- * CircleMatch Phase 1 Fix Plugin (v20261204_4)
- * - Removes invalid CSS selector usage, uses standard .textContent.includes(...)
- * - Removes redundant '修改圈層' and '見面護照' buttons / extra settings gear icons
- * - Automatically extracts SUPABASE_ANON_KEY from document or fallback, fetches users_profile via localStorage auth token, renders 19 unfulfilled red dot capsules + dark red banner.
+ * CircleMatch Phase 1 Fix Plugin (v20261204_5)
+ * - Ensures exactly ONE settings gear icon at top right (renders one if missing).
+ * - Renders dark red banner, 19 unfulfilled red dot capsules, and 3 soul prompt cards right above the '登出' button in the profile section.
  */
 
 (function() {
-  console.log("Phase 1 Fix Plugin v20261204_4 loaded.");
+  console.log("Phase 1 Fix Plugin v20261204_5 loaded.");
 
-  // Configuration
   const SUPABASE_URL = "https://kvicwvqjrfygnvqrzhah.supabase.co";
   
-  // Extract SUPABASE_ANON_KEY or use fallback if not found in HTML
   function getSupabaseKey() {
-    // 1. Try finding in document script tags or global variables
     const scripts = document.querySelectorAll('script');
     for (let s of scripts) {
       const text = s.textContent || '';
@@ -21,7 +17,6 @@
       if (match && match[1]) return match[1];
     }
     if (typeof SUPABASE_KEY !== 'undefined') return SUPABASE_KEY;
-    // Fallback known key from project
     return "sb_publishable_f0zl8u-g5aUnvODo_UoQlg_Io7dRsA3";
   }
 
@@ -34,7 +29,7 @@
     { key: "height", label: "身高" },
     { key: "body_type", label: "體態" },
     { key: "zodiac", label: "星座" },
-    { key: "languages", label: "學歷" }, // or languages
+    { key: "languages", label: "學歷" },
     { key: "profession", label: "職業" },
     { key: "family_plan", label: "家庭計畫" },
     { key: "communication_style", label: "溝通風格" },
@@ -49,60 +44,82 @@
     { key: "home_circle", label: "生活圈" }
   ];
 
-  // 1. DOM Cleanup & Gear icon filtering (every 800ms)
+  const SOUL_PROMPTS = [
+    "✨ 靈魂破冰卡 1：如果週末只能去一個地方，你會選擇山林還是海邊？",
+    "✨ 靈魂破冰卡 2：你覺得一段理想關係中最重要的事情是什麼？",
+    "✨ 靈魂破冰卡 3：最近深刻影響你的一本書、一首歌或一部電影？"
+  ];
+
+  function openSettings() {
+    // Try existing settings button or trigger
+    const settingsBtn = document.querySelector('#settings-btn') || 
+                        document.querySelector('[onclick*="settings"]') || 
+                        document.querySelector('.settings-trigger') || 
+                        Array.from(document.querySelectorAll('button, a')).find(el => (el.textContent || '').includes('設定') || (el.textContent || '').includes('⚙'));
+    if (settingsBtn) {
+      settingsBtn.click();
+    } else if (typeof openSettingsModal === 'function') {
+      openSettingsModal();
+    } else {
+      // Fallback: dispatch custom event or look for gear
+      const gear = document.querySelector('.fa-gear, .fa-cog');
+      if (gear && gear.closest('button')) gear.closest('button').click();
+      else alert('請點擊右上方齒輪或前往個人設定');
+    }
+  }
+
   function cleanupDOM() {
-    // Remove buttons, spans, divs, a containing '修改圈層' or '見面護照'
+    // 1. Remove redundant '修改圈層' and '見面護照'
     const elements = document.querySelectorAll('button, span, div, a');
     elements.forEach(el => {
       const text = (el.textContent || '').trim();
-      
-      // Check '修改圈層'
-      if (text.includes('修改圈層') && text.length < 15) {
-        // Direct remove without ancestor check
+      if ((text.includes('修改圈層') || text.includes('見面護照')) && text.length < 25) {
         el.remove();
-        return;
-      }
-      
-      // Check '見面護照'
-      if (text.includes('見面護照') && text.length < 20) {
-        el.remove();
-        return;
       }
     });
 
-    // Handle top navigation bar gear icons ('⚙')
-    const gearButtons = Array.from(document.querySelectorAll('button, a, div, span')).filter(el => {
+    // 2. Ensure exactly ONE top right settings gear icon
+    // Find top header or navbar container
+    const navbar = document.querySelector('header') || document.querySelector('nav') || document.querySelector('.top-nav') || document.querySelector('.fixed.top-0');
+    
+    // Find all potential gear elements
+    let gears = Array.from(document.querySelectorAll('button, a, div, span')).filter(el => {
       const t = (el.textContent || '').trim();
-      if (t === '⚙' || t.includes('⚙')) {
-        const rect = el.getBoundingClientRect();
-        return rect.width < 60 && rect.height < 60;
-      }
-      return false;
+      return (t === '⚙' || t.includes('⚙') || el.querySelector('.fa-gear, .fa-cog')) && el.getBoundingClientRect().height < 80;
     });
 
-    if (gearButtons.length > 1) {
-      // Keep the last one (settings_hub.js), remove the rest
-      for (let i = 0; i < gearButtons.length - 1; i++) {
-        gearButtons[i].remove();
+    if (gears.length > 1) {
+      // Keep only the first one, remove the rest
+      for (let i = 1; i < gears.length; i++) {
+        gears[i].remove();
+      }
+    } else if (gears.length === 0) {
+      // If none exists, create and inject one in the top right header/navbar
+      const targetContainer = navbar || document.body.firstElementChild;
+      if (targetContainer) {
+        const gearBtn = document.createElement('button');
+        gearBtn.id = 'phase1-injected-gear';
+        gearBtn.innerHTML = '⚙';
+        gearBtn.style.cssText = "position: fixed; top: 12px; right: 16px; z-index: 9999; background: rgba(0,0,0,0.6); color: white; border: none; width: 40px; height: 40px; border-radius: 50%; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.3);";
+        gearBtn.onclick = openSettings;
+        document.body.appendChild(gearBtn);
       }
     }
   }
 
-  // 2. Profile Unfilled Red Dot Capsules & Banner Rendering
-  async function renderUnfilledRedDots() {
-    // Find profile container or profile view
-    const profileView = document.querySelector('#profile-view') || document.querySelector('.profile-section') || document.querySelector('[data-view="profile"]') || document.querySelector('main');
-    if (!profileView) return;
+  async function renderProfileAddons() {
+    // Find '登出' button in the profile section
+    const allBtns = Array.from(document.querySelectorAll('button, a'));
+    const logoutBtn = allBtns.find(el => (el.textContent || '').trim().includes('登出'));
+    
+    if (!logoutBtn) return;
 
-    // Check if our custom container already exists
-    let container = document.getElementById('phase1-unfilled-capsules-container');
+    let container = document.getElementById('phase1-profile-addons-container');
     if (!container) {
       container = document.createElement('div');
-      container.id = 'phase1-unfilled-capsules-container';
-      container.style.cssText = "margin: 16px 0; padding: 12px; background: #fff5f5; border: 1px solid #feb2b2; border-radius: 12px;";
-      
-      // Insert at the top of profileView
-      profileView.prepend(container);
+      container.id = 'phase1-profile-addons-container';
+      container.style.cssText = "margin: 20px 0; padding: 16px; background: #fff5f5; border: 1px solid #feb2b2; border-radius: 16px;";
+      logoutBtn.parentElement.insertBefore(container, logoutBtn);
     }
 
     // Get auth token from localStorage
@@ -121,8 +138,8 @@
       }
     }
 
-    // Fetch user profile from Supabase if possible
-    let unfilledFields = [...PROFILE_FIELDS]; // default all unfulfilled if no fetch
+    let unfilledFields = [...PROFILE_FIELDS];
+    let filledCount = 0;
     if (userId && userToken) {
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/users_profile?id=eq.${userId}&select=*`, {
@@ -135,53 +152,48 @@
         if (data && data.length > 0) {
           const profile = data[0];
           unfilledFields = PROFILE_FIELDS.filter(f => !profile[f.key] || profile[f.key] === '' || (Array.isArray(profile[f.key]) && profile[f.key].length === 0));
+          filledCount = PROFILE_FIELDS.length - unfilledFields.length;
         }
       } catch (err) {
-        console.error("Failed to fetch profile for red dots:", err);
+        console.error("Failed to fetch profile:", err);
       }
     }
 
-    // Render dark red banner + capsules
+    const completionRate = Math.round((filledCount / PROFILE_FIELDS.length) * 100);
+
     container.innerHTML = `
-      <div id="phase1-dark-red-banner" style="background: #9b2c2c; color: white; padding: 10px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-        <span>🔥 還有 ${unfilledFields.length} 項個人資料未填寫，點此立即完善設定！</span>
-        <span style="font-size: 12px; background: rgba(255,255,255,0.2); padding: 4px 8px; border-radius: 4px;">開啟設定 ⚙</span>
+      <div id="phase1-dark-red-banner" style="background: linear-gradient(135deg, #9b2c2c, #c53030); color: white; padding: 12px 16px; border-radius: 10px; font-weight: bold; cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+        <span>❗ 完成您的個人資料（目前 ${completionRate}%）</span>
+        <span style="font-size: 12px; background: rgba(255,255,255,0.25); padding: 4px 10px; border-radius: 6px;">立即設定 ⚙</span>
       </div>
-      <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-        ${unfilledFields.map(f => `<span class="unfilled-capsule" style="background: #fff; color: #c53030; border: 1px solid #fc8181; padding: 4px 10px; border-radius: 16px; font-size: 13px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">🔴 ${f.label}</span>`).join('')}
+
+      <div style="font-size: 13px; font-weight: bold; color: #742a2a; margin-bottom: 6px;">🔴 未填寫項目快速補全：</div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px;">
+        ${unfilledFields.map(f => `<span class="unfilled-capsule" style="background: #fff; color: #c53030; border: 1px solid #fc8181; padding: 4px 10px; border-radius: 16px; font-size: 12px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">🔴 ${f.label}</span>`).join('')}
+      </div>
+
+      <div style="font-size: 13px; font-weight: bold; color: #2d3748; margin-bottom: 8px;">✨ 靈魂提示破冰牆：</div>
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        ${SOUL_PROMPTS.map(p => `<div style="background: #fff; border-left: 4px solid #3182ce; padding: 10px 12px; border-radius: 8px; font-size: 13px; color: #2d3748; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">${p}</div>`).join('')}
+        <div style="background: #fff; border-left: 4px solid #38a169; padding: 10px 12px; border-radius: 8px; font-size: 13px; color: #2d3748; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">🎵 最近都在聽的歌：Laufey - From the Start</div>
       </div>
     `;
 
-    // Click trigger to open settings panel
-    const openSettings = () => {
-      const settingsBtn = document.querySelector('#settings-btn') || document.querySelector('[onclick*="settings"]') || document.querySelector('.settings-trigger') || Array.from(document.querySelectorAll('button, a')).find(el => (el.textContent || '').includes('設定') || (el.textContent || '').includes('⚙'));
-      if (settingsBtn) {
-        settingsBtn.click();
-      } else if (typeof openSettingsModal === 'function') {
-        openSettingsModal();
-      } else {
-        // fallback dispatch custom event or click gear
-        const gear = document.querySelector('button svg path');
-        if (gear && gear.closest('button')) gear.closest('button').click();
-      }
-    };
-
+    // Bind click events
     container.querySelector('#phase1-dark-red-banner').onclick = openSettings;
     container.querySelectorAll('.unfilled-capsule').forEach(el => {
       el.onclick = openSettings;
     });
   }
 
-  // Run cleanup and red dots periodically
   setInterval(() => {
     cleanupDOM();
-    renderUnfilledRedDots();
+    renderProfileAddons();
   }, 800);
 
-  // Initial run
   setTimeout(() => {
     cleanupDOM();
-    renderUnfilledRedDots();
+    renderProfileAddons();
   }, 300);
 
 })();
