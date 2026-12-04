@@ -418,6 +418,10 @@
   function closeSettings() {
     var m = document.getElementById('settingsHubModal');
     if (m) { m.remove(); }
+    /* 徹底銷毀所有設定面板 overlay（含未來可能新增的） */
+    try { document.querySelectorAll('.settings-modal-overlay').forEach(function (el) { el.remove(); }); } catch (e) {}
+    var g = document.getElementById('cmGuardModal'); if (g) { g.classList.add('hidden'); }
+    var barrier = document.getElementById('mandatoryBarrierOverlay'); if (barrier) { barrier.remove(); }
     try { if (typeof switchSection === 'function') { switchSection('swipe'); } } catch (e) {}
   }
 
@@ -487,13 +491,22 @@
       updated_at: new Date().toISOString()
     };
   }
-  async function robustUpsert(payload) {
+  async function robustPatch(payload) {
     var sb = getSb();
-    if (!sb) { return { ok: false, error: 'no-client' }; }
+    var uid = bareUid() || await getUid();
+    if (!sb || !uid) { return { ok: false, error: 'no-client-or-uid' }; }
     var data = Object.assign({}, payload);
+    delete data.id; /* id 一律只放在 WHERE 條件，絕不放進 PATCH body */
+    /* 徹底剔除 null / undefined / 空字串欄位（尤其 nickname：絕不傳送 null） */
+    Object.keys(data).forEach(function (k) {
+      var v = data[k];
+      if (v === null || v === undefined || (typeof v === 'string' && v.trim() === '')) { delete data[k]; }
+    });
+    /* 局部更新改走 PATCH（update().eq()），不使用會覆寫整列的 upsert/POST */
     for (var attempt = 0; attempt < 20; attempt++) {
+      if (!Object.keys(data).length) { return { ok: true, empty: true, payload: data }; }
       var res;
-      try { res = await sb.from('users_profile').upsert(data); }
+      try { res = await sb.from('users_profile').update(data).eq('id', uid); }
       catch (e) { return { ok: false, error: (e && e.message) || String(e) }; }
       if (res && !res.error) { return { ok: true, payload: data }; }
       var msg = (res && res.error && res.error.message) || '';
@@ -507,13 +520,43 @@
     }
     return { ok: false, error: 'too-many-unknown-columns' };
   }
+
+  /* 保存後即時刷新個人資料頁的完整度百分比與紅點膠囊狀態 */
+  var PAYLOAD_LABEL = {
+    gender: '性別', looking_for: '想認識的對象', birth_year: '出生年份', home_circle: '生活圈',
+    city: '居住城市', height: '身高', body_type: '體態', zodiac: '星座', languages: '學歷',
+    profession: '職業', family_plan: '家庭計畫', communication: '溝通風格', love_style: '愛的語言',
+    dating_expect: '交往期待', pets: '寵物', drinking: '飲酒習慣', smoking: '抽菸習慣',
+    fitness: '運動習慣', bio: '自我介紹'
+  };
+  function refreshProfileEnhance(saved) {
+    var box = document.getElementById('cm-profile-enhance-box');
+    if (!box) { return; }
+    try {
+      var nowFilled = {};
+      Object.keys(saved || {}).forEach(function (k) {
+        var v = saved[k];
+        if (v !== null && v !== undefined && String(v).trim() !== '' && PAYLOAD_LABEL[k]) { nowFilled[PAYLOAD_LABEL[k]] = 1; }
+      });
+      box.querySelectorAll('.unfilled-capsule').forEach(function (c) {
+        var t = (c.textContent || '').replace('🔴', '').trim();
+        if (nowFilled[t]) { c.remove(); }
+      });
+      var remain = box.querySelectorAll('.unfilled-capsule').length;
+      var total = 19;
+      var pct = Math.round(((total - remain) / total) * 100);
+      var banner = box.querySelector('#phase1-dark-red-banner');
+      if (banner) { banner.innerHTML = banner.innerHTML.replace(/目前 \d+%/, '目前 ' + pct + '%'); }
+    } catch (e) { console.warn('[settings_guard] refresh enhance:', e && e.message); }
+  }
+
   async function guardedSave() {
     bridge();
     var sb = getSb();
     var uid = bareUid() || await getUid();
     if (!sb || !uid) { toast('請先登入帳號！'); return; }
     var payload = collectPayload(uid);
-    var r = await robustUpsert(payload);
+    var r = await robustPatch(payload);
     if (r.ok) {
       try {
         window.currentProfile = Object.assign(window.currentProfile || {}, {
@@ -521,9 +564,11 @@
           home_circle: payload.home_circle, profile_completion: payload.profile_completion
         });
       } catch (e) {}
+      try { if (typeof currentProfile !== 'undefined' && currentProfile) { Object.assign(currentProfile, window.currentProfile); } } catch (e) {}
       try { if (window.SettingsHub && window.SettingsHub.updateProgressUI) { window.SettingsHub.updateProgressUI(); } } catch (e) {}
+      refreshProfileEnhance(r.payload || payload);   /* 更新個人資料頁完整度百分比與紅點狀態 */
       toast('⚙ 設定與個人檔案儲存成功！完整度已達 ' + payload.profile_completion + '%', 'ok');
-      closeSettings();
+      closeSettings();                                /* 立即關閉所有設定彈窗並返回主畫面 */
     } else {
       console.warn('[settings_guard] 儲存失敗：', r.error);
       toast('儲存失敗：' + (r.error || '未知錯誤') + '（已自動略過未知欄位重試）');
