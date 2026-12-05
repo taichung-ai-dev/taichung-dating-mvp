@@ -105,7 +105,10 @@
       + '.chat-body .bubble-row .bubble, .chat-body .bubble{width:fit-content !important;max-width:78% !important;min-width:48px !important;'
       + 'white-space:pre-wrap !important;word-break:break-word !important;display:inline-block !important;}'
       + '.chat-body .bubble-row>div{width:fit-content;max-width:78%;}'
-      + '.chat-body .bubble-row.mine>div{margin-left:auto;}';
+      + '.chat-body .bubble-row.mine>div{margin-left:auto;}'
+      /* 己方（與對方）訊息氣泡「外層父容器」放寬，4 字短句也能單行 */
+      + '.chat-body .bubble-row>div{max-width:82% !important;width:auto !important;}'
+      + '.chat-body .bubble-row.mine>div{max-width:82% !important;width:auto !important;margin-left:auto;}';
     var st = document.createElement('style'); st.id = 'cmMwStyle'; st.textContent = css;
     document.head.appendChild(st);
   }
