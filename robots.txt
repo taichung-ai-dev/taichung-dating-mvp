@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://taichung-ai-dev.github.io/taichung-dating-mvp/sitemap.xml
