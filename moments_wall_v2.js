@@ -100,7 +100,12 @@
       + '.chat-body .bubble-row.mine{justify-content:flex-end;}'
       + '.chat-body .bubble-row.mine .bubble{max-width:78% !important;}'
       /* Maya 示範貼文夜景圖 */
-      + '.cm-mw-img{width:100%;}';
+      + '.cm-mw-img{width:100%;}'
+      /* 強制展開訊息氣泡（高權重覆寫）：短句務必單行 */
+      + '.chat-body .bubble-row .bubble, .chat-body .bubble{width:fit-content !important;max-width:78% !important;min-width:48px !important;'
+      + 'white-space:pre-wrap !important;word-break:break-word !important;display:inline-block !important;}'
+      + '.chat-body .bubble-row>div{width:fit-content;max-width:78%;}'
+      + '.chat-body .bubble-row.mine>div{margin-left:auto;}';
     var st = document.createElement('style'); st.id = 'cmMwStyle'; st.textContent = css;
     document.head.appendChild(st);
   }
@@ -287,7 +292,7 @@
 
   function buildWallHTML() {
     var me = getProfile() || {};
-    var meU = { id: getUid(), nickname: (me && me.nickname) || (window.currentUser && window.currentUser.user_metadata && window.currentUser.user_metadata.full_name) || '我', avatar_url: me && me.avatar_url };
+    var meU = { id: getUid(), nickname: (me && me.nickname) || '深夜圈友', avatar_url: me && me.avatar_url };
     return ''
       + '<div class="cm-mw-privacy">🔒 雙向配對隱私保護：僅已配對好友可互相瀏覽動態牆</div>'
       + '<div class="cm-mw-compose">'
@@ -383,7 +388,7 @@
     return ''
       + '<div class="cm-mw-post" data-post="' + esc(p.id) + '">'
       +   '<div class="cm-mw-post-h"><img class="cm-mw-av" src="' + esc(avatarOf(u)) + '" alt="">'
-      +     '<b>' + esc(u.nickname || '圈友') + (mine ? '（我）' : '') + '</b><span class="t">' + timeAgo(p.created_at) + '</span></div>'
+      +     '<b>' + esc(u.nickname || '深夜圈友') + (mine ? '（我）' : '') + '</b><span class="t">' + timeAgo(p.created_at) + '</span></div>'
       +   (parsed.text ? '<div class="cm-mw-body">' + esc(parsed.text) + '</div>' : '')
       +   (img ? '<img class="cm-mw-img" src="' + esc(img) + '" alt="動態照片">' : '')
       +   '<div class="cm-mw-bar">'
@@ -505,15 +510,42 @@
       + '</div>';
   }
 
+  /* Maya 一般對話隨機回覆庫（6 組），以 lastReplyIdx 確保連續不跳針重複 */
+  var MAY_GENERIC = [
+    '哈哈深夜同好最懂這種感覺 ☕ 我也是越晚越有靈感～你平常這個時間都在做些什麼呢？',
+    '突然覺得深夜能遇到同頻的人特別難得 🌙 你都靠什麼提神呀？手沖咖啡還是音樂？',
+    '我也是！白天想不到的事，半夜反而特別清楚 ✨ 你今天過得還好嗎？',
+    '大夜班的節奏真的很特別，安靜的時候反而最有溫度 🌌 你喜歡這種作息嗎？',
+    '看到你的回覆，覺得今晚不那麼寂寞了 🌙 你平常放假都怎麼安排呢？',
+    '深夜聊天的感覺就是比較真誠 ✨ 你是本來就晚睡，還是工作比較晚收攤呀？'
+  ];
+  var lastReplyIdx = -1;
+  function pickGeneric() {
+    if (MAY_GENERIC.length === 1) { lastReplyIdx = 0; return MAY_GENERIC[0]; }
+    var i;
+    do { i = Math.floor(Math.random() * MAY_GENERIC.length); } while (i === lastReplyIdx);
+    lastReplyIdx = i;
+    return MAY_GENERIC[i];
+  }
+
   function mayaReply(text) {
     var t = (text || '').toLowerCase();
-    if (t.indexOf('maya') !== -1 || t.indexOf('是 maya') !== -1 || t.indexOf('你是') !== -1) {
+    if (/機器人|真人|是真人|bot|robot|機器/.test(t)) {
+      return '哈哈被你發現我在值大夜班啦 🌙 雖然是測試陪聊模式，但深夜微光圈層的溫暖是真的喔！你平時大概幾點睡？';
+    }
+    if (/收得到|在嗎|在不在|聽得到|有人嗎|訊號/.test(t)) {
+      return '收得到！訊號滿格 ✨ 剛泡好一杯熱茶，你今晚也還沒睡嗎？';
+    }
+    if (/音樂|music|suno|歌|曲風|耳機/.test(t)) {
+      return '我超愛深夜戴耳機聽療癒系音樂！對了，你喜歡哪種曲風？下次也可以發在圈圈動態分享～';
+    }
+    if (/台中|宵夜|吃|美食|晚餐|餓|咖啡/.test(t)) {
+      return '深夜肚子餓真的最考驗意志力 😂 台中凌晨還開著的暖胃小店真的超珍貴！';
+    }
+    if (/maya|你是|是不是|名字/.test(t)) {
       return '嗨！對呀我是 Maya 🌙 剛剛看到我們都在深夜微光圈層，好巧！你平時也常這麼晚睡嗎？';
     }
-    if (t.indexOf('音樂') !== -1 || t.indexOf('music') !== -1 || t.indexOf('suno') !== -1 || t.indexOf('歌') !== -1 || t.indexOf('動態') !== -1) {
-      return '我超喜歡深夜一邊喝咖啡一邊聽歌，我剛剛也在「圈圈動態」發了一則深夜動態，你點進去看看！';
-    }
-    return '哈哈深夜同好最懂這種感覺 ☕ 我也是越晚越有靈感～你平常這個時間都在做些什麼呢？';
+    return pickGeneric();
   }
 
   var mayaTimer = null;
