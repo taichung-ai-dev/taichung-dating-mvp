@@ -37,18 +37,18 @@
       key: 'gender', q: '我的性別',
       sub: '為了幫你配對到合適的對象，請選擇你的生理性別。',
       opts: [
-        { v: 'male',   label: '生理男 ♂' },
-        { v: 'female', label: '生理女 ♀' },
-        { v: 'other',  label: '其他／不願透露 🌈' }
+        { v: '男',   label: '男 ♂' },
+        { v: '女',   label: '女 ♀' },
+        { v: '其他', label: '其他／多元性別 🌈' }
       ]
     },
     looking_for: {
       key: 'looking_for', q: '想認識的對象',
       sub: '你想在圈圈裡遇見什麼樣的靈魂？',
       opts: [
-        { v: 'male',   label: '想認識男生 ♂' },
-        { v: 'female', label: '想認識女生 ♀' },
-        { v: 'any',    label: '都可以，看感覺 🌈' }
+        { v: '男生',   label: '想認識男生 ♂' },
+        { v: '女生',   label: '想認識女生 ♀' },
+        { v: '都可以', label: '都可以，看感覺 🌈' }
       ]
     },
     birth_year: {
@@ -69,6 +69,38 @@
   function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function getPending() { return safeGet(PENDING_KEY); }
   function setPending(c) { safeSet(PENDING_KEY, c); }
+
+  /* 雲端唯一真相優先：本機快取（防止網路延遲時重複跳出精靈） */
+  var PROFILE_CACHE_KEY = 'cm_profile_cache';
+  function readCache() {
+    try { var s = localStorage.getItem(PROFILE_CACHE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+  }
+  function writeCache(p) {
+    try {
+      localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify({
+        home_circle: (p && p.home_circle) || '', gender: (p && p.gender) || '',
+        looking_for: (p && p.looking_for) || '', birth_year: (p && p.birth_year) || '', ts: Date.now()
+      }));
+    } catch (e) {}
+  }
+  function cacheComplete(c) { return !!(c && c.home_circle && c.gender && c.looking_for && c.birth_year); }
+
+  /* 以有效 session 向 Supabase 查回真實 users_profile（唯一真相） */
+  async function fetchCloudProfile() {
+    try {
+      var sb = (typeof sbClient !== 'undefined' && sbClient) ? sbClient : (window.sbClient || null);
+      if (!sb) { return null; }
+      var uid = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? currentUser.id
+              : ((window.currentUser && window.currentUser.id) || null);
+      if (!uid && sb.auth) {
+        try { var s = await sb.auth.getSession(); uid = (s && s.data && s.data.session && s.data.session.user && s.data.session.user.id) || null; } catch (e) {}
+      }
+      if (!uid) { return null; }
+      var r = await sb.from('users_profile').select('*').eq('id', uid).single();
+      if (r && r.error) { console.warn('[onboarding_v2] cloud fetch:', r.error.message); return null; }
+      return r.data || null;
+    } catch (e) { console.warn('[onboarding_v2] cloud fetch ex', e && e.message); return null; }
+  }
 
   /* 是否已登入：localStorage 是否存有有效 *-auth-token（Supabase 會存 sb-<ref>-auth-token） */
   function loggedIn() {
@@ -220,28 +252,44 @@
     if (gateDone || wizardActive) { return; }
     try {
       if (typeof currentUser === 'undefined' || !currentUser) { return; }
-      if (typeof currentProfile === 'undefined' || !currentProfile) { return; }
     } catch (e) { return; }
 
-    /* 自動將首頁挑選的圈層寫入資料庫（完成 5%） */
+    /* 本機快取（僅作為雲端不可用時的防重跳後備） */
+    var cache = readCache();
+
+    /* (1) 雲端唯一真相優先：以有效 session 查回真實 users_profile */
+    var src = await fetchCloudProfile();
+    if (!src) {
+      /* 雲端暫時不可用 → 退回本機快取；若快取四項齊全則絕不彈出 */
+      if (cacheComplete(cache)) { gateDone = true; return; }
+      src = (typeof currentProfile !== 'undefined') ? currentProfile : null;
+      if (!src) { return; }
+    }
+
+    /* (2) 自動將首頁挑選的圈層寫入資料庫（完成 5%） */
     var pending = getPending();
-    var homePatch = null;
-    if (!currentProfile.home_circle && pending) {
-      homePatch = pending;
+    if (!src.home_circle && pending) {
       await patchProfile({ home_circle: pending });
-      currentProfile.home_circle = pending;
+      src.home_circle = pending;
+      try { if (typeof currentProfile !== 'undefined' && currentProfile) { currentProfile.home_circle = pending; } } catch (e) {}
       var mc = document.getElementById('memberCircle');
       if (mc && typeof circleLabel === 'function') { mc.textContent = circleLabel(pending); }
     }
 
-    /* 判斷 4 項核心必填缺哪些（精靈僅顯示 gender/looking_for/birth_year 三頁） */
+    /* (3) 判斷 4 項核心必填缺哪些（精靈僅顯示 gender/looking_for/birth_year 三頁） */
     var missing = [];
-    if (!currentProfile.gender) { missing.push('gender'); }
-    if (!currentProfile.looking_for) { missing.push('looking_for'); }
-    if (!currentProfile.birth_year) { missing.push('birth_year'); }
+    if (!src.gender) { missing.push('gender'); }
+    if (!src.looking_for) { missing.push('looking_for'); }
+    if (!src.birth_year) { missing.push('birth_year'); }
 
+    /* 雲端四項皆有值（含 home_circle）→ 絕對禁止再彈出精靈，並寫入本機快取 */
+    if (missing.length === 0 && src.home_circle) {
+      writeCache(src);
+      gateDone = true;
+      return;
+    }
     if (missing.length === 0) { gateDone = true; return; }
-    openWizard(missing, homePatch);
+    openWizard(missing, null);
   }
 
   function ensureWizardDom() {
@@ -368,6 +416,17 @@
 
     try {
       Object.keys(payload).forEach(function (k) { if (currentProfile) { currentProfile[k] = payload[k]; } });
+    } catch (e) {}
+
+    /* 完成後寫入本機快取（四項齊全），確保同裝置不再重複跳出 */
+    try {
+      var cp = (typeof currentProfile !== 'undefined' && currentProfile) ? currentProfile : {};
+      writeCache({
+        home_circle: cp.home_circle || getPending() || '',
+        gender: cp.gender || payload.gender || '',
+        looking_for: cp.looking_for || payload.looking_for || '',
+        birth_year: cp.birth_year || payload.birth_year || ''
+      });
     } catch (e) {}
 
     var w = document.getElementById('cmWiz');

@@ -379,16 +379,49 @@
     });
   }
 
+  /* ---------------- 值域 100% 對齊設定面板（統一中文值） ---------------- */
+  function normGender(v) {
+    if (v === 'male') { return '男'; }
+    if (v === 'female') { return '女'; }
+    if (v === 'other') { return '其他'; }
+    return v || '';
+  }
+  function normLooking(v) {
+    if (v === 'male') { return '男生'; }
+    if (v === 'female') { return '女生'; }
+    if (v === 'all') { return '都可以'; }
+    return v || '';
+  }
+  function alignCoreOptionDomains() {
+    try {
+      var g = document.getElementById('pGender');
+      if (g) { g.innerHTML = '<option value="">請選擇</option><option value="男">男</option><option value="女">女</option><option value="其他">其他／多元性別</option>'; }
+      var l = document.getElementById('pLookingFor');
+      if (l) { l.innerHTML = '<option value="">請選擇</option><option value="男生">男生</option><option value="女生">女生</option><option value="都可以">都可以</option>'; }
+    } catch (e) {}
+  }
+  function syncCoreValues(p) {
+    p = p || window.currentProfile || {};
+    try {
+      var g = document.getElementById('pGender');
+      if (g && p.gender) { g.value = normGender(p.gender); }
+      var l = document.getElementById('pLookingFor');
+      if (l && p.looking_for) { l.value = normLooking(p.looking_for); }
+      var b = document.getElementById('pBirthYear');
+      if (b && p.birth_year) { b.value = p.birth_year; }
+    } catch (e) {}
+  }
+
   /* ---------------- 套用鎖定 ---------------- */
   var applying = false;
   async function applyGuard() {
     var modal = document.getElementById('settingsHubModal');
     if (!modal || applying) { return; }
-    if (modal.dataset.cmGuarded === '1') { return; }
     applying = true;
     try {
       bridge();
       enhanceModal(modal);              /* 先加懸浮頂部列／底部返回鍵／背景與 Esc 關閉（不依賴資料） */
+      alignCoreOptionDomains();         /* 統一中文值域，與 onboarding 精靈寫入值 100% 對齊 */
       var profile = await fetchProfile();
       if (profile) {
         origProfile = profile;
@@ -396,17 +429,16 @@
         risk.count = (c == null) ? 0 : Number(c);
         risk.lastAt = profile.last_circle_change_at || null;
         risk.status = profile.circle_review_status || null;
-
-        var g = document.getElementById('pGender');     if (g && profile.gender) { g.value = profile.gender; }
-        var l = document.getElementById('pLookingFor'); if (l && profile.looking_for) { l.value = profile.looking_for; }
-        var b = document.getElementById('pBirthYear');  if (b && profile.birth_year) { b.value = profile.birth_year; }
         fixCircleSelect(profile.home_circle || '');
       }
-      lockSimpleField('gender');
-      lockSimpleField('looking_for');
-      lockSimpleField('birth_year');
-      lockCircleField();
-      modal.dataset.cmGuarded = '1';
+      syncCoreValues(origProfile);      /* 精準顯示已填數值（含 legacy 英文值正規化為中文） */
+      if (modal.dataset.cmGuarded !== '1') {
+        lockSimpleField('gender');
+        lockSimpleField('looking_for');
+        lockSimpleField('birth_year');
+        lockCircleField();
+        modal.dataset.cmGuarded = '1';
+      }
     } catch (e) {
       console.warn('[settings_guard] applyGuard:', e && e.message);
     } finally {
@@ -466,9 +498,9 @@
       ? window.SettingsHub.calculateCompletion() : 0;
     return {
       id: uid,
-      /* 4 項反白鎖定核心必填：一律採用原始值，杜絕直接送出修改 */
-      gender:      origProfile.gender      || val('pGender'),
-      looking_for: origProfile.looking_for || val('pLookingFor'),
+      /* 4 項反白鎖定核心必填：一律採用原始值（並正規化為設定面板中文值域） */
+      gender:      normGender(val('pGender') || origProfile.gender),
+      looking_for: normLooking(val('pLookingFor') || origProfile.looking_for),
       birth_year:  origProfile.birth_year  || num('pBirthYear'),
       home_circle: origProfile.home_circle || val('pCircleCode'),
       city: val('pCity'),
