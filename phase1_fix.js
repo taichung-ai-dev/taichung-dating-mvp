@@ -178,3 +178,75 @@
   }, 300);
 
 })();
+
+/* ==========================================================================
+   全站圖片破圖兜底防閃爍保護（append 2026-12-05，數發部長）
+   1) 任何 <img> 載入失敗 → 立即 img.onerror=null 斷開重試迴圈（根除閃爍）
+   2) 自動替換為深色毛玻璃漸層高質感頭像 SVG Data URI，並清空 alt（絕不露破圖/alt 文字）
+   3) 靜態掃描 + MutationObserver + 週期掃描，涵蓋動態插入的頭像與滑卡照片
+   ========================================================================= */
+(function () {
+  'use strict';
+  var PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">' +
+    '<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#252b3d"/><stop offset="1" stop-color="#12141c"/></linearGradient>' +
+    '<linearGradient id="fg" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#4a5573"/><stop offset="1" stop-color="#333b52"/></linearGradient></defs>' +
+    '<rect width="200" height="200" rx="20" fill="url(#bg)"/>' +
+    '<circle cx="100" cy="80" r="33" fill="url(#fg)"/>' +
+    '<path d="M40 190c0-38 27-66 60-66s60 28 60 66z" fill="url(#fg)"/>' +
+    '</svg>'
+  );
+
+  function applyFallback(img) {
+    try {
+      img.onerror = null;                 /* 斷開重試迴圈，徹底根除閃爍 */
+      img.removeAttribute('onerror');
+      var cur = img.src || '';
+      if (cur.indexOf('data:image/svg+xml') === 0) { return; }   /* 已是佔位圖，不重複處理 */
+      img.setAttribute('alt', '');        /* 絕不露出 alt 文字 */
+      if (img.style && !img.style.objectFit) { img.style.objectFit = 'cover'; }
+      img.setAttribute('data-cm-imgfail', '1');
+      img.src = PLACEHOLDER;
+    } catch (e) {}
+  }
+
+  function guardImg(img) {
+    if (!img || img.tagName !== 'IMG' || img.__cmImgGuarded) { return; }
+    img.__cmImgGuarded = true;
+    img.onerror = function () { applyFallback(img); };   /* 兼顧行內 onerror 之用戶 */
+    img.addEventListener('error', function () { applyFallback(img); });
+    try {
+      if (img.complete && img.naturalWidth === 0 && img.src && img.src.indexOf('data:') !== 0) {
+        applyFallback(img);             /* 已載入失敗者立即兜底 */
+      }
+    } catch (e) {}
+  }
+
+  function scan(root) {
+    var scope = root || document;
+    if (!scope.querySelectorAll) { return; }
+    var imgs = scope.querySelectorAll('img');
+    for (var i = 0; i < imgs.length; i++) { guardImg(imgs[i]); }
+  }
+
+  scan(document);
+  try {
+    var mo = new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        var added = muts[i].addedNodes;
+        if (!added) { continue; }
+        for (var j = 0; j < added.length; j++) {
+          var n = added[j];
+          if (n && n.nodeType === 1) {
+            if (n.tagName === 'IMG') { guardImg(n); } else { scan(n); }
+          }
+        }
+      }
+    });
+    mo.observe(document.documentElement || document.body, { childList: true, subtree: true });
+  } catch (e) {}
+  window.addEventListener('load', function () { scan(document); });
+  setInterval(function () { scan(document); }, 1500);
+})();
