@@ -90,7 +90,17 @@
       + '.cm-mw-cinput input{flex:1;background:#0b0e14;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:8px 10px;font-size:.8rem;outline:none;}'
       + '.cm-mw-cinput button{background:var(--card2,#1e2029);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:8px 14px;font-size:.8rem;cursor:pointer;}'
       /* 聊天室對方訊息泡泡頭像（已有樣式，補齊圓形與大小） */
-      + '.bubble-row img{width:30px;height:30px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,.16);background:#20232e;}';
+      + '.bubble-row img{width:30px;height:30px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,.16);background:#20232e;}'
+      /* 聊天氣泡排版修正：短句單行、長句自然舒展、對方頭像 32px 垂直對齊 */
+      + '.chat-body .bubble-row{align-items:flex-end;}'
+      + '.chat-body .bubble-row>div{max-width:none;min-width:0;}'
+      + '.chat-body .bubble{max-width:78% !important;width:fit-content;white-space:pre-wrap;word-break:break-word;'
+      + 'overflow-wrap:anywhere;line-height:1.5;padding:10px 14px;}'
+      + '.chat-body .bubble-row img{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:0 0 auto;align-self:flex-end;}'
+      + '.chat-body .bubble-row.mine{justify-content:flex-end;}'
+      + '.chat-body .bubble-row.mine .bubble{max-width:78% !important;}'
+      /* Maya 示範貼文夜景圖 */
+      + '.cm-mw-img{width:100%;}';
     var st = document.createElement('style'); st.id = 'cmMwStyle'; st.textContent = css;
     document.head.appendChild(st);
   }
@@ -343,8 +353,13 @@
     matchedSet().forEach(function (id) { if (id && id !== uid) { allow.push(id); } });
     var res = await sb.from('moments_posts').select('*, users_profile(nickname, avatar_url)').in('author_id', allow).order('created_at', { ascending: false }).limit(40);
     var posts = (res && res.data) || [];
-    if (!posts.length) { listEl.innerHTML = '<div class="cm-mw-post" style="text-align:center;color:#9ca3af;">尚無動態，發布第一則貼文與配對好友分享吧！</div>'; return; }
-    listEl.innerHTML = posts.map(renderPost).join('');
+    var mayaId = findMayaId();
+    var mayaHasPost = mayaId && posts.some(function (p) {
+      return p.author_id === mayaId || (p.users_profile && /maya/i.test(p.users_profile.nickname || ''));
+    });
+    var demoHtml = (mayaId && !mayaHasPost) ? renderDemoMayaPost(mayaId) : '';
+    if (!posts.length && !demoHtml) { listEl.innerHTML = '<div class="cm-mw-post" style="text-align:center;color:#9ca3af;">尚無動態，發布第一則貼文與配對好友分享吧！</div>'; return; }
+    listEl.innerHTML = demoHtml + posts.map(renderPost).join('');
     wirePostActions();
   }
 
@@ -429,6 +444,113 @@
     window.switchSection = w;
   }
 
+  /* ==========================================================================
+     4) Maya 🌙 自動擬真雙向對話 + 示範貼文（僅暱稱含 Maya 的測試對象）
+     ========================================================================== */
+  var NIGHT_IMG = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">'
+    + '<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070b1f"/><stop offset="0.55" stop-color="#141a3d"/><stop offset="1" stop-color="#2a1e3d"/></linearGradient>'
+    + '<radialGradient id="m" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fdf3d3"/><stop offset="1" stop-color="#f6e3a1"/></radialGradient></defs>'
+    + '<rect width="640" height="360" fill="url(#s)"/>'
+    + '<circle cx="505" cy="82" r="40" fill="url(#m)" opacity="0.5"/>'
+    + '<circle cx="505" cy="82" r="30" fill="url(#m)"/>'
+    + '<circle cx="492" cy="74" r="26" fill="#141a3d" opacity="0.92"/>'
+    + '<g fill="#ffffff" opacity="0.75"><circle cx="80" cy="60" r="1.6"/><circle cx="180" cy="40" r="1.2"/><circle cx="260" cy="90" r="1.4"/><circle cx="360" cy="55" r="1.2"/><circle cx="580" cy="120" r="1.4"/><circle cx="140" cy="120" r="1.1"/><circle cx="430" cy="45" r="1.3"/><circle cx="600" cy="50" r="1.1"/></g>'
+    + '<g fill="#0a0f26"><rect x="30" y="205" width="62" height="155"/><rect x="102" y="165" width="72" height="195"/><rect x="184" y="228" width="56" height="132"/>'
+    + '<rect x="250" y="140" width="84" height="220"/><rect x="344" y="200" width="60" height="160"/><rect x="414" y="176" width="78" height="184"/>'
+    + '<rect x="502" y="236" width="60" height="124"/><rect x="572" y="196" width="52" height="164"/></g>'
+    + '<g fill="#ffd98a" opacity="0.9"><rect x="116" y="185" width="9" height="9"/><rect x="140" y="185" width="9" height="9"/><rect x="116" y="215" width="9" height="9"/><rect x="140" y="245" width="9" height="9"/>'
+    + '<rect x="266" y="165" width="9" height="9"/><rect x="292" y="165" width="9" height="9"/><rect x="266" y="205" width="9" height="9"/><rect x="312" y="235" width="9" height="9"/><rect x="292" y="275" width="9" height="9"/>'
+    + '<rect x="430" y="196" width="9" height="9"/><rect x="456" y="226" width="9" height="9"/><rect x="430" y="256" width="9" height="9"/>'
+    + '<rect x="586" y="216" width="9" height="9"/><rect x="586" y="246" width="9" height="9"/><rect x="44" y="225" width="9" height="9"/><rect x="44" y="255" width="9" height="9"/></g>'
+    + '</svg>'
+  );
+
+  function findMayaId() {
+    try {
+      var mp = (typeof matchedProfiles !== 'undefined' && matchedProfiles) ? matchedProfiles : (window.matchedProfiles || {});
+      for (var k in mp) { if (mp[k] && /maya/i.test(mp[k].nickname || '')) { return k; } }
+    } catch (e) {}
+    if (partner && partner.id && /maya/i.test(partner.name || '')) { return partner.id; }
+    return null;
+  }
+  function isMayaPartner() {
+    if (partner && partner.id && /maya/i.test(partner.name || '')) { return true; }
+    try { if (typeof roomPartnerName !== 'undefined' && /maya/i.test(roomPartnerName || '')) { return true; } } catch (e) {}
+    var p = profileOf(partner.id);
+    if (p && /maya/i.test(p.nickname || '')) { return true; }
+    return false;
+  }
+
+  function renderDemoMayaPost(mayaId) {
+    var u = profileOf(mayaId) || (partner && partner.id === mayaId ? { nickname: partner.name, avatar_url: partner.avatar } : {}) || {};
+    if (!u.nickname) { u.nickname = 'Maya 🌙'; }
+    var pid = 'demo-maya-1';
+    var text = '🌙 深夜兩點的台中，還醒著的人都有故事。剛結束大夜班的路上，總覺得這樣的夜色特別適合沉澱。'
+             + '如果你也還沒睡，來說聲嗨吧，或分享一下你今晚在忙什麼 ☕';
+    var liked = isLiked(pid); var cmts = getComments(pid);
+    var cmtHtml = cmts.map(function (c) { return '<div class="cm-mw-cm"><b>' + esc(c.who) + '</b>：' + esc(c.text) + '</div>'; }).join('');
+    return ''
+      + '<div class="cm-mw-post" data-post="' + pid + '">'
+      +   '<div class="cm-mw-post-h"><img class="cm-mw-av" src="' + esc(avatarOf(u)) + '" alt="">'
+      +     '<b>' + esc(u.nickname) + '</b><span class="t">深夜微光・今晚</span></div>'
+      +   '<div class="cm-mw-body">' + esc(text) + '</div>'
+      +   '<img class="cm-mw-img" src="' + esc(NIGHT_IMG) + '" alt="深夜微光夜景">'
+      +   '<div class="cm-mw-bar">'
+      +     '<button type="button" class="cm-mw-like' + (liked ? ' on' : '') + '" data-act="like">' + (liked ? '❤️' : '🤍') + ' <span class="n">' + (liked ? 1 : 0) + '</span></button>'
+      +     '<button type="button" class="cm-mw-like" data-act="focus">💬 留言</button>'
+      +   '</div>'
+      +   '<div class="cm-mw-clist">' + cmtHtml + '</div>'
+      +   '<div class="cm-mw-cinput"><input type="text" placeholder="寫下留言..." data-cinput><button type="button" data-act="comment">送出</button></div>'
+      + '</div>';
+  }
+
+  function mayaReply(text) {
+    var t = (text || '').toLowerCase();
+    if (t.indexOf('maya') !== -1 || t.indexOf('是 maya') !== -1 || t.indexOf('你是') !== -1) {
+      return '嗨！對呀我是 Maya 🌙 剛剛看到我們都在深夜微光圈層，好巧！你平時也常這麼晚睡嗎？';
+    }
+    if (t.indexOf('音樂') !== -1 || t.indexOf('music') !== -1 || t.indexOf('suno') !== -1 || t.indexOf('歌') !== -1 || t.indexOf('動態') !== -1) {
+      return '我超喜歡深夜一邊喝咖啡一邊聽歌，我剛剛也在「圈圈動態」發了一則深夜動態，你點進去看看！';
+    }
+    return '哈哈深夜同好最懂這種感覺 ☕ 我也是越晚越有靈感～你平常這個時間都在做些什麼呢？';
+  }
+
+  var mayaTimer = null;
+  function scheduleMayaReply(userText) {
+    if (mayaTimer) { clearTimeout(mayaTimer); }
+    mayaTimer = setTimeout(async function () {
+      try {
+        var sb = getSb();
+        var mid = (typeof activeMatchId !== 'undefined') ? activeMatchId : null;
+        var mayaId = (partner && partner.id) || findMayaId();
+        if (!sb || !mid || !mayaId) { return; }
+        var reply = mayaReply(userText);
+        var res = await sb.from('private_messages').insert({ match_id: mid, sender_id: mayaId, content: reply });
+        if (res && res.error) { console.warn('[moments_wall] Maya auto-reply 寫入失敗（RLS？）:', res.error.message); return; }
+        if (typeof window.loadMessages === 'function') { await window.loadMessages(); }
+      } catch (e) { console.warn('[moments_wall] maya reply ex', e && e.message); }
+    }, 1500);
+  }
+
+  function installMayaAutoReply() {
+    if (typeof window.sendMessage !== 'function' || window.sendMessage.__cmMayaWrapped) { return; }
+    var _send = window.sendMessage;
+    var w = async function () {
+      var inEl = document.getElementById('chatInput');
+      var before = inEl ? inEl.value.trim() : '';
+      var r = await _send.apply(this, arguments);
+      try {
+        var after = inEl ? inEl.value.trim() : '';
+        var sent = !!before && after === '';   /* 原函式成功送出後會清空輸入框 */
+        if (sent && isMayaPartner()) { scheduleMayaReply(before); }
+      } catch (e) {}
+      return r;
+    };
+    w.__cmMayaWrapped = true;
+    window.sendMessage = w;
+  }
+
   /* ---------------- 啟動 ---------------- */
   function boot() {
     injectStyles();
@@ -436,6 +558,7 @@
     installChatHooks();
     installChatListHook();
     installSwitchHook();
+    installMayaAutoReply();
     /* 若載入時已在動態分頁，補渲染 */
     try {
       var posts = document.getElementById('screenPosts');
