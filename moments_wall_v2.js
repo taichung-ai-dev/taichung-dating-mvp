@@ -871,3 +871,114 @@
     boot();
   }
 })();
+
+/* ==========================================================================
+   聊天室「極簡置中日期分隔標記」— v20261206_6（數發部長）
+   規則：以 Asia/Taipei 的 YYYY-MM-DD 分組，每日僅在「該日首則氣泡上方」插入一次置中膠囊：
+        今天／昨天／M月D日（跨年顯示 YYYY年M月D日）；氣泡本身不顯示細碎 HH:MM。
+   鐵律：嚴禁修改 index.html 主結構 → 以包裝 loadMessages ＋ DOM 注入實作。
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  function sb() { try { return sbClient; } catch (e) { return window.sbClient || null; } }
+
+  var TPE = 'Asia/Taipei';
+
+  /* 轉為台灣時區的 YYYY-MM-DD */
+  function keyOf(d) {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: TPE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+    } catch (e) {
+      var t = new Date(d.getTime() + 8 * 3600 * 1000);   /* UTC+8 後備 */
+      var mm = String(t.getUTCMonth() + 1); if (mm.length < 2) { mm = '0' + mm; }
+      var dd = String(t.getUTCDate()); if (dd.length < 2) { dd = '0' + dd; }
+      return t.getUTCFullYear() + '-' + mm + '-' + dd;
+    }
+  }
+
+  function labelOf(key) {
+    var now = new Date();
+    var todayKey = keyOf(now);
+    var yestKey = keyOf(new Date(now.getTime() - 86400000));
+    if (key === todayKey) { return '今天'; }
+    if (key === yestKey) { return '昨天'; }
+    var p = String(key).split('-');
+    var y = +p[0], m = +p[1], d = +p[2];
+    return (y === +todayKey.split('-')[0]) ? (m + '月' + d + '日') : (y + '年' + m + '月' + d + '日');
+  }
+
+  function injectCss() {
+    if (document.getElementById('cmDateSepStyle')) { return; }
+    var st = document.createElement('style');
+    st.id = 'cmDateSepStyle';
+    st.textContent = '#screenChatRoom .cm-date-sep{display:block;width:fit-content;margin:12px auto;'
+      + 'font-size:11px;line-height:1.4;color:rgba(255,255,255,.5);background:rgba(255,255,255,.06);'
+      + 'padding:3px 12px;border-radius:999px;text-align:center;user-select:none;white-space:nowrap;}';
+    document.head.appendChild(st);
+  }
+
+  async function decorateDates() {
+    var box = document.getElementById('chatMessages');
+    if (!box) { return; }
+    var mid = (typeof activeMatchId !== 'undefined') ? activeMatchId : null;
+    if (!mid) { return; }
+    var c = sb();
+    if (!c) { return; }
+
+    var res = null;
+    try {
+      res = await c.from('private_messages').select('created_at').eq('match_id', mid).order('created_at', { ascending: true });
+    } catch (e) { return; }
+    var rows = res && res.data;
+    if (!Array.isArray(rows) || !rows.length) { return; }
+
+    /* 重繪保險：先清掉舊標記 */
+    Array.prototype.forEach.call(box.querySelectorAll('.cm-date-sep'), function (n) { n.remove(); });
+
+    var bubbles = box.querySelectorAll('.bubble-row');
+    if (bubbles.length !== rows.length) {
+      console.info('[moments_wall] date-sep 略過：訊息數不符 rows=' + rows.length + ' bubbles=' + bubbles.length);
+      return;
+    }
+
+    var last = null;
+    for (var i = 0; i < bubbles.length; i++) {
+      var dt = new Date(rows[i] && rows[i].created_at);
+      if (isNaN(dt.getTime())) { continue; }
+      var k = keyOf(dt);
+      if (k === last) { continue; }          /* 同一天只插一次 */
+      last = k;
+      var sep = document.createElement('div');
+      sep.className = 'cm-date-sep';
+      sep.textContent = labelOf(k);
+      bubbles[i].parentNode.insertBefore(sep, bubbles[i]);
+    }
+  }
+
+  function install() {
+    if (typeof window.loadMessages === 'function' && !window.loadMessages.__cmDateSep) {
+      var _lm = window.loadMessages;
+      var w = async function () {
+        var r = await _lm.apply(this, arguments);
+        try { await decorateDates(); } catch (e) {}
+        return r;
+      };
+      w.__cmDateSep = true;
+      window.loadMessages = w;
+    }
+  }
+
+  function boot() {
+    injectCss();
+    install();
+    setTimeout(function () { install(); }, 800);
+    setTimeout(function () { install(); }, 2200);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
