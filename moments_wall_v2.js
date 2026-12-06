@@ -607,3 +607,244 @@
     boot();
   }
 })();
+
+/* ==========================================================================
+   聊天室頂級毛玻璃美學升級（暖橘粉微光版）— v20261206_1（數發部長）
+   ① 暖橘粉漸層己方氣泡／深色毛玻璃對方氣泡＋單行自然舒展寬度（消除短句折行）
+   ② 頂部：在線微光綠點 ＋「同屬生活圈層」共鳴徽章
+   ③ 輸入框上方：同圈層破冰話題靈感膠囊列（可橫向滑動）
+   ④ 底部：懸浮圓角毛玻璃膠囊輸入列＋圓形暖橘粉漸層送出鈕（iOS 16px 防縮放）
+   鐵律：嚴禁修改 index.html 主結構 → 一律以高權重 CSS ＋ DOM 注入實作。
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  /* ---------- 同圈層破冰話題庫 ---------- */
+  var ICE = {
+    NIGHT_OWL: ['☕ 最近熬夜的提神神物？', '🍜 凌晨兩點還開的口袋宵夜？', '🎧 深夜單曲循環哪首歌？', '🌙 你幾點才真正斷電？'],
+    BAR_DINING: ['🍸 最推的一杯調酒是？', '🌃 下班後最常去哪間店放空？', '🎶 有沒有必點的下酒菜？'],
+    TECH_DEV: ['💻 最近在寫什麼有趣的專案？', '☕ 咖啡還是能量飲料派？', '🐞 遇過最難解的 bug 是什麼？'],
+    MED_SHIFT: ['🏥 今天班表還好嗎？', '😴 輪班後最想做的事？', '🍱 值夜班都吃什麼補能量？'],
+    FOODIE_EXPLORE: ['🍜 最近發現的寶藏小店？', '🍰 甜點還是鹹食派？', '🗺️ 口袋名單願意分享一家嗎？'],
+    OUTDOOR_CAMP: ['🏕️ 最近一次露營去哪？', '⛰️ 最想挑戰的山是哪座？', '🔥 露營必帶的一樣東西？'],
+    FITNESS_GYM: ['🏋️ 一週練幾天？', '🥗 增肌還減脂中？', '🏃 最愛的運動是什麼？'],
+    DESIGN_ART: ['🎨 最近在創作什麼？', '🖼️ 有沒有很推的展覽？', '✨ 靈感通常從哪來？'],
+    CREATOR_MEDIA: ['🎬 最近在拍什麼內容？', '📸 都用什麼器材？', '🔥 哪支作品你自己最滿意？'],
+    ACG_CORE: ['🎮 最近在玩哪款遊戲？', '📺 這季最推的番？', '🕹️ 主機派還是 PC 派？']
+  };
+  var ICE_GENERIC = ['嗨！看到你也在同個圈層，最近過得如何？', '你週末通常都怎麼充電？', '最近有追什麼劇或影集嗎？', '最近有什麼讓你開心的小事？'];
+
+  function iceFor(code) {
+    var list = ICE[code] || [];
+    if (list.length < 3) { list = list.concat(ICE_GENERIC); }
+    return list.slice(0, 4);
+  }
+
+  /* ---------- ① + ④ 高權重 CSS ---------- */
+  function injectChatCss() {
+    if (document.getElementById('cmChatGlowStyle')) { return; }
+    var css = ''
+      /* ① 己方（右側）：暖橘粉微光漸層 */
+      + '.chat-body .bubble.mine,.bubble.mine{'
+      + 'background:linear-gradient(135deg,#ff7a59 0%,#ff5887 100%) !important;color:#ffffff !important;'
+      + 'box-shadow:0 4px 15px rgba(255,107,107,.28) !important;border:none !important;'
+      + 'border-radius:18px 18px 4px 18px !important;}'
+      /* ① 對方（左側）：深色半透明毛玻璃 */
+      + '.chat-body .bubble.them,.bubble.them{'
+      + 'background:rgba(30,41,59,.88) !important;border:1px solid rgba(255,255,255,.1) !important;'
+      + 'color:#f8fafc !important;border-radius:18px 18px 18px 4px !important;'
+      + '-webkit-backdrop-filter:blur(10px) !important;backdrop-filter:blur(10px) !important;}'
+      /* ① 氣泡與外層 flex 子容器強制舒展（短句 100% 單行） */
+      + '.chat-body .bubble-row{max-width:100% !important;}'
+      + '.chat-body .bubble-row>div{display:flex !important;flex-direction:column !important;'
+      + 'width:fit-content !important;max-width:78% !important;}'
+      + '.chat-body .bubble{width:fit-content !important;max-width:100% !important;min-width:48px !important;'
+      + 'white-space:pre-wrap !important;word-break:break-word !important;overflow-wrap:anywhere !important;'
+      + 'line-height:1.55 !important;padding:10px 15px !important;display:inline-block !important;}'
+      + '.chat-body .bubble-row.mine{justify-content:flex-end !important;}'
+      + '.chat-body .bubble-time{font-size:11px !important;color:rgba(248,250,252,.5) !important;'
+      + 'margin:4px 4px 0 0 !important;align-self:flex-end !important;}'
+      /* ② 在線微光綠點 */
+      + '.chat-head .avatar-wrap{position:relative;display:inline-flex;align-items:center;}'
+      + '.chat-head .cm-online-dot{position:absolute;right:0;bottom:2px;width:11px;height:11px;border-radius:50%;'
+      + 'background:#34d399;border:2px solid #0b0f19;box-shadow:0 0 8px rgba(52,211,153,.9);'
+      + 'animation:cmPulse 1.8s ease-in-out infinite;}'
+      + '@keyframes cmPulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.55;transform:scale(.82);}}'
+      /* ② 同屬圈層徽章 */
+      + '.chat-head .nm-wrap{display:flex;flex-direction:column;gap:4px;min-width:0;}'
+      + '.chat-head .cm-circle-pill{display:inline-block;font-size:11px;line-height:1.4;padding:3px 10px;'
+      + 'border-radius:999px;color:#ffd7c9 !important;border:1px solid rgba(255,122,89,.45) !important;'
+      + 'background:linear-gradient(135deg,rgba(255,122,89,.22),rgba(255,88,135,.18)) !important;'
+      + 'box-shadow:0 0 10px rgba(255,122,89,.25);white-space:nowrap;max-width:58vw;'
+      + 'overflow:hidden;text-overflow:ellipsis;}'
+      /* ③ 破冰話題膠囊列 */
+      + '.cm-ice-row{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;'
+      + 'padding:8px 12px 6px;scrollbar-width:none;}'
+      + '.cm-ice-row::-webkit-scrollbar{display:none;}'
+      + '.cm-ice{flex:0 0 auto;font-size:12.5px;padding:7px 13px;border-radius:999px;cursor:pointer;'
+      + 'color:#ffe4d6;border:1px solid rgba(255,122,89,.35);background:rgba(30,41,59,.75);'
+      + '-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);white-space:nowrap;'
+      + 'transition:transform .15s ease,background .2s ease;}'
+      + '.cm-ice:hover,.cm-ice:active{transform:translateY(-1px);'
+      + 'background:linear-gradient(135deg,rgba(255,122,89,.35),rgba(255,88,135,.3));}'
+      /* ④ 懸浮圓角毛玻璃膠囊輸入列 */
+      + '.chat-input-row{display:flex;align-items:center;gap:8px;'
+      + 'margin:6px 12px max(12px,env(safe-area-inset-bottom)) !important;'
+      + 'padding:6px 6px 6px 16px !important;border-radius:999px !important;'
+      + 'background:rgba(15,23,42,.9) !important;border:1px solid rgba(255,122,89,.35) !important;'
+      + '-webkit-backdrop-filter:blur(14px) !important;backdrop-filter:blur(14px) !important;'
+      + 'box-shadow:0 8px 26px rgba(0,0,0,.35) !important;}'
+      + '.chat-input-row .input{flex:1;min-width:0;background:transparent !important;border:none !important;'
+      + 'color:#f8fafc !important;outline:none !important;font-size:16px !important;padding:8px 0 !important;}'
+      + '.chat-input-row .send-btn{flex:0 0 auto;width:42px;height:42px;padding:0 !important;'
+      + 'border-radius:50% !important;border:none !important;color:#fff !important;font-size:17px !important;'
+      + 'line-height:1;cursor:pointer;background:linear-gradient(135deg,#ff7a59 0%,#ff5887 100%) !important;'
+      + 'box-shadow:0 4px 14px rgba(255,107,107,.45) !important;}'
+      + '@supports (-webkit-touch-callout:none){.chat-input-row .input,.chat-input-row input{font-size:16px !important;}}';
+    var st = document.createElement('style');
+    st.id = 'cmChatGlowStyle';
+    st.textContent = css;
+    document.head.appendChild(st);
+  }
+
+  /* ---------- 取得目前對話對象的 profile ---------- */
+  function partnerProfile() {
+    try {
+      if (typeof roomPartnerId !== 'undefined' && roomPartnerId && typeof matchedProfiles !== 'undefined') {
+        return matchedProfiles[roomPartnerId] || null;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  /* ---------- ② 頂部裝飾（綠點 ＋ 同屬圈層徽章） ---------- */
+  function decorateHeader() {
+    var av = document.getElementById('roomAvatar');
+    var nm = document.getElementById('roomName');
+    if (!av || !nm) { return; }
+
+    /* 頭像包一層 + 綠點 */
+    if (!av.parentElement || !av.parentElement.classList.contains('avatar-wrap')) {
+      var wrap = document.createElement('span');
+      wrap.className = 'avatar-wrap';
+      av.parentNode.insertBefore(wrap, av);
+      wrap.appendChild(av);
+      var dot = document.createElement('span');
+      dot.className = 'cm-online-dot';
+      dot.title = '在線中';
+      wrap.appendChild(dot);
+    }
+
+    /* 暱稱包一層 + 同屬圈層徽章 */
+    if (!nm.parentElement || !nm.parentElement.classList.contains('nm-wrap')) {
+      var nw = document.createElement('div');
+      nw.className = 'nm-wrap';
+      nm.parentNode.insertBefore(nw, nm);
+      nw.appendChild(nm);
+      var pill = document.createElement('span');
+      pill.className = 'cm-circle-pill';
+      pill.id = 'cmCirclePill';
+      nw.appendChild(pill);
+    }
+
+    var p = document.getElementById('cmCirclePill');
+    if (p) {
+      var prof = partnerProfile() || {};
+      var code = prof.home_circle || null;
+      var name = code;
+      try {
+        if (typeof ALL_CIRCLES !== 'undefined') {
+          var c = ALL_CIRCLES.find(function (x) { return x.code === code; });
+          if (c) { name = c.name; }
+        }
+      } catch (e) {}
+      p.textContent = '🌙 同屬：' + (name || '生活圈層');
+    }
+
+    /* 送出鈕改為圓形 ➤ */
+    var sb = document.querySelector('#screenChatRoom .send-btn');
+    if (sb && sb.textContent.trim() !== '➤') {
+      sb.textContent = '➤';
+      sb.setAttribute('aria-label', '送出訊息');
+    }
+  }
+
+  /* ---------- ③ 破冰話題膠囊列 ---------- */
+  function decorateIceRow() {
+    var room = document.getElementById('screenChatRoom');
+    var inputRow = room && room.querySelector('.chat-input-row');
+    if (!room || !inputRow) { return; }
+
+    var prof = partnerProfile() || {};
+    var code = prof.home_circle || null;
+    var topics = iceFor(code);
+
+    var row = document.getElementById('cmIceRow');
+    if (!row) {
+      row = document.createElement('div');
+      row.id = 'cmIceRow';
+      row.className = 'cm-ice-row';
+      inputRow.parentNode.insertBefore(row, inputRow);
+    }
+    var sig = topics.join('|');
+    if (row.dataset.sig !== sig) {
+      row.dataset.sig = sig;
+      row.innerHTML = topics.map(function (t) {
+        return '<button type="button" class="cm-ice" data-t="' + t.replace(/"/g, '&quot;') + '">' + t + '</button>';
+      }).join('');
+      row.onclick = function (ev) {
+        var b = ev.target.closest ? ev.target.closest('.cm-ice') : null;
+        if (!b) { return; }
+        var inp = document.getElementById('chatInput');
+        if (!inp) { return; }
+        inp.value = b.getAttribute('data-t') || b.textContent || '';
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        inp.focus();
+        try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {}
+      };
+    }
+  }
+
+  function decorate() {
+    try { decorateHeader(); } catch (e) {}
+    try { decorateIceRow(); } catch (e) {}
+  }
+
+  /* ---------- 掛勾：開啟聊天室後自動裝飾 ＋ DOM 變動補裝飾 ---------- */
+  function installHooks() {
+    if (typeof window.openChatRoom === 'function' && !window.openChatRoom.__cmGlowHooked) {
+      var _open = window.openChatRoom;
+      var wrapped = async function () {
+        var r = await _open.apply(this, arguments);
+        decorate();
+        setTimeout(decorate, 350);   /* 等 loadMessages 渲染完 */
+        return r;
+      };
+      wrapped.__cmGlowHooked = true;
+      window.openChatRoom = wrapped;
+    }
+
+    var room = document.getElementById('screenChatRoom');
+    if (room && !room.__cmGlowObserver) {
+      room.__cmGlowObserver = new MutationObserver(function () {
+        if (!room.classList.contains('hidden')) { decorate(); }
+      });
+      room.__cmGlowObserver.observe(room, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+    }
+  }
+
+  function boot() {
+    injectChatCss();
+    installHooks();
+    decorate();
+    /* 保險：外掛較晚載入時，補掛一次 */
+    setTimeout(function () { injectChatCss(); installHooks(); decorate(); }, 800);
+    setTimeout(function () { installHooks(); decorate(); }, 2200);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
