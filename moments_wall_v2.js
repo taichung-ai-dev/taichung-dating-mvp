@@ -705,6 +705,11 @@
       + 'line-height:1;cursor:pointer;background:linear-gradient(135deg,#ff7a59 0%,#ff5887 100%) !important;'
       + 'box-shadow:0 4px 14px rgba(255,107,107,.45) !important;}'
       + '@supports (-webkit-touch-callout:none){#screenChatRoom .chat-input-row .input{font-size:16px !important;}}'
+      /* ★ 修 C：iOS 安全區域 —— iPhone 全螢幕 PWA（apple-mobile-web-app-status-bar-style=black-translucent
+         ＋ viewport-fit=cover）時，網頁內容會延伸到狀態欄/瀏海底下；聊天室為 position:fixed;inset:0
+         從 y=0 起算，導致 .chat-head（← 返回／頭像／暱稱／看相簿）被狀態欄蓋掉。
+         以 env(safe-area-inset-top) 補上內距，讓整條標題列落在安全區域內。 */
+      + '#screenChatRoom .chat-head{padding-top:calc(10px + env(safe-area-inset-top, 0px)) !important;}'
       /* ★ 修 A：聊天室滿版寬 —— .chatroom 的 `inset:0`(right:0) 被 `left:50%` 覆寫，
          導致 <430px 手機上寬度只剩 100%-50% = 半個螢幕。改 right:auto + width:100% 後，
          搭配原 left:50%/translateX(-50%) 會精準置中且滿版（431~860px 平板亦一併修正）。 */
