@@ -700,11 +700,17 @@
       + 'box-shadow:0 8px 26px rgba(0,0,0,.35) !important;}'
       + '#screenChatRoom .chat-input-row .input{flex:1;min-width:0;background:transparent !important;border:none !important;'
       + 'color:#f8fafc !important;outline:none !important;font-size:16px !important;padding:8px 0 !important;}'
-      + '#screenChatRoom .chat-input-row .send-btn{flex:0 0 auto;width:42px;height:42px;padding:0 !important;'
+      + '#screenChatRoom .chat-input-row .send-btn{flex:0 0 auto;width:40px;height:40px;padding:0 !important;'
       + 'border-radius:50% !important;border:none !important;color:#fff !important;font-size:17px !important;'
       + 'line-height:1;cursor:pointer;background:linear-gradient(135deg,#ff7a59 0%,#ff5887 100%) !important;'
       + 'box-shadow:0 4px 14px rgba(255,107,107,.45) !important;}'
-      + '@supports (-webkit-touch-callout:none){#screenChatRoom .chat-input-row .input{font-size:16px !important;}}';
+      + '@supports (-webkit-touch-callout:none){#screenChatRoom .chat-input-row .input{font-size:16px !important;}}'
+      /* ★ 修 A：聊天室滿版寬 —— .chatroom 的 `inset:0`(right:0) 被 `left:50%` 覆寫，
+         導致 <430px 手機上寬度只剩 100%-50% = 半個螢幕。改 right:auto + width:100% 後，
+         搭配原 left:50%/translateX(-50%) 會精準置中且滿版（431~860px 平板亦一併修正）。 */
+      + '#screenChatRoom{right:auto !important;width:100% !important;'
+      + 'z-index:10000 !important;}'   /* 修 B：高於 .topbar 的 9999 → 聊天室標題列/返回鍵浮現 */
+      + '@media (max-width:430px){#screenChatRoom{right:auto !important;width:100% !important;}}';
     var st = document.createElement('style');
     st.id = 'cmChatGlowStyle';
     st.textContent = css;
