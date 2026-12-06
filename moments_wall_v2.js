@@ -758,7 +758,8 @@
           if (c) { name = c.name; }
         }
       } catch (e) {}
-      p.textContent = '🌙 同屬：' + (name || '生活圈層');
+      var _txt = '🌙 同屬：' + (name || '生活圈層');
+      if (p.textContent !== _txt) { p.textContent = _txt; }
     }
 
     /* 送出鈕改為圓形 ➤ */
@@ -805,9 +806,13 @@
     }
   }
 
+  var __cmDecorating = false;
   function decorate() {
+    if (__cmDecorating) { return; }          /* 防重入：避免 observer 迴圈 */
+    __cmDecorating = true;
     try { decorateHeader(); } catch (e) {}
     try { decorateIceRow(); } catch (e) {}
+    __cmDecorating = false;
   }
 
   /* ---------- 掛勾：開啟聊天室後自動裝飾 ＋ DOM 變動補裝飾 ---------- */
@@ -829,7 +834,10 @@
       room.__cmGlowObserver = new MutationObserver(function () {
         if (!room.classList.contains('hidden')) { decorate(); }
       });
-      room.__cmGlowObserver.observe(room, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+      /* 僅監看 #screenChatRoom 的 class（hidden 切換）。
+         切勿監看 childList —— decorate() 自身的 DOM 寫入會再次觸發 observer，
+         形成無限迴圈並卡死主執行緒（實測會讓整頁 hang）。 */
+      room.__cmGlowObserver.observe(room, { attributes: true, attributeFilter: ['class'] });
     }
   }
 
