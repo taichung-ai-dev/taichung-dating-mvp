@@ -645,34 +645,38 @@
     if (document.getElementById('cmChatGlowStyle')) { return; }
     var css = ''
       /* ① 己方（右側）：暖橘粉微光漸層 */
-      + '.chat-body .bubble.mine,.bubble.mine{'
+      + '#screenChatRoom .chat-body .bubble.mine,#screenChatRoom .bubble.mine{'
       + 'background:linear-gradient(135deg,#ff7a59 0%,#ff5887 100%) !important;color:#ffffff !important;'
       + 'box-shadow:0 4px 15px rgba(255,107,107,.28) !important;border:none !important;'
       + 'border-radius:18px 18px 4px 18px !important;}'
       /* ① 對方（左側）：深色半透明毛玻璃 */
-      + '.chat-body .bubble.them,.bubble.them{'
+      + '#screenChatRoom .chat-body .bubble.them,#screenChatRoom .bubble.them{'
       + 'background:rgba(30,41,59,.88) !important;border:1px solid rgba(255,255,255,.1) !important;'
       + 'color:#f8fafc !important;border-radius:18px 18px 18px 4px !important;'
       + '-webkit-backdrop-filter:blur(10px) !important;backdrop-filter:blur(10px) !important;}'
-      /* ① 氣泡與外層 flex 子容器強制舒展（短句 100% 單行） */
-      + '.chat-body .bubble-row{max-width:100% !important;}'
-      + '.chat-body .bubble-row>div{display:flex !important;flex-direction:column !important;'
-      + 'width:fit-content !important;max-width:78% !important;}'
-      + '.chat-body .bubble{width:fit-content !important;max-width:100% !important;min-width:48px !important;'
+      /* ① 氣泡與外層 flex 子容器強制舒展（短句 100% 單行）
+         注意：必須用 #screenChatRoom ID 前綴，否則會被 moments_wall_v2.js 原有的
+         `.chat-body .bubble-row .bubble{max-width:78% !important}`（特異度更高）蓋掉而折行。 */
+      + '#screenChatRoom .chat-body .bubble-row{max-width:100% !important;}'
+      + '#screenChatRoom .chat-body .bubble-row>div{display:flex !important;flex-direction:column !important;'
+      + 'width:auto !important;max-width:78% !important;min-width:0 !important;}'
+      + '#screenChatRoom .chat-body .bubble-row.mine>div{align-items:flex-end !important;margin-left:auto !important;}'
+      + '#screenChatRoom .chat-body .bubble-row:not(.mine)>div{align-items:flex-start !important;}'
+      + '#screenChatRoom .chat-body .bubble{width:auto !important;max-width:100% !important;min-width:48px !important;'
       + 'white-space:pre-wrap !important;word-break:break-word !important;overflow-wrap:anywhere !important;'
       + 'line-height:1.55 !important;padding:10px 15px !important;display:inline-block !important;}'
-      + '.chat-body .bubble-row.mine{justify-content:flex-end !important;}'
-      + '.chat-body .bubble-time{font-size:11px !important;color:rgba(248,250,252,.5) !important;'
+      + '#screenChatRoom .chat-body .bubble-row.mine{justify-content:flex-end !important;}'
+      + '#screenChatRoom .chat-body .bubble-time{font-size:11px !important;color:rgba(248,250,252,.5) !important;'
       + 'margin:4px 4px 0 0 !important;align-self:flex-end !important;}'
       /* ② 在線微光綠點 */
-      + '.chat-head .avatar-wrap{position:relative;display:inline-flex;align-items:center;}'
-      + '.chat-head .cm-online-dot{position:absolute;right:0;bottom:2px;width:11px;height:11px;border-radius:50%;'
+      + '#screenChatRoom .chat-head .avatar-wrap{position:relative;display:inline-flex;align-items:center;}'
+      + '#screenChatRoom .chat-head .cm-online-dot{position:absolute;right:0;bottom:2px;width:11px;height:11px;border-radius:50%;'
       + 'background:#34d399;border:2px solid #0b0f19;box-shadow:0 0 8px rgba(52,211,153,.9);'
       + 'animation:cmPulse 1.8s ease-in-out infinite;}'
       + '@keyframes cmPulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.55;transform:scale(.82);}}'
       /* ② 同屬圈層徽章 */
-      + '.chat-head .nm-wrap{display:flex;flex-direction:column;gap:4px;min-width:0;}'
-      + '.chat-head .cm-circle-pill{display:inline-block;font-size:11px;line-height:1.4;padding:3px 10px;'
+      + '#screenChatRoom .chat-head .nm-wrap{display:flex;flex-direction:column;gap:4px;min-width:0;}'
+      + '#screenChatRoom .chat-head .cm-circle-pill{display:inline-block;font-size:11px;line-height:1.4;padding:3px 10px;'
       + 'border-radius:999px;color:#ffd7c9 !important;border:1px solid rgba(255,122,89,.45) !important;'
       + 'background:linear-gradient(135deg,rgba(255,122,89,.22),rgba(255,88,135,.18)) !important;'
       + 'box-shadow:0 0 10px rgba(255,122,89,.25);white-space:nowrap;max-width:58vw;'
@@ -688,19 +692,19 @@
       + '.cm-ice:hover,.cm-ice:active{transform:translateY(-1px);'
       + 'background:linear-gradient(135deg,rgba(255,122,89,.35),rgba(255,88,135,.3));}'
       /* ④ 懸浮圓角毛玻璃膠囊輸入列 */
-      + '.chat-input-row{display:flex;align-items:center;gap:8px;'
+      + '#screenChatRoom .chat-input-row{display:flex;align-items:center;gap:8px;'
       + 'margin:6px 12px max(12px,env(safe-area-inset-bottom)) !important;'
       + 'padding:6px 6px 6px 16px !important;border-radius:999px !important;'
       + 'background:rgba(15,23,42,.9) !important;border:1px solid rgba(255,122,89,.35) !important;'
       + '-webkit-backdrop-filter:blur(14px) !important;backdrop-filter:blur(14px) !important;'
       + 'box-shadow:0 8px 26px rgba(0,0,0,.35) !important;}'
-      + '.chat-input-row .input{flex:1;min-width:0;background:transparent !important;border:none !important;'
+      + '#screenChatRoom .chat-input-row .input{flex:1;min-width:0;background:transparent !important;border:none !important;'
       + 'color:#f8fafc !important;outline:none !important;font-size:16px !important;padding:8px 0 !important;}'
-      + '.chat-input-row .send-btn{flex:0 0 auto;width:42px;height:42px;padding:0 !important;'
+      + '#screenChatRoom .chat-input-row .send-btn{flex:0 0 auto;width:42px;height:42px;padding:0 !important;'
       + 'border-radius:50% !important;border:none !important;color:#fff !important;font-size:17px !important;'
       + 'line-height:1;cursor:pointer;background:linear-gradient(135deg,#ff7a59 0%,#ff5887 100%) !important;'
       + 'box-shadow:0 4px 14px rgba(255,107,107,.45) !important;}'
-      + '@supports (-webkit-touch-callout:none){.chat-input-row .input,.chat-input-row input{font-size:16px !important;}}';
+      + '@supports (-webkit-touch-callout:none){#screenChatRoom .chat-input-row .input{font-size:16px !important;}}';
     var st = document.createElement('style');
     st.id = 'cmChatGlowStyle';
     st.textContent = css;
