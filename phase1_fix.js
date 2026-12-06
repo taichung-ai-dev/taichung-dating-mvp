@@ -250,3 +250,123 @@
   window.addEventListener('load', function () { scan(document); });
   setInterval(function () { scan(document); }, 1500);
 })();
+
+/* ==========================================================================
+   phase1_fix.js 追加（v20261206_2，數發部長）
+   ① 登入就緒後強制以雲端真實資料覆蓋預設演示（重取 users_profile 並重繪）
+   ② iPhone 頂部導覽列 sticky 修復（⚙ 設定齒輪不再滑出螢幕）
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  function sb() { try { return sbClient; } catch (e) { return window.sbClient || null; } }
+
+  var synced = false, tries = 0, timer = null;
+
+  /* 直接覆寫前台顯示節點（即使 showDashboard 尚未觸發也先確保不顯示預設值） */
+  function overwriteDom(p) {
+    if (!p) { return; }
+    try {
+      var mn = document.getElementById('memberNickname');
+      if (mn && p.nickname) { mn.textContent = p.nickname; }
+      var mc = document.getElementById('memberCircle');
+      if (mc && p.home_circle && typeof circleLabel === 'function') { mc.textContent = circleLabel(p.home_circle); }
+      var nb = document.getElementById('navUserBadge');
+      if (nb) { nb.textContent = '🎫 見面護照：' + (p.free_meet_quota == null ? 3 : p.free_meet_quota) + ' 次'; }
+      if (p.avatar_url) {
+        var ap = document.getElementById('avatarPreview'); if (ap) { ap.src = p.avatar_url; }
+        var ra = document.getElementById('roomAvatar'); if (ra) { ra.src = p.avatar_url; }
+      }
+    } catch (e) {}
+  }
+
+  async function forceSync() {
+    if (synced) { return true; }
+    var c = sb();
+    if (!c || !c.auth) { return false; }
+
+    /* 必須先有登入者 session；未就緒 → 不覆蓋、稍後重試 */
+    var sess = null;
+    try { var r = await c.auth.getSession(); sess = r && r.data && r.data.session; } catch (e) {}
+    if (!sess || !sess.user) { return false; }
+
+    var uid = sess.user.id;
+    var prof = null;
+    try {
+      var q = await c.from('users_profile').select('*').eq('id', uid).single();
+      if (q && q.data) { prof = q.data; }
+    } catch (e) {}
+
+    if (!prof) { return false; }   /* 未取得有效雲端資料 → 絕不以預設覆蓋，持續重試 */
+
+    /* 以雲端唯一真相覆蓋前端狀態，再交由站方 showDashboard 完整重繪（含真實配對） */
+    try { currentUser = sess.user; } catch (e) {}
+    try { currentProfile = prof; } catch (e) {}
+    try { galleryPhotos = Array.isArray(prof.photo_gallery) ? prof.photo_gallery.slice(0, 6) : []; } catch (e) {}
+
+    overwriteDom(prof);
+
+    try { if (typeof showDashboard === 'function') { await showDashboard(); } } catch (e) { console.warn('[phase1_fix] showDashboard', e && e.message); }
+    try { if (typeof renderGallery === 'function') { renderGallery(); } } catch (e) {}
+    try { if (typeof loadMatchedIds === 'function') { await loadMatchedIds(); } } catch (e) {}
+    try { if (typeof renderChatList === 'function') { await renderChatList(); } } catch (e) {}
+
+    overwriteDom(prof);
+    synced = true;
+    console.info('[phase1_fix] 已同步雲端真實資料 →', prof.nickname || '(無暱稱)', '| id=' + String(uid).slice(0, 6) + '…');
+    return true;
+  }
+
+  function schedule(ms) {
+    if (synced) { return; }
+    if (timer) { clearTimeout(timer); }
+    timer = setTimeout(tick, ms || 1500);
+  }
+  async function tick() {
+    tries++;
+    var ok = false;
+    try { ok = await forceSync(); } catch (e) {}
+    if (!ok && tries < 40) { schedule(1500); }   /* 未就緒 → 等待重試，絕不提前以預設覆蓋 */
+  }
+
+  function boot() {
+    /* 1) 監聽登入狀態：一取得 session 立即強制同步 */
+    try {
+      var c = sb();
+      if (c && c.auth && typeof c.auth.onAuthStateChange === 'function' && !window.__cmForceSyncHooked) {
+        window.__cmForceSyncHooked = true;
+        c.auth.onAuthStateChange(function (evt) {
+          if (evt === 'SIGNED_IN' || evt === 'INITIAL_SESSION' || evt === 'TOKEN_REFRESHED' || evt === 'USER_UPDATED') {
+            synced = false; tries = 0;
+            setTimeout(function () { tick(); }, 400);
+          }
+        });
+      }
+    } catch (e) {}
+    /* 2) 首載輪詢（涵蓋 session 較晚就緒與 OAuth 回跳） */
+    schedule(600);
+    setTimeout(function () { synced = false; tick(); }, 2500);
+    setTimeout(function () { synced = false; tick(); }, 6000);
+  }
+
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', boot); } else { boot(); }
+})();
+
+/* ② iPhone 頂部導覽列 sticky 修復（⚙ 設定齒輪永遠停最上方）
+   真凶：#frame{overflow-x:hidden} 會使 overflow-y 被計算為 auto → 產生滾動容器 → sticky 失效。
+   解法：套用指定的 sticky 樣式外，另將 #frame 的 overflow-x 改為 clip（不建立滾動容器）。 */
+(function () {
+  'use strict';
+  if (document.getElementById('cmStickyHeaderStyle')) { return; }
+  var css = ''
+    + '.topbar{position:sticky !important;top:0 !important;z-index:9999 !important;'
+    + 'padding-top:max(12px, env(safe-area-inset-top)) !important;'
+    + 'background:rgba(11,15,25,.92) !important;'
+    + '-webkit-backdrop-filter:blur(12px) !important;backdrop-filter:blur(12px) !important;}'
+    + '#frame{overflow-x:clip !important;}'
+    + '.top-right{position:relative;z-index:10000 !important;}';
+  var st = document.createElement('style');
+  st.id = 'cmStickyHeaderStyle';
+  st.textContent = css;
+  document.head.appendChild(st);
+})();
