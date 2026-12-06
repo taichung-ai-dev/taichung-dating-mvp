@@ -1,16 +1,27 @@
 /* ==========================================================================
    onboarding_v2.js  —  階段二：四階段漸進式新用戶引導（5% → 20%）
-   v20261204_1   （數發部長）
+   v20261206_1   （數發部長）
    --------------------------------------------------------------------------
    1) 未登入首頁：高質感深色毛玻璃「半透明聚光燈 Coach Mark」
       → 6 大精選熱門生活圈層大卡片 + 「展開全部 36 個生活圈層 ▾」下拉
       → 選圈層 →「確認圈層，解鎖 5% 登入門票」→ localStorage.cm_pending_circle
    2) 登入後：全站一視同仁（無創辦人特權例外）
-      → 檢查 users_profile 核心必填 home_circle / gender / looking_for / birth_year
+      → 以「登入者真實 access_token」查 users_profile 核心必填
+        home_circle / gender / looking_for / birth_year
       → 未滿 20% 一律以「全幅分頁精靈」攔截（只顯示尚未填寫的那幾頁）
       → 每頁「下一步 →」＋「← 上一步」，最後一頁一次 PATCH 寫入並放行
+
+   ★ 本版修正（新裝置初次登入誤彈精靈的根治）：
+       - 監聽 sbClient.auth.onAuthStateChange（SIGNED_IN / TOKEN_REFRESHED /
+         INITIAL_SESSION）＋ 輪詢 getSession()，並以 localStorage 的
+         sb-<ref>-auth-token 為後備來源，直到取得真實 session.user.id 與
+         session.access_token。
+       - 讀取雲端一律帶 `Authorization: Bearer <access_token>`：
+         GET /rest/v1/users_profile?id=eq.<uid>&select=home_circle,gender,looking_for,birth_year
+       - 只要「尚未取得有效查詢回應」就等待重試，絕不提前彈窗；
+         雲端 4 欄皆非空 → 立即靜默放行並寫入本機快取。
    ※ 鐵律：嚴禁干涉 Google 登入驗證流程與網址列 access_token 處理。
-      本檔僅「讀取」localStorage session 判斷登入狀態，不改動 OAuth / URL。
+      本檔僅「讀取」session 取得授權以讀取自己的資料，不改動 OAuth / URL。
    ========================================================================== */
 (function () {
   'use strict';
@@ -70,6 +81,26 @@
   function getPending() { return safeGet(PENDING_KEY); }
   function setPending(c) { safeSet(PENDING_KEY, c); }
 
+  /* 取得 Supabase 連線資訊（index.html 內為全域 lexical const，跨 script 可見） */
+  function envBase() {
+    try {
+      if (typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL) { return String(SUPABASE_URL).replace(/\/$/, ''); }
+      if (window.SUPABASE_URL) { return String(window.SUPABASE_URL).replace(/\/$/, ''); }
+    } catch (e) {}
+    return '';
+  }
+  function envKey() {
+    try {
+      if (typeof SUPABASE_KEY !== 'undefined' && SUPABASE_KEY) { return String(SUPABASE_KEY); }
+      if (window.SUPABASE_KEY) { return String(window.SUPABASE_KEY); }
+    } catch (e) {}
+    return '';
+  }
+  function sb() {
+    try { if (typeof sbClient !== 'undefined' && sbClient) { return sbClient; } } catch (e) {}
+    return window.sbClient || null;
+  }
+
   /* 雲端唯一真相優先：本機快取（防止網路延遲時重複跳出精靈） */
   var PROFILE_CACHE_KEY = 'cm_profile_cache';
   function readCache() {
@@ -85,24 +116,113 @@
   }
   function cacheComplete(c) { return !!(c && c.home_circle && c.gender && c.looking_for && c.birth_year); }
 
-  /* 以有效 session 向 Supabase 查回真實 users_profile（唯一真相） */
-  async function fetchCloudProfile() {
+  /* ---- 取得登入者真實 session（含 access_token）---- */
+  function sessionFromStorage() {
     try {
-      var sb = (typeof sbClient !== 'undefined' && sbClient) ? sbClient : (window.sbClient || null);
-      if (!sb) { return null; }
-      var uid = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? currentUser.id
-              : ((window.currentUser && window.currentUser.id) || null);
-      if (!uid && sb.auth) {
-        try { var s = await sb.auth.getSession(); uid = (s && s.data && s.data.session && s.data.session.user && s.data.session.user.id) || null; } catch (e) {}
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && /-auth-token$/.test(k)) {
+          var raw = localStorage.getItem(k);
+          if (!raw || raw === 'null' || raw.length < 20) { continue; }
+          var o = JSON.parse(raw);
+          var tok = o.access_token || (o.currentSession && o.currentSession.access_token) || '';
+          var uid = (o.user && o.user.id) || (o.currentSession && o.currentSession.user && o.currentSession.user.id) || '';
+          if (tok && uid) { return { uid: uid, token: tok }; }
+        }
       }
-      if (!uid) { return null; }
-      var r = await sb.from('users_profile').select('*').eq('id', uid).single();
-      if (r && r.error) { console.warn('[onboarding_v2] cloud fetch:', r.error.message); return null; }
-      return r.data || null;
-    } catch (e) { console.warn('[onboarding_v2] cloud fetch ex', e && e.message); return null; }
+    } catch (e) {}
+    return null;
+  }
+  async function getSessionSafe() {
+    var c = sb();
+    if (c && c.auth && c.auth.getSession) {
+      try {
+        var r = await c.auth.getSession();
+        var s = r && r.data && r.data.session;
+        if (s && s.user && s.access_token) { return { uid: s.user.id, token: s.access_token }; }
+      } catch (e) {}
+    }
+    return sessionFromStorage();
   }
 
-  /* 是否已登入：localStorage 是否存有有效 *-auth-token（Supabase 會存 sb-<ref>-auth-token） */
+  /* ---- 帶登入者 token 查詢雲端（明確的狀態機，避免誤判）---- */
+  async function queryCloudProfile(sess) {
+    var base = envBase(), key = envKey();
+    if (!base || !key) { return { state: 'nokey' }; }
+    if (!sess || !sess.uid || !sess.token) { return { state: 'unauth' }; }
+    var url = base + '/rest/v1/users_profile?id=eq.' + encodeURIComponent(sess.uid)
+            + '&select=home_circle,gender,looking_for,birth_year';
+    try {
+      var res = await fetch(url, {
+        method: 'GET',
+        headers: { 'apikey': key, 'Authorization': 'Bearer ' + sess.token, 'Accept': 'application/json' }
+      });
+      if (res.status === 200) {
+        var rows = await res.json();
+        if (Array.isArray(rows)) { return rows.length ? { state: 'ok', data: rows[0] } : { state: 'empty' }; }
+        return { state: 'error' };
+      }
+      return { state: 'error', code: res.status };
+    } catch (e) {
+      return { state: 'error', msg: (e && e.message) || 'network' };
+    }
+  }
+
+  /* ---- 寫入雲端（帶登入者 token；profile_completion 欄位不存在時自動剔除重試）---- */
+  async function patchProfileREST(sess, obj) {
+    var base = envBase(), key = envKey();
+    if (!base || !key || !sess || !sess.uid || !sess.token) { return { ok: false }; }
+    var url = base + '/rest/v1/users_profile?id=eq.' + encodeURIComponent(sess.uid);
+    function body(o) { return JSON.stringify(o); }
+    try {
+      var res = await fetch(url, {
+        method: 'PATCH',
+        headers: {
+          'apikey': key, 'Authorization': 'Bearer ' + sess.token,
+          'Content-Type': 'application/json', 'Prefer': 'return=minimal'
+        },
+        body: body(obj)
+      });
+      if (res.status >= 200 && res.status < 300) { return { ok: true }; }
+      if (res.status === 400 && obj && obj.profile_completion !== undefined) {
+        var o2 = Object.assign({}, obj); delete o2.profile_completion;
+        var res2 = await fetch(url, {
+          method: 'PATCH',
+          headers: {
+            'apikey': key, 'Authorization': 'Bearer ' + sess.token,
+            'Content-Type': 'application/json', 'Prefer': 'return=minimal'
+          },
+          body: body(o2)
+        });
+        if (res2.status >= 200 && res2.status < 300) { return { ok: true }; }
+        return { ok: false, code: res2.status };
+      }
+      return { ok: false, code: res.status };
+    } catch (e) { return { ok: false }; }
+  }
+
+  /* 泛用寫入：優先用帶 token 的 REST，退回 sbClient（相容舊流程） */
+  async function patchProfile(obj) {
+    var sess = await getSessionSafe();
+    if (sess) {
+      var r1 = await patchProfileREST(sess, obj);
+      if (r1 && r1.ok) { return r1; }
+    }
+    try {
+      var uid = (function () { try { return currentUser && currentUser.id; } catch (e) { return null; } })()
+             || (window.currentUser && window.currentUser.id);
+      if (!uid) { return { ok: false }; }
+      var res = await sb().from('users_profile').update(obj).eq('id', uid);
+      if (res && res.error && /profile_completion/.test(res.error.message || '')) {
+        var o2 = Object.assign({}, obj); delete o2.profile_completion;
+        res = await sb().from('users_profile').update(o2).eq('id', uid);
+      }
+      if (res && res.error) { console.warn('[onboarding_v2] profile patch error:', res.error.message); return { ok: false }; }
+      return { ok: true };
+    } catch (e) { console.warn('[onboarding_v2] patch ex', e && e.message); return { ok: false }; }
+  }
+
+  /* ---- 登入狀態判定：localStorage 是否存有有效 *-auth-token ---- */
   function loggedIn() {
     try {
       for (var i = 0; i < localStorage.length; i++) {
@@ -236,60 +356,90 @@
      第二部分：登入後「全站一視同仁」+「全幅分頁精靈」（5% → 20%）
      ========================================================================== */
   var gateDone = false, wizardActive = false;
+  var gateAttempts = 0, gateTimer = null;
   var wizardState = { pages: [], idx: 0, answers: {}, homePatch: null };
 
-  async function patchProfile(obj) {
-    var res = await sbClient.from('users_profile').update(obj).eq('id', currentUser.id);
-    if (res && res.error && /profile_completion/.test(res.error.message || '')) {
-      var o2 = Object.assign({}, obj); delete o2.profile_completion;
-      res = await sbClient.from('users_profile').update(o2).eq('id', currentUser.id);
-    }
-    if (res && res.error) { console.warn('[onboarding_v2] profile patch error:', res.error.message); }
-    return res;
+  function scheduleGate(ms) {
+    if (gateDone || wizardActive) { return; }
+    if (gateTimer) { clearTimeout(gateTimer); }
+    gateTimer = setTimeout(function () { try { runProfileGate(); } catch (e) {} }, ms || 1500);
   }
 
-  async function runProfileGate() {
-    if (gateDone || wizardActive) { return; }
-    try {
-      if (typeof currentUser === 'undefined' || !currentUser) { return; }
-    } catch (e) { return; }
-
-    /* 本機快取（僅作為雲端不可用時的防重跳後備） */
-    var cache = readCache();
-
-    /* (1) 雲端唯一真相優先：以有效 session 查回真實 users_profile */
-    var src = await fetchCloudProfile();
-    if (!src) {
-      /* 雲端暫時不可用 → 退回本機快取；若快取四項齊全則絕不彈出 */
-      if (cacheComplete(cache)) { gateDone = true; return; }
-      src = (typeof currentProfile !== 'undefined') ? currentProfile : null;
-      if (!src) { return; }
-    }
-
-    /* (2) 自動將首頁挑選的圈層寫入資料庫（完成 5%） */
-    var pending = getPending();
-    if (!src.home_circle && pending) {
-      await patchProfile({ home_circle: pending });
-      src.home_circle = pending;
-      try { if (typeof currentProfile !== 'undefined' && currentProfile) { currentProfile.home_circle = pending; } } catch (e) {}
-      var mc = document.getElementById('memberCircle');
-      if (mc && typeof circleLabel === 'function') { mc.textContent = circleLabel(pending); }
-    }
-
-    /* (3) 判斷 4 項核心必填缺哪些（精靈僅顯示 gender/looking_for/birth_year 三頁） */
+  function buildMissing(src) {
     var missing = [];
     if (!src.gender) { missing.push('gender'); }
     if (!src.looking_for) { missing.push('looking_for'); }
     if (!src.birth_year) { missing.push('birth_year'); }
+    return missing;
+  }
 
-    /* 雲端四項皆有值（含 home_circle）→ 絕對禁止再彈出精靈，並寫入本機快取 */
-    if (missing.length === 0 && src.home_circle) {
-      writeCache(src);
-      gateDone = true;
+  async function runProfileGate() {
+    if (gateDone || wizardActive) { return; }
+
+    /* 未登入 → 完全不管（訪客走聚光燈流程） */
+    if (!loggedIn()) { return; }
+
+    var cache = readCache();
+
+    /* (1) 必須先取得登入者真實 session（含 access_token）；未就緒 → 等待重試，絕不彈窗 */
+    var sess = await getSessionSafe();
+    if (!sess) {
+      gateAttempts++;
+      if (gateAttempts < 80) { scheduleGate(1500); }
       return;
     }
-    if (missing.length === 0) { gateDone = true; return; }
-    openWizard(missing, null);
+
+    /* (2) 帶 token 查詢雲端 */
+    var q = await queryCloudProfile(sess);
+
+    if (q.state === 'ok') {
+      var src = q.data || {};
+
+      /* 自動將首頁挑選的圈層寫入資料庫（完成 5%） */
+      var pending = getPending();
+      if (!src.home_circle && pending) {
+        await patchProfile({ home_circle: pending });
+        src.home_circle = pending;
+        try { if (typeof currentProfile !== 'undefined' && currentProfile) { currentProfile.home_circle = pending; } } catch (e) {}
+        var mc = document.getElementById('memberCircle');
+        if (mc && typeof circleLabel === 'function') { mc.textContent = circleLabel(pending); }
+      }
+
+      var missing = buildMissing(src);
+
+      /* 雲端四項皆有值（含 home_circle）→ 絕對禁止再彈出精靈，靜默放行並寫入快取 */
+      if (missing.length === 0 && src.home_circle) {
+        writeCache(src);
+        gateDone = true;
+        return;
+      }
+      if (missing.length === 0) { gateDone = true; return; }
+
+      /* 僅在此（已帶 token 且明確得知缺哪些欄位）才彈出精靈 */
+      openWizard(missing, null);
+      return;
+    }
+
+    if (q.state === 'empty') {
+      /* 已帶登入 token 仍回空陣列 → 先保守重查一次（避開極短暫的延遲） */
+      if (gateAttempts < 2) {
+        gateAttempts++;
+        scheduleGate(700);
+        return;
+      }
+      /* 本機快取四項齊全（可能雲端列被 RLS 暫時隱藏）→ 放行不彈窗 */
+      if (cacheComplete(cache)) { gateDone = true; return; }
+      /* 確認為尚未建立 profile 的新用戶 → 寫入首頁圈層並彈精靈（3 頁） */
+      var pend = getPending() || getRouted();
+      if (pend) { await patchProfile({ home_circle: pend }); }
+      openWizard(['gender', 'looking_for', 'birth_year'], null);
+      return;
+    }
+
+    /* q.state === 'error' | 'nokey' | 'unauth' → 尚無有效查詢回應：等待重試，絕不提前彈窗 */
+    gateAttempts++;
+    if (cacheComplete(cache)) { gateDone = true; return; }   /* 有完整快取才先放行 */
+    if (gateAttempts < 80) { scheduleGate(1500); }
   }
 
   function ensureWizardDom() {
@@ -439,10 +589,8 @@
     try { if (typeof loadSwipeDeck === 'function') { await loadSwipeDeck(); } } catch (e) {}
   }
 
-  /* ==========================================================================
-     掛載：包裝 showDashboard / showAuth / onGoogleLogin
-     （僅新增前置檢查，完全不改動 OAuth 與網址列 access_token 處理）
-     ========================================================================== */
+  /* 掛載：包裝 showDashboard / showAuth / onGoogleLogin
+     （僅新增前置檢查與 session 監聽，完全不改動 OAuth 與網址列 access_token 處理） */
   function installHooks() {
     var _showDashboard = window.showDashboard;
     if (typeof _showDashboard === 'function' && !_showDashboard.__cmWrapped) {
@@ -474,6 +622,20 @@
       gatedGoogle.__cmGated = true;
       window.onGoogleLogin = gatedGoogle;
     }
+
+    /* 監聽 Supabase 登入狀態：一旦取得 session，重新檢查（新裝置首次登入的關鍵） */
+    try {
+      var c = sb();
+      if (c && c.auth && typeof c.auth.onAuthStateChange === 'function' && !window.__cmAuthHooked) {
+        window.__cmAuthHooked = true;
+        c.auth.onAuthStateChange(function (evt) {
+          if (evt === 'SIGNED_IN' || evt === 'TOKEN_REFRESHED' || evt === 'INITIAL_SESSION' || evt === 'USER_UPDATED') {
+            gateAttempts = 0;
+            setTimeout(function () { try { runProfileGate(); } catch (e) {} }, 300);
+          }
+        });
+      }
+    } catch (e) {}
   }
 
   /* ---------------- 樣式（自帶深色毛玻璃，避免動到 index.html） ---------------- */
@@ -555,9 +717,10 @@
     injectStyles();
     installHooks();
     try { initGuestGate(); } catch (e) { console.warn('[onboarding_v2] guest gate', e); }
-    /* 保險：若 session 較晚才解析完成，稍後再檢查一次 */
-    setTimeout(function () { try { runProfileGate(); } catch (e) {} }, 1600);
-    setTimeout(function () { try { runProfileGate(); } catch (e) {} }, 3200);
+    /* 保險：若 session 較晚才解析完成，以後備輪詢持續檢查（未就緒時只等待、不彈窗） */
+    setTimeout(function () { gateAttempts = 0; try { runProfileGate(); } catch (e) {} }, 1200);
+    setTimeout(function () { try { runProfileGate(); } catch (e) {} }, 3000);
+    setTimeout(function () { try { runProfileGate(); } catch (e) {} }, 6000);
   }
 
   if (document.readyState === 'loading') {
