@@ -275,7 +275,8 @@
       if (nb) { nb.textContent = '🎫 見面護照：' + (p.free_meet_quota == null ? 3 : p.free_meet_quota) + ' 次'; }
       if (p.avatar_url) {
         var ap = document.getElementById('avatarPreview'); if (ap) { ap.src = p.avatar_url; }
-        var ra = document.getElementById('roomAvatar'); if (ra) { ra.src = p.avatar_url; }
+        /* ★修復：嚴禁在此寫 roomAvatar —— 那會把「我自己」的頭像蓋到聊天室對方標題列。
+           （聊天室標題列的唯一寫入者為 moments_wall_v2.js 的 setRoomPartner()） */
       }
     } catch (e) {}
   }
@@ -306,7 +307,21 @@
 
     overwriteDom(prof);
 
-    try { if (typeof showDashboard === 'function') { await showDashboard(); } } catch (e) { console.warn('[phase1_fix] showDashboard', e && e.message); }
+    /* ★修復：若使用者正身處聊天室內，嚴禁呼叫 showDashboard()。
+       showDashboard() 結尾會執行 switchSection('swipe')，而 switchSection 第一件事就是把
+       #screenChatRoom 加上 hidden → 造成「對話先不見、過一下又出現」甚至被踢出房間。
+       改為：只更新資料與列表，完全不改變目前所在畫面。 */
+    var __inRoom = false;
+    try {
+      var __rEl = document.getElementById('screenChatRoom');
+      __inRoom = !!(__rEl && !__rEl.classList.contains('hidden'));
+    } catch (e) {}
+
+    if (!__inRoom) {
+      try { if (typeof showDashboard === 'function') { await showDashboard(); } } catch (e) { console.warn('[phase1_fix] showDashboard', e && e.message); }
+    } else {
+      console.info('[phase1_fix] 偵測到聊天室開啟中 → 跳過 showDashboard()，避免被強制切回滑卡頁');
+    }
     try { if (typeof renderGallery === 'function') { renderGallery(); } } catch (e) {}
     try { if (typeof loadMatchedIds === 'function') { await loadMatchedIds(); } } catch (e) {}
     try { if (typeof renderChatList === 'function') { await renderChatList(); } } catch (e) {}
@@ -348,6 +363,12 @@
     setTimeout(function () { synced = false; tick(); }, 2500);
     setTimeout(function () { synced = false; tick(); }, 6000);
   }
+
+  /* ★ 測試／除錯鉤子：強制重跑一次雲端同步（供自動化回歸檢測驗證「不會被踢出聊天室」）。
+     等同 forceSync()，但先解除 synced 一次性鎖，確保真的執行。 */
+  window.__cmForceSyncNow = function () {
+    try { synced = false; tries = 0; return forceSync(); } catch (e) { return false; }
+  };
 
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', boot); } else { boot(); }
 })();

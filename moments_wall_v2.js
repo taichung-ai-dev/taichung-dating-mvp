@@ -116,7 +116,71 @@
   /* ==========================================================================
      1) 聊天室：永遠顯示對方頭像/暱稱（絕不顯示自己）
      ========================================================================== */
-  var partner = { id: null, name: '', avatar: '' };
+  /* ★ 單一真相：roomId 為身分鎖；prof 為原始配對資料（唯一渲染來源） */
+  var partner = { roomId: null, id: null, name: '', avatar: '', prof: null };
+
+  /* 圈層代碼 → 中文名稱（供「🌙 同屬」徽章使用） */
+  function circleDisplayName(code) {
+    try {
+      if (typeof ALL_CIRCLES !== 'undefined' && ALL_CIRCLES && ALL_CIRCLES.length) {
+        var c = ALL_CIRCLES.find(function (x) { return x.code === code; });
+        if (c) { return c.name; }
+      }
+    } catch (e) {}
+    return code || '生活圈層';
+  }
+
+  /* ==========================================================================
+     ★ setRoomPartner(prof, roomId) —— 全站唯一允許寫聊天室標題列的地方
+       名字、頭像、「🌙 同屬：…」圈層徽章「全部」由同一份配對資料一次寫入，
+       且寫入前嚴格比對 String(prof.id) === String(roomPartnerId) 與傳入的 roomId，
+       任何身分不符（含跨房 stale 資料）一律直接拒寫。
+     ========================================================================== */
+  function setRoomPartner(prof, roomId) {
+    try {
+      if (!prof || roomId == null) { return false; }
+      var pid = String(roomId);
+      var cur = null;
+      try { cur = (typeof roomPartnerId !== 'undefined') ? roomPartnerId : null; } catch (e) { cur = null; }
+      if (cur == null || String(cur) !== pid) { return false; }          /* 房間不符 → 拒寫 */
+      if (prof.id != null && String(prof.id) !== pid) { return false; }  /* 對象不符 → 拒寫 */
+
+      var nmEl = document.getElementById('roomName');
+      if (nmEl) {
+        var nm = prof.nickname || '配對對象';
+        if (nmEl.textContent !== nm) { nmEl.textContent = nm; }
+      }
+      var avEl = document.getElementById('roomAvatar');
+      if (avEl) {
+        var url = avatarOf(prof);
+        if (url && avEl.getAttribute('src') !== url) {
+          /* ★ 反閃爍：若「同一張圖」先前已載入失敗（phase1_fix 已放上佔位圖），就不再覆寫。
+             否則會形成「寫入 URL → 載入失敗 → 兜底佔位圖 → 再寫入 URL」的無限互蓋迴圈
+             （實測 5 秒內可達 8 次 src 變動，即使用者看到的頭像閃爍）。 */
+          var sameFailed = (avEl.getAttribute('data-cm-imgfail') === '1' && avEl.__cmLastAvatarUrl === url);
+          if (!sameFailed) {
+            avEl.__cmLastAvatarUrl = url;
+            avEl.removeAttribute('data-cm-imgfail');
+            avEl.onerror = null;
+            avEl.src = url;
+          }
+        }
+      }
+      var pillEl = document.getElementById('cmCirclePill');
+      if (pillEl) {
+        var txt = '🌙 同屬：' + circleDisplayName(prof.home_circle);
+        if (pillEl.textContent !== txt) { pillEl.textContent = txt; }
+      }
+      partner = {
+        roomId: pid,
+        id: (prof.id != null ? prof.id : pid),
+        name: prof.nickname || '配對對象',
+        avatar: avatarOf(prof),
+        prof: prof
+      };
+      return true;
+    } catch (e) { return false; }
+  }
 
   function removeMeetButtons() {
     try {
@@ -126,41 +190,83 @@
       });
     } catch (e) {}
   }
+  /* 相容舊呼叫點：一律轉呼叫唯一真相函式，並由 roomId 身分鎖擋掉 stale 資料 */
   function applyPartnerToRoom() {
     try {
-      var a = document.getElementById('roomAvatar');
-      if (a && partner.id && partner.avatar) { a.onerror = null; a.src = partner.avatar; }
-      var n = document.getElementById('roomName');
-      if (n && partner.name && partner.name !== '圈友') { n.textContent = partner.name; }
+      if (!partner || !partner.roomId) { return; }
+      var cur = null;
+      try { cur = (typeof roomPartnerId !== 'undefined') ? roomPartnerId : null; } catch (e) {}
+      if (cur == null || String(partner.roomId) !== String(cur)) { return; }   /* ★ 嚴格身分守衛 */
+      if (!partner.prof) {
+        var p = profileOf(partner.id);
+        if (!p) { return; }
+        partner.prof = p;
+      }
+      setRoomPartner(partner.prof, partner.roomId);
     } catch (e) {}
   }
+
   async function loadPartner(id) {
-    partner = { id: id, name: '', avatar: '' };
+    /* ★ 先鎖：以 roomId 記錄本次要載入的房間身分 */
+    var lock = null;
+    try { lock = (typeof roomPartnerId !== 'undefined' && roomPartnerId != null) ? roomPartnerId : id; } catch (e) { lock = id; }
+    if (String(lock) !== String(id)) { return; }        /* 房間已切換 → 丟棄本次結果 */
+
+    partner = { roomId: id, id: id, name: '', avatar: '', prof: null };
+
     var mp = profileOf(id);
-    if (mp) { partner.name = mp.nickname || ''; partner.avatar = avatarOf(mp); }
+    if (mp) { partner.prof = mp; setRoomPartner(mp, id); }
+
     var sb = getSb();
     if (sb) {
       try {
-        var r = await sb.from('users_profile').select('nickname, avatar_url, photo_gallery').eq('id', id).single();
-        if (r && r.data) {
-          partner.name = r.data.nickname || partner.name || '配對對象';
-          partner.avatar = avatarOf(r.data);
-        }
+        var r = await sb.from('users_profile').select('nickname, avatar_url, photo_gallery, home_circle').eq('id', id).single();
+        /* await 之後再確認房間沒有被切走（避免慢速回應回來時覆蓋新房間） */
+        var cur = null;
+        try { cur = (typeof roomPartnerId !== 'undefined') ? roomPartnerId : null; } catch (e) {}
+        if (cur == null || String(cur) !== String(id)) { return; }
+        if (r && r.data) { setRoomPartner(r.data, id); }
       } catch (e) { console.warn('[moments_wall] partner fetch', e && e.message); }
     }
-    if (!partner.name) { partner.name = partner.name || '配對對象'; }
-    applyPartnerToRoom();
   }
+
+  /* ★ 供 index.html closeChatRoom() 呼叫：關房時清空外掛狀態，避免 stale 資料污染下一房 */
+  window.__cmClearRoomPartner = function () {
+    try { partner = { roomId: null, id: null, name: '', avatar: '', prof: null }; } catch (e) {}
+  };
+  /* ★ 匯出唯一真相寫入器與取資料器（供本檔其他 IIFE ／除錯用） */
+  window.__cmSetRoomPartner = setRoomPartner;
+  window.__cmRoomPartnerProfile = function (roomId) {
+    try {
+      if (partner && partner.prof && partner.roomId != null && roomId != null
+          && String(partner.roomId) === String(roomId)) { return partner.prof; }
+    } catch (e) {}
+    try { var mp = profileOf(roomId); if (mp) { return mp; } } catch (e) {}
+    return null;
+  };
 
   /* 包裝 openChatRoom / loadMessages */
   function installChatHooks() {
     if (typeof window.openChatRoom === 'function' && !window.openChatRoom.__cmMwWrapped) {
       var _open = window.openChatRoom;
       var w = async function (id, name) {
+        /* ★ 先鎖後載：一進房「立即」鎖定本房身分（roomPartnerId = id）並先寫上已知資料，
+           之後才 await 原 openChatRoom（其內部含 matches_and_meets 查詢/insert、loadMessages、
+           realtime 訂閱等網路往返）。如此徹底消除「等待期間上一個房間的 stale partner 被
+           1.2 秒輪詢套用到本房」的跨房污染競態空窗。 */
+        try {
+          roomPartnerId = id;
+          if (name) { roomPartnerName = name; }
+          partner = { roomId: id, id: id, name: name || '', avatar: '', prof: null };
+          var pre = profileOf(id);
+          if (pre) { partner.prof = pre; }
+          else if (name) { partner.prof = { id: id, nickname: name, avatar_url: '' }; }
+          if (partner.prof) { setRoomPartner(partner.prof, id); }
+        } catch (e) {}
+
         var r = await _open.apply(this, arguments);
         try {
           removeMeetButtons();
-          if (name) { partner = { id: id, name: name, avatar: '' }; }
           await loadPartner(id);
         } catch (e) {}
         return r;
@@ -173,9 +279,15 @@
       var w2 = async function () {
         var r = await _lm.apply(this, arguments);
         try {
-          document.querySelectorAll('#chatMessages .bubble-row:not(.mine) img').forEach(function (im) {
-            if (partner.avatar) { im.onerror = null; im.src = partner.avatar; }
-          });
+          var cur = null;
+          try { cur = (typeof roomPartnerId !== 'undefined') ? roomPartnerId : null; } catch (e) {}
+          var mine = (partner && partner.roomId != null && cur != null && String(partner.roomId) === String(cur));
+          if (mine && partner.prof) {
+            var url = avatarOf(partner.prof);
+            document.querySelectorAll('#chatMessages .bubble-row:not(.mine) img').forEach(function (im) {
+              if (url && im.getAttribute('src') !== url) { im.onerror = null; im.src = url; }
+            });
+          }
           removeMeetButtons();
           applyPartnerToRoom();
         } catch (e) {}
@@ -184,13 +296,18 @@
       w2.__cmMwWrapped = true;
       window.loadMessages = w2;
     }
-    /* 保險：聊天室開啟時持續確保（避免其他流程重建 DOM） */
+    /* 保險：聊天室開啟時持續確保（避免其他流程重建 DOM）
+       ★ 加上嚴格身分守衛：只有 partner.roomId 與目前 roomPartnerId 相符才套用 */
     setInterval(function () {
       try {
         var room = document.getElementById('screenChatRoom');
         if (room && !room.classList.contains('hidden')) {
           removeMeetButtons();
-          if (partner.id) { applyPartnerToRoom(); }
+          if (partner.id && partner.roomId != null) {
+            var cur = null;
+            try { cur = (typeof roomPartnerId !== 'undefined') ? roomPartnerId : null; } catch (e) {}
+            if (cur != null && String(partner.roomId) === String(cur)) { applyPartnerToRoom(); }
+          }
         }
       } catch (e) {}
     }, 1200);
@@ -361,13 +478,10 @@
     matchedSet().forEach(function (id) { if (id && id !== uid) { allow.push(id); } });
     var res = await sb.from('moments_posts').select('*, users_profile(nickname, avatar_url)').in('author_id', allow).order('created_at', { ascending: false }).limit(40);
     var posts = (res && res.data) || [];
-    var mayaId = findMayaId();
-    var mayaHasPost = mayaId && posts.some(function (p) {
-      return p.author_id === mayaId || (p.users_profile && /maya/i.test(p.users_profile.nickname || ''));
-    });
-    var demoHtml = (mayaId && !mayaHasPost) ? renderDemoMayaPost(mayaId) : '';
-    if (!posts.length && !demoHtml) { listEl.innerHTML = '<div class="cm-mw-post" style="text-align:center;color:#9ca3af;">尚無動態，發布第一則貼文與配對好友分享吧！</div>'; return; }
-    listEl.innerHTML = demoHtml + posts.map(renderPost).join('');
+    /* ★修復：已徹底移除「Maya 擬真示範子系統」（硬編碼假貼文 ＋ 冒名自動回話），
+       動態牆只呈現真實資料，絕不注入任何示範內容。 */
+    if (!posts.length) { listEl.innerHTML = '<div class="cm-mw-post" style="text-align:center;color:#9ca3af;">尚無動態，發布第一則貼文與配對好友分享吧！</div>'; return; }
+    listEl.innerHTML = posts.map(renderPost).join('');
     wirePostActions();
   }
 
@@ -452,140 +566,6 @@
     window.switchSection = w;
   }
 
-  /* ==========================================================================
-     4) Maya 🌙 自動擬真雙向對話 + 示範貼文（僅暱稱含 Maya 的測試對象）
-     ========================================================================== */
-  var NIGHT_IMG = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">'
-    + '<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070b1f"/><stop offset="0.55" stop-color="#141a3d"/><stop offset="1" stop-color="#2a1e3d"/></linearGradient>'
-    + '<radialGradient id="m" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fdf3d3"/><stop offset="1" stop-color="#f6e3a1"/></radialGradient></defs>'
-    + '<rect width="640" height="360" fill="url(#s)"/>'
-    + '<circle cx="505" cy="82" r="40" fill="url(#m)" opacity="0.5"/>'
-    + '<circle cx="505" cy="82" r="30" fill="url(#m)"/>'
-    + '<circle cx="492" cy="74" r="26" fill="#141a3d" opacity="0.92"/>'
-    + '<g fill="#ffffff" opacity="0.75"><circle cx="80" cy="60" r="1.6"/><circle cx="180" cy="40" r="1.2"/><circle cx="260" cy="90" r="1.4"/><circle cx="360" cy="55" r="1.2"/><circle cx="580" cy="120" r="1.4"/><circle cx="140" cy="120" r="1.1"/><circle cx="430" cy="45" r="1.3"/><circle cx="600" cy="50" r="1.1"/></g>'
-    + '<g fill="#0a0f26"><rect x="30" y="205" width="62" height="155"/><rect x="102" y="165" width="72" height="195"/><rect x="184" y="228" width="56" height="132"/>'
-    + '<rect x="250" y="140" width="84" height="220"/><rect x="344" y="200" width="60" height="160"/><rect x="414" y="176" width="78" height="184"/>'
-    + '<rect x="502" y="236" width="60" height="124"/><rect x="572" y="196" width="52" height="164"/></g>'
-    + '<g fill="#ffd98a" opacity="0.9"><rect x="116" y="185" width="9" height="9"/><rect x="140" y="185" width="9" height="9"/><rect x="116" y="215" width="9" height="9"/><rect x="140" y="245" width="9" height="9"/>'
-    + '<rect x="266" y="165" width="9" height="9"/><rect x="292" y="165" width="9" height="9"/><rect x="266" y="205" width="9" height="9"/><rect x="312" y="235" width="9" height="9"/><rect x="292" y="275" width="9" height="9"/>'
-    + '<rect x="430" y="196" width="9" height="9"/><rect x="456" y="226" width="9" height="9"/><rect x="430" y="256" width="9" height="9"/>'
-    + '<rect x="586" y="216" width="9" height="9"/><rect x="586" y="246" width="9" height="9"/><rect x="44" y="225" width="9" height="9"/><rect x="44" y="255" width="9" height="9"/></g>'
-    + '</svg>'
-  );
-
-  function findMayaId() {
-    try {
-      var mp = (typeof matchedProfiles !== 'undefined' && matchedProfiles) ? matchedProfiles : (window.matchedProfiles || {});
-      for (var k in mp) { if (mp[k] && /maya/i.test(mp[k].nickname || '')) { return k; } }
-    } catch (e) {}
-    if (partner && partner.id && /maya/i.test(partner.name || '')) { return partner.id; }
-    return null;
-  }
-  function isMayaPartner() {
-    if (partner && partner.id && /maya/i.test(partner.name || '')) { return true; }
-    try { if (typeof roomPartnerName !== 'undefined' && /maya/i.test(roomPartnerName || '')) { return true; } } catch (e) {}
-    var p = profileOf(partner.id);
-    if (p && /maya/i.test(p.nickname || '')) { return true; }
-    return false;
-  }
-
-  function renderDemoMayaPost(mayaId) {
-    var u = profileOf(mayaId) || (partner && partner.id === mayaId ? { nickname: partner.name, avatar_url: partner.avatar } : {}) || {};
-    if (!u.nickname) { u.nickname = 'Maya 🌙'; }
-    var pid = 'demo-maya-1';
-    var text = '🌙 深夜兩點的台中，還醒著的人都有故事。剛結束大夜班的路上，總覺得這樣的夜色特別適合沉澱。'
-             + '如果你也還沒睡，來說聲嗨吧，或分享一下你今晚在忙什麼 ☕';
-    var liked = isLiked(pid); var cmts = getComments(pid);
-    var cmtHtml = cmts.map(function (c) { return '<div class="cm-mw-cm"><b>' + esc(c.who) + '</b>：' + esc(c.text) + '</div>'; }).join('');
-    return ''
-      + '<div class="cm-mw-post" data-post="' + pid + '">'
-      +   '<div class="cm-mw-post-h"><img class="cm-mw-av" src="' + esc(avatarOf(u)) + '" alt="">'
-      +     '<b>' + esc(u.nickname) + '</b><span class="t">深夜微光・今晚</span></div>'
-      +   '<div class="cm-mw-body">' + esc(text) + '</div>'
-      +   '<img class="cm-mw-img" src="' + esc(NIGHT_IMG) + '" alt="深夜微光夜景">'
-      +   '<div class="cm-mw-bar">'
-      +     '<button type="button" class="cm-mw-like' + (liked ? ' on' : '') + '" data-act="like">' + (liked ? '❤️' : '🤍') + ' <span class="n">' + (liked ? 1 : 0) + '</span></button>'
-      +     '<button type="button" class="cm-mw-like" data-act="focus">💬 留言</button>'
-      +   '</div>'
-      +   '<div class="cm-mw-clist">' + cmtHtml + '</div>'
-      +   '<div class="cm-mw-cinput"><input type="text" placeholder="寫下留言..." data-cinput><button type="button" data-act="comment">送出</button></div>'
-      + '</div>';
-  }
-
-  /* Maya 一般對話隨機回覆庫（6 組），以 lastReplyIdx 確保連續不跳針重複 */
-  var MAY_GENERIC = [
-    '哈哈深夜同好最懂這種感覺 ☕ 我也是越晚越有靈感～你平常這個時間都在做些什麼呢？',
-    '突然覺得深夜能遇到同頻的人特別難得 🌙 你都靠什麼提神呀？手沖咖啡還是音樂？',
-    '我也是！白天想不到的事，半夜反而特別清楚 ✨ 你今天過得還好嗎？',
-    '大夜班的節奏真的很特別，安靜的時候反而最有溫度 🌌 你喜歡這種作息嗎？',
-    '看到你的回覆，覺得今晚不那麼寂寞了 🌙 你平常放假都怎麼安排呢？',
-    '深夜聊天的感覺就是比較真誠 ✨ 你是本來就晚睡，還是工作比較晚收攤呀？'
-  ];
-  var lastReplyIdx = -1;
-  function pickGeneric() {
-    if (MAY_GENERIC.length === 1) { lastReplyIdx = 0; return MAY_GENERIC[0]; }
-    var i;
-    do { i = Math.floor(Math.random() * MAY_GENERIC.length); } while (i === lastReplyIdx);
-    lastReplyIdx = i;
-    return MAY_GENERIC[i];
-  }
-
-  function mayaReply(text) {
-    var t = (text || '').toLowerCase();
-    if (/機器人|真人|是真人|bot|robot|機器/.test(t)) {
-      return '哈哈被你發現我在值大夜班啦 🌙 雖然是測試陪聊模式，但深夜微光圈層的溫暖是真的喔！你平時大概幾點睡？';
-    }
-    if (/收得到|在嗎|在不在|聽得到|有人嗎|訊號/.test(t)) {
-      return '收得到！訊號滿格 ✨ 剛泡好一杯熱茶，你今晚也還沒睡嗎？';
-    }
-    if (/音樂|music|suno|歌|曲風|耳機/.test(t)) {
-      return '我超愛深夜戴耳機聽療癒系音樂！對了，你喜歡哪種曲風？下次也可以發在圈圈動態分享～';
-    }
-    if (/台中|宵夜|吃|美食|晚餐|餓|咖啡/.test(t)) {
-      return '深夜肚子餓真的最考驗意志力 😂 台中凌晨還開著的暖胃小店真的超珍貴！';
-    }
-    if (/maya|你是|是不是|名字/.test(t)) {
-      return '嗨！對呀我是 Maya 🌙 剛剛看到我們都在深夜微光圈層，好巧！你平時也常這麼晚睡嗎？';
-    }
-    return pickGeneric();
-  }
-
-  var mayaTimer = null;
-  function scheduleMayaReply(userText) {
-    if (mayaTimer) { clearTimeout(mayaTimer); }
-    mayaTimer = setTimeout(async function () {
-      try {
-        var sb = getSb();
-        var mid = (typeof activeMatchId !== 'undefined') ? activeMatchId : null;
-        var mayaId = (partner && partner.id) || findMayaId();
-        if (!sb || !mid || !mayaId) { return; }
-        var reply = mayaReply(userText);
-        var res = await sb.from('private_messages').insert({ match_id: mid, sender_id: mayaId, content: reply });
-        if (res && res.error) { console.warn('[moments_wall] Maya auto-reply 寫入失敗（RLS？）:', res.error.message); return; }
-        if (typeof window.loadMessages === 'function') { await window.loadMessages(); }
-      } catch (e) { console.warn('[moments_wall] maya reply ex', e && e.message); }
-    }, 1500);
-  }
-
-  function installMayaAutoReply() {
-    if (typeof window.sendMessage !== 'function' || window.sendMessage.__cmMayaWrapped) { return; }
-    var _send = window.sendMessage;
-    var w = async function () {
-      var inEl = document.getElementById('chatInput');
-      var before = inEl ? inEl.value.trim() : '';
-      var r = await _send.apply(this, arguments);
-      try {
-        var after = inEl ? inEl.value.trim() : '';
-        var sent = !!before && after === '';   /* 原函式成功送出後會清空輸入框 */
-        if (sent && isMayaPartner()) { scheduleMayaReply(before); }
-      } catch (e) {}
-      return r;
-    };
-    w.__cmMayaWrapped = true;
-    window.sendMessage = w;
-  }
-
   /* ---------------- 啟動 ---------------- */
   function boot() {
     injectStyles();
@@ -593,7 +573,6 @@
     installChatHooks();
     installChatListHook();
     installSwitchHook();
-    installMayaAutoReply();
     /* 若載入時已在動態分頁，補渲染 */
     try {
       var posts = document.getElementById('screenPosts');
@@ -762,19 +741,17 @@
       nw.appendChild(pill);
     }
 
-    var p = document.getElementById('cmCirclePill');
-    if (p) {
-      var prof = partnerProfile() || {};
-      var code = prof.home_circle || null;
-      var name = code;
-      try {
-        if (typeof ALL_CIRCLES !== 'undefined') {
-          var c = ALL_CIRCLES.find(function (x) { return x.code === code; });
-          if (c) { name = c.name; }
-        }
-      } catch (e) {}
-      var _txt = '🌙 同屬：' + (name || '生活圈層');
-      if (p.textContent !== _txt) { p.textContent = _txt; }
+    /* ★ 名字 / 頭像 /「🌙 同屬」圈層徽章 一律交由唯一真相函式 setRoomPartner() 一次寫入，
+       並由其內部的 roomPartnerId 身分守衛擋掉任何 stale／跨房資料。 */
+    var cur = null;
+    try { cur = (typeof roomPartnerId !== 'undefined') ? roomPartnerId : null; } catch (e) {}
+    if (cur != null) {
+      var prof = null;
+      try { prof = (typeof window.__cmRoomPartnerProfile === 'function') ? window.__cmRoomPartnerProfile(cur) : null; } catch (e) {}
+      if (!prof) { prof = partnerProfile(); }
+      if (prof) {
+        try { if (typeof window.__cmSetRoomPartner === 'function') { window.__cmSetRoomPartner(prof, cur); } } catch (e) {}
+      }
     }
 
     /* 送出鈕改為圓形 ➤ */

@@ -484,7 +484,7 @@ async function showDashboard(){
     document.getElementById('memberNickname').textContent=currentProfile.nickname;
     document.getElementById('memberCircle').textContent=circleLabel(currentProfile.home_circle);
     document.getElementById('navUserBadge').textContent='🎫 見面護照：'+(currentProfile.free_meet_quota??3)+' 次';
-    if(currentProfile.avatar_url){ document.getElementById('avatarPreview').src=currentProfile.avatar_url; document.getElementById('roomAvatar').src=currentProfile.avatar_url; }
+    if(currentProfile.avatar_url){ document.getElementById('avatarPreview').src=currentProfile.avatar_url; }   /* ★修復：嚴禁在此寫 roomAvatar（會把「我自己」的頭像蓋到聊天室對方標題列） */
     galleryPhotos=Array.isArray(currentProfile.photo_gallery)?currentProfile.photo_gallery.slice(0,6):[];
     renderGallery(); setupGlobalMessageListener();
     await loadMatchedIds(); await loadSwipeDeck(); await loadPosts(); await renderChatList();
@@ -575,14 +575,21 @@ function drawerSkip(){ closeProfileDrawer(); skipCard(); }
 
 /* ---------- 聊天列表 ---------- */
 async function loadMatchedIds(){
-    matchedIds=new Set(); matchIdByPartner={};
     if(!currentUser) return; const me=currentUser.id;
+    /* ★修復（先抓再換）：先以區域變數組好新的 Set / 物件，全部成功後才一次替換全域變數。
+       舊版在 await 之前就先 `matchedIds=new Set()` 清空，導致網路等待期間任何 renderChatList()
+       都渲染「尚無訊息」→ 聊天列表瞬間清空又出現的閃爍現象。 */
     const {data}=await sbClient.from('matches_and_meets').select('*').or(`user_a.eq.${me},user_b.eq.${me}`);
-    (data||[]).forEach(r=>{ const other=(r.user_a===me)?r.user_b:r.user_a; if(other&&other!==me){ matchedIds.add(other); matchIdByPartner[other]=r.match_id; } });
-    if(matchedIds.size){
-        const {data:profiles}=await sbClient.from('users_profile').select('*').in('id',Array.from(matchedIds));
-        matchedProfiles={}; (profiles||[]).forEach(p=>{ matchedProfiles[p.id]=p; });
+    const nextIds=new Set(), nextMatchIdByPartner={};
+    (data||[]).forEach(r=>{ const other=(r.user_a===me)?r.user_b:r.user_a; if(other&&other!==me){ nextIds.add(other); nextMatchIdByPartner[other]=r.match_id; } });
+    let nextProfiles={};
+    if(nextIds.size){
+        const {data:profiles}=await sbClient.from('users_profile').select('*').in('id',Array.from(nextIds));
+        (profiles||[]).forEach(p=>{ nextProfiles[p.id]=p; });
     }
+    /* 全部就緒才切換（原子替換） */
+    matchedIds=nextIds; matchIdByPartner=nextMatchIdByPartner;
+    if(Object.keys(nextProfiles).length){ matchedProfiles=Object.assign({}, matchedProfiles, nextProfiles); }
 }
 async function renderChatList(){
     const search=(document.getElementById('chatSearch').value||'').trim().toLowerCase();
@@ -596,7 +603,18 @@ async function renderChatList(){
         if(mid){ const {data}=await sbClient.from('private_messages').select('content').eq('match_id',mid).order('created_at',{ascending:false}).limit(1); if(data&&data.length) last=data[0].content; }
         return {id,last};
     }));
-    ml.innerHTML=previews.map(x=>{ const p=matchedProfiles[x.id]||{}; return `<div class="msg-row" onclick="openChatRoom('${x.id}','${esc(p.nickname||'圈友')}')"><img class="avatar56" src="${avatarOf(p)}" alt=""><div class="msg-main"><div class="msg-name">${esc(p.nickname||'圈友')}</div><div class="msg-prev">↩ ${esc(x.last)}</div></div><div class="msg-dot"></div></div>`; }).join('');
+    ml.innerHTML=previews.map(x=>{ const p=matchedProfiles[x.id]||{}; return `<div class="msg-row" data-partner-id="${esc(x.id)}"><img class="avatar56" src="${avatarOf(p)}" alt=""><div class="msg-main"><div class="msg-name">${esc(p.nickname||'圈友')}</div><div class="msg-prev">↩ ${esc(x.last)}</div></div><div class="msg-dot"></div></div>`; }).join('');
+    /* ★修復：改用 data-id + 事件委派（原本 inline onclick 內用 esc() 轉 `'` 為 &#39;，
+       HTML 解析後又還原成單引號 → 暱稱含 O'Brien / Amy's 會整組破損、點擊無反應）。 */
+    if(!ml.__cmRowDelegated){
+        ml.__cmRowDelegated=true;
+        ml.addEventListener('click',function(ev){
+            const row=ev.target&&ev.target.closest?ev.target.closest('.msg-row'):null; if(!row) return;
+            const pid=row.getAttribute('data-partner-id'); if(!pid) return;
+            const p=matchedProfiles[pid];
+            openChatRoom(pid,(p&&p.nickname)||undefined);
+        });
+    }
 }
 function matchCardAction(id){ const p=matchedProfiles[id]||{}; openProfileDrawerById(id); }
 
@@ -617,6 +635,10 @@ async function openChatRoom(id,name){
 function closeChatRoom(){
     document.getElementById('screenChatRoom').classList.add('hidden');
     document.getElementById('tabbar').classList.remove('hidden');
+    /* ★修復：關房時同步重置房間狀態，避免 stale 配對資料在下次開房時先閃現／污染標題列。
+       註：msgChannel 為全域訊息監聽器（unread 計數用），與房間頻道無關，不可在此清除。 */
+    activeMatchId=null; roomPartnerId=null; roomPartnerName=null;
+    try{ if(typeof window.__cmClearRoomPartner==='function'){ window.__cmClearRoomPartner(); } }catch(e){}
     clearUnread(); switchSection('chats');
 }
 async function loadMessages(){
@@ -666,7 +688,7 @@ async function updateGalleryProfile(){
     const {error}=await sbClient.from('users_profile').update({photo_gallery:galleryPhotos,avatar_url:galleryPhotos[0]||currentProfile.avatar_url||''}).eq('id',currentUser.id).select().single();
     if(error) throw error;
     currentProfile.photo_gallery=galleryPhotos; currentProfile.avatar_url=galleryPhotos[0]||currentProfile.avatar_url;
-    if(currentProfile.avatar_url){ document.getElementById('avatarPreview').src=currentProfile.avatar_url; document.getElementById('roomAvatar').src=currentProfile.avatar_url; }
+    if(currentProfile.avatar_url){ document.getElementById('avatarPreview').src=currentProfile.avatar_url; }   /* ★修復：同上，不再誤寫 roomAvatar */
 }
 async function handleGalleryUpload(e){
     const files=Array.from(e.target.files||[]); e.target.value=''; if(!files.length) return;
@@ -717,9 +739,9 @@ if ('serviceWorker' in navigator) {
 }
 </script>
   <script src="./settings_hub.js?v=20261203_v2"></script>
-  <script src="phase1_fix.js?v=20261206_2"></script>
+  <script src="phase1_fix.js?v=20261207_1"></script>
   <script src="onboarding_v2.js?v=20261206_1"></script>
   <script src="settings_guard_v2.js?v=20261205_1"></script>
-  <script src="moments_wall_v2.js?v=20261206_6"></script>
+  <script src="moments_wall_v2.js?v=20261207_1"></script>
 </body>
 </html>

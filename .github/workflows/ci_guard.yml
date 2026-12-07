@@ -113,6 +113,59 @@ jobs:
           done
           exit ${fail}
 
+      - name: ⑥ 聊天室狀態錯亂／Maya 擬真子系統 靜態防呆
+        run: |
+          fail=0
+
+          echo "---- (1) Maya 擬真子系統必須完全不存在 ----"
+          for k in scheduleMayaReply installMayaAutoReply findMayaId isMayaPartner \
+                   renderDemoMayaPost mayaReply MAY_GENERIC NIGHT_IMG; do
+            if grep -q "$k" moments_wall_v2.js; then
+              echo "::error::$k 仍存在於 moments_wall_v2.js（Maya 擬真子系統未清除）"; fail=1
+            else
+              echo "  ✅ 無 $k"
+            fi
+          done
+
+          echo "---- (2) 嚴禁把「我自己」的頭像寫進聊天室標題列 ----"
+          if grep -nE "getElementById\('roomAvatar'\)[^)]*\.src *= *(currentProfile|p\.avatar_url)" \
+               index.html phase1_fix.js; then
+            echo "::error::偵測到把 currentProfile 頭像寫入 #roomAvatar —— 會造成聊天室標題列顯示自己"
+            fail=1
+          else
+            echo "  ✅ index.html / phase1_fix.js 皆無誤寫 roomAvatar"
+          fi
+
+          echo "---- (3) 唯一真相寫入器必須存在 ----"
+          if grep -q "function setRoomPartner" moments_wall_v2.js; then
+            echo "  ✅ setRoomPartner() 存在"
+          else
+            echo "::error::缺少 setRoomPartner() 唯一真相寫入器"; fail=1
+          fi
+
+          echo "---- (4) 1.2 秒輪詢必須含房間身分守衛 ----"
+          if grep -qF "String(partner.roomId) === String(cur)" moments_wall_v2.js; then
+            echo "  ✅ 輪詢含身分守衛"
+          else
+            echo "::error::1.2 秒輪詢缺少 partner.roomId 身分守衛"; fail=1
+          fi
+
+          echo "---- (5) closeChatRoom 必須呼叫狀態重置 ----"
+          if grep -q "__cmClearRoomPartner" index.html && grep -q "window.__cmClearRoomPartner" moments_wall_v2.js; then
+            echo "  ✅ 關房狀態重置已串接"
+          else
+            echo "::error::closeChatRoom 未呼叫 __cmClearRoomPartner（關房未重置狀態）"; fail=1
+          fi
+
+          echo "---- (6) 聊天列表不得再用 inline onclick 傳暱稱 ----"
+          if grep -qF "onclick=\"openChatRoom('" index.html; then
+            echo "::error::聊天列表仍使用 inline onclick 傳暱稱（單引號暱稱會破損）"; fail=1
+          else
+            echo "  ✅ 已改為 data-partner-id + 事件委派"
+          fi
+
+          exit ${fail}
+
       - name: 產出檢查摘要
         if: always()
         run: |
