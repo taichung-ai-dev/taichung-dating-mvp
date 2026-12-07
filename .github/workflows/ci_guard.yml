@@ -1,0 +1,132 @@
+name: CI Guard
+
+# 圈圈 CircleMatch 交友主站 —「防白畫面雲端保險絲」
+# 每次 push 自動檢查 index.html > 10KB，且全部外掛 .js 通過 node --check。
+# 任何語法錯誤或誤刪檔案 → 直接亮紅燈攔截，守護線上主站永不白畫面。
+#
+# 三大防踩坑鐵律：不改動主結構 / 檔案 > 10KB 檢查 / 不干涉 OAuth（本流程完全不觸碰登入與 token）
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: 防白畫面保險絲
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 設定 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: ① 必要檔案存在性（誤刪即攔截）
+        run: |
+          fail=0
+          for f in index.html manifest.json sw.js \
+                   phase1_fix.js onboarding_v2.js settings_guard_v2.js moments_wall_v2.js; do
+            if [ -f "$f" ]; then
+              echo "  ✅ $f（$(stat -c%s "$f") bytes）"
+            else
+              echo "::error::$f 不存在 — 疑似被誤刪，攔截本次上線。"
+              fail=1
+            fi
+          done
+          exit ${fail}
+
+      - name: ② index.html 大小檢查（> 10KB）
+        run: |
+          set -e
+          SZ=$(stat -c%s index.html)
+          echo "index.html = ${SZ} bytes"
+          if [ "${SZ}" -le 10240 ]; then
+            echo "::error::index.html 僅 ${SZ} bytes（<= 10KB），疑似破版或被截斷 — 攔截本次上線。"
+            exit 1
+          fi
+          echo "✅ index.html > 10KB 通過"
+
+      - name: ③ 全部外掛 .js 語法檢驗（node --check）
+        run: |
+          set -e
+          fail=0
+          for f in phase1_fix.js onboarding_v2.js settings_guard_v2.js moments_wall_v2.js sw.js; do
+            if node --check "$f" 2> /tmp/err.txt; then
+              echo "  ✅ node --check OK   $f"
+            else
+              echo "::error file=${f}::語法錯誤，站台將白畫面 — $(tr '\n' ' ' < /tmp/err.txt)"
+              fail=1
+            fi
+          done
+          echo "---- 掃描其餘 .js（若有）----"
+          while IFS= read -r f; do
+            case "$f" in
+              ./phase1_fix.js|./onboarding_v2.js|./settings_guard_v2.js|./moments_wall_v2.js|./sw.js) continue ;;
+            esac
+            if node --check "$f" 2> /tmp/err2.txt; then
+              echo "  ✅ $f"
+            else
+              echo "::warning file=${f}::語法錯誤 → $(tr '\n' ' ' < /tmp/err2.txt)"
+            fi
+          done < <(find . -maxdepth 1 -type f -name '*.js' | sort)
+          exit ${fail}
+
+      - name: ④ index.html 內嵌 script 語法檢驗（防白畫面）
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const re = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+          let m, n = 0, bad = 0;
+          while ((m = re.exec(html)) !== null) {
+            n++;
+            try { new Function(m[1]); }
+            catch (e) {
+              bad++;
+              console.log(`::error::index.html 內嵌 script #${n} 語法錯誤 → ${e.message}`);
+            }
+          }
+          console.log(`內嵌 script 共 ${n} 段，錯誤 ${bad} 段`);
+          if (bad > 0) { process.exit(1); }
+          NODE
+
+      - name: ⑤ index.html 關鍵外掛載入檢查（版本號格式）
+        run: |
+          fail=0
+          for f in phase1_fix.js onboarding_v2.js settings_guard_v2.js moments_wall_v2.js; do
+            if grep -q "$f" index.html; then
+              echo "  ✅ index.html 有載入 $f → $(grep -o "$f?v=[0-9A-Za-z_]*" index.html | head -1)"
+            else
+              echo "::error::index.html 未載入 $f — 主站功能將失效。"
+              fail=1
+            fi
+          done
+          exit ${fail}
+
+      - name: 產出檢查摘要
+        if: always()
+        run: |
+          {
+            echo "## 🛡️ 防白畫面雲端保險絲"
+            echo ""
+            echo "| 檢查項 | 說明 |"
+            echo "| --- | --- |"
+            echo "| index.html 大小 | > 10KB |"
+            echo "| 外掛語法 | node --check × 5 |"
+            echo "| 內嵌 script | 語法檢驗 |"
+            echo "| 檔案存在性 | 誤刪即攔截 |"
+            echo ""
+            echo "- 觸發方式：\`${{ github.event_name }}\`"
+            echo "- commit：\`${{ github.sha }}\`"
+            echo "- 結果：\`${{ job.status }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
