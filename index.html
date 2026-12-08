@@ -59,7 +59,12 @@ body{display:flex;justify-content:center;}
 .chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:4px 10px;font-size:.72rem;font-weight:700;}
 .chip-circle{background:rgba(16,185,129,.16);color:#6ee7b7;border:1px solid rgba(16,185,129,.3);}
 .chip-pass{background:linear-gradient(135deg,rgba(251,191,36,.2),rgba(245,158,11,.2));color:#fcd34d;border:1px solid rgba(251,191,36,.3);}
-.drawer{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:430px;height:94vh;background:var(--bg);z-index:70;border-radius:22px 22px 0 0;overflow-y:auto;box-shadow:0 -12px 50px rgba(0,0,0,.7);padding:16px 14px calc(150px + env(safe-area-inset-bottom));}
+.drawer{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:430px;height:94vh;background:var(--bg);z-index:10050;border-radius:22px 22px 0 0;overflow-y:auto;box-shadow:0 -12px 50px rgba(0,0,0,.7);padding:16px 14px calc(150px + env(safe-area-inset-bottom));}
+/* ★ z-index 階層規範（全站唯一上層順序，修改前必讀）：
+   tabbar 45 < modal-bg 90 < topbar 9999 < #screenChatRoom 10000 < #profileDrawer 10050
+   < #cmSpotlight/#cmWiz 99998 < .cm-g-overlay 100080
+   2026-12-09 修正：抽屜原 z-index:70，被 #screenChatRoom(moments_wall_v2.js 的 10000 !important) 完全蓋住，
+   導致「聊天室點頭像 → 抽屜有開但看不見」。提升至 10050 嚴格落在聊天室之上、引導層之下。 */
 .drawer::-webkit-scrollbar{display:none;}
 .drawer-hero{position:relative;height:46vh;border-radius:18px;overflow:hidden;touch-action:pan-y;}
 .drawer-hero img{pointer-events:none;}
@@ -974,6 +979,6 @@ if ('serviceWorker' in navigator) {
   <script src="phase1_fix.js?v=20261207_1"></script>
   <script src="onboarding_v2.js?v=20261206_1"></script>
   <script src="settings_guard_v2.js?v=20261205_1"></script>
-  <script src="moments_wall_v2.js?v=20261207_1"></script>
+  <script src="moments_wall_v2.js?v=20261209_1"></script>
 </body>
 </html>

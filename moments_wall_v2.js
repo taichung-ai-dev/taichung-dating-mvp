@@ -649,7 +649,7 @@
       + 'margin:4px 4px 0 0 !important;align-self:flex-end !important;}'
       /* ② 在線微光綠點 */
       + '#screenChatRoom .chat-head .avatar-wrap{position:relative;display:inline-flex;align-items:center;}'
-      + '#screenChatRoom .chat-head .cm-online-dot{position:absolute;right:0;bottom:2px;width:11px;height:11px;border-radius:50%;'
+      + '#screenChatRoom .chat-head .cm-online-dot{position:absolute;right:0;bottom:2px;width:11px;height:11px;border-radius:50%;pointer-events:none;'
       + 'background:#34d399;border:2px solid #0b0f19;box-shadow:0 0 8px rgba(52,211,153,.9);'
       + 'animation:cmPulse 1.8s ease-in-out infinite;}'
       + '@keyframes cmPulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.55;transform:scale(.82);}}'

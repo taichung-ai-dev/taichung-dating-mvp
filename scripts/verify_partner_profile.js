@@ -333,7 +333,7 @@ async function main() {
   check('⑥ 對方氣泡頭像可點擊開檔案頁', head.bubClick === 'openPartnerProfileFromChat()');
   check('⑦ 頁面已無任何 ⬇️ 元素', (await evaluate(`document.body.innerHTML.indexOf('⬇️')`)) === -1);
 
-  /* ---------- ⑩⑪ 層級流程 ---------- */
+  /* ---------- ⑩⑪ 層級流程 ＋ ★視覺堆疊（2026-12-09 補強：不得只看 DOM class） ---------- */
   const layer = await J(`(function(){
     matchedIds=new Set(['${P_ID}']); matchedProfiles={}; matchedProfiles['${P_ID}']=window.__PARTNER;
     roomPartnerId='${P_ID}'; roomPartnerName='測試對象';
@@ -341,10 +341,61 @@ async function main() {
     document.getElementById('screenChatRoom').classList.remove('hidden');
     document.getElementById('tabbar').classList.add('hidden');
     cmPushLayer('room');
-    openPartnerProfileFromChat();
+    document.getElementById('roomAvatar').click();   /* ★真實流程：點聊天室頂部頭像 */
     return JSON.stringify({ pushed: JSON.stringify(history.state) });
   })()`);
   await sleep(700);
+
+  /* ★ 新增（補盲點）：用 elementFromPoint 驗證「視覺最上層」是否真的落在抽屜內 */
+  const stack = await J(`(function(){
+    var d=document.getElementById('profileDrawer'); var r=d.getBoundingClientRect();
+    function hit(fx,fy){ var el=document.elementFromPoint(r.x+r.width*fx, r.y+r.height*fy);
+      return el? (d.contains(el)? 'DRAWER' : (el.id? ('#'+el.id) : ('.'+(el.className||el.tagName)))) : 'null'; }
+    return JSON.stringify({
+      open: !d.classList.contains('hidden'),
+      drawerZ: getComputedStyle(d).zIndex,
+      roomZ: getComputedStyle(document.getElementById('screenChatRoom')).zIndex,
+      center: hit(0.5,0.5), mid: hit(0.5,0.62), top: hit(0.5,0.06)
+    });
+  })()`);
+  check('⑩ 點頂部頭像後抽屜已開啟（DOM）', stack.open === true);
+  check('★ ⑩ 抽屜 z-index 嚴格高於聊天室', parseInt(stack.drawerZ,10) > parseInt(stack.roomZ,10), stack.drawerZ+' > '+stack.roomZ);
+  check('★ ⑩ 視覺堆疊：抽屜畫面中央最上層落在 #profileDrawer 內', stack.center === 'DRAWER', 'center='+stack.center);
+  check('★ ⑩ 視覺堆疊：抽屜中段／頂部亦落在 #profileDrawer 內', stack.mid === 'DRAWER' && stack.top === 'DRAWER', 'mid='+stack.mid+' top='+stack.top);
+
+  /* ★ 新增：綠點 pointer-events:none → 手指落在頭像右下角綠點仍能開檔案頁 */
+  const dotRes = await J(`(function(){
+    var d=document.getElementById('profileDrawer'); d.classList.add('hidden');
+    var av=document.getElementById('roomAvatar'); var dt=document.querySelector('.cm-online-dot');
+    var rr=dt? dt.getBoundingClientRect() : null;
+    var pe = dt? getComputedStyle(dt).pointerEvents : 'no-dot';
+    var hd = rr? document.elementFromPoint(rr.x+rr.width/2, rr.y+rr.height/2) : null;
+    var ar=av.getBoundingClientRect();
+    var hc = document.elementFromPoint(ar.x+ar.width/2, ar.y+ar.height/2);
+    function tag(e){ return e? (e.id? ('#'+e.id) : ('.'+(e.className||e.tagName))) : 'null'; }
+    return JSON.stringify({ dotExists:!!dt, dotPE:pe,
+      hitDotIsAvatar: !!(hd && (hd===av || av.contains(hd))), hitDotTag: tag(hd), hitCenterTag: tag(hc) });
+  })()`);
+  check('★ ⑩ 綠點 .cm-online-dot 已設 pointer-events:none', dotRes.dotPE === 'none', dotRes.dotPE);
+  check('★ ⑩ 手指落在綠點位置時命中頭像（可開檔案頁）', dotRes.hitDotIsAvatar === true, dotRes.hitDotTag);
+  check('⑩ 頭像中心命中頭像本身', dotRes.hitCenterTag === '#roomAvatar', dotRes.hitCenterTag);
+
+  /* ★ 新增：真實流程 — 點氣泡小頭像 → 抽屜開啟且視覺最上層 */
+  const bubRes = await J(`(function(){
+    var d=document.getElementById('profileDrawer');
+    document.getElementById('screenChatRoom').classList.remove('hidden'); d.classList.add('hidden');
+    var im=document.querySelector('#chatMessages .bubble-row:not(.mine) img');
+    if(!im) return JSON.stringify({found:false});
+    im.click(); return JSON.stringify({found:true});
+  })()`);
+  await sleep(700);
+  const bubStack = await J(`(function(){
+    var d=document.getElementById('profileDrawer'); var r=d.getBoundingClientRect();
+    var el=document.elementFromPoint(r.x+r.width/2, r.y+r.height/2);
+    return JSON.stringify({ open: !d.classList.contains('hidden'), onTop: !!(el && d.contains(el)) });
+  })()`);
+  check('★ ⑩ 點氣泡小頭像 → 抽屜開啟且視覺最上層', bubRes.found === true && bubStack.open === true && bubStack.onTop === true, JSON.stringify(bubStack));
+
   const afterBack = await J(`(function(){
     var p={ drawer:!document.getElementById('profileDrawer').classList.contains('hidden'),
             room:!document.getElementById('screenChatRoom').classList.contains('hidden') };
@@ -360,7 +411,7 @@ async function main() {
   check('⑩ 開檔案頁前聊天室在背景', afterBack.drawer === true && afterBack.room === true);
   check('⑩ 按「← 返回」後仍在原聊天室', afterBack2.drawer === false && afterBack2.room === true, 'hist=' + afterBack2.hist);
 
-  await evaluate(`openPartnerProfileFromChat()`); await sleep(700);
+  await evaluate(`document.getElementById('screenChatRoom').classList.remove('hidden'); document.getElementById('profileDrawer').classList.add('hidden'); openPartnerProfileFromChat()`); await sleep(700);
   await evaluate(`history.back()`); await sleep(900);
   const hb = await J(`(function(){ return JSON.stringify({
     drawer:!document.getElementById('profileDrawer').classList.contains('hidden'),
