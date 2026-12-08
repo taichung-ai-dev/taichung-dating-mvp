@@ -14,3 +14,7 @@ supabase/config.toml
 *.tmp
 .DS_Store
 Thumbs.db
+
+# 交友測試素材（本地內部測試專用，嚴禁上傳公開 GitHub 倉庫）
+_test_photos/
+
