@@ -95,6 +95,11 @@ body{display:flex;justify-content:center;}
 .bubble.them{background:var(--card2);color:#f3f4f6;border-bottom-left-radius:5px;}
 .bubble.mine{background:linear-gradient(135deg,#f8fafc,#e5e7eb);color:#111827;border-bottom-right-radius:5px;}
 .bubble-time{font-size:.62rem;color:#6b7280;margin-top:4px;text-align:right;}
+/* ★ 已讀回執（v20261208_1）：柔和清晰的 emerald 綠，深色底上好辨識；不使用高飽和紅綠以免刺眼 */
+.bubble-time.read{color:#34d399;font-weight:700;letter-spacing:.02em;}
+.bubble-time.read::before{content:'✓✓';margin-right:3px;font-size:.6rem;opacity:.85;}
+@keyframes cmReadPop{0%{opacity:.35;transform:translateY(2px);}100%{opacity:1;transform:none;}}
+.msg-row .msg-dot[title]{animation:cmReadPop .25s ease;}
 .fraud-banner{background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.4);color:#fca5a5;border-radius:10px;padding:9px 12px;font-size:.78rem;margin:8px 12px;}
 .chat-input-row{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#101218;}
 .chat-input-row .input{flex:1;}
@@ -501,12 +506,93 @@ function switchSection(sec){
 }
 function setUnread(n){ unreadCount=n; const b=document.getElementById('chatUnreadBadge'); b.textContent=n; if(n>0) b.classList.remove('hidden'); else b.classList.add('hidden'); }
 function clearUnread(){ setUnread(0); }
+
+/* ==========================================================================
+   ★ 已讀狀態（v20261208_1）— 唯一真相 = DB 的 `is_read` / `read_at`
+   --------------------------------------------------------------------------
+   ⚠️ private_messages「沒有 receiver_id 欄位」（實測 42703 column does not exist），
+      因此「這則是不是對方發給我的」一律以 `sender_id !== currentUser.id` 判定。
+   localStorage 只存「上次進房時間戳」作為雙重保險後備，不作為主要判準。
+   ========================================================================== */
+function readStampKey(mid){ return 'cm_read_at_' + mid; }
+function setLocalReadStamp(mid){ try{ if(mid) localStorage.setItem(readStampKey(mid), String(Date.now())); }catch(e){} }
+function getLocalReadStamp(mid){ try{ return Number(localStorage.getItem(readStampKey(mid))||0)||0; }catch(e){ return 0; } }
+
+/* 是否存在「對方發給我、且我尚未讀取」的訊息 → 聊天列表紅點的唯一判準 */
+async function hasUnreadFrom(mid){
+    if(!mid||!currentUser) return false;
+    /* ① 唯一真相：直接問 DB（sender_id !== 我 && is_read === false），取 1 列即足 */
+    try{
+        const {data,error}=await sbClient.from('private_messages')
+            .select('created_at')
+            .eq('match_id',mid).neq('sender_id',currentUser.id).eq('is_read',false).limit(1);
+        if(!error) return (data||[]).length>0;
+        console.warn('[hasUnreadFrom] 未讀查詢失敗，改用本地時間戳後備：',error.message);
+    }catch(e){}
+    /* ② 雙重保險後備：最後一則不是自己發的、且比上次進房時間新 → 視為未讀 */
+    try{
+        const {data}=await sbClient.from('private_messages')
+            .select('sender_id,created_at').eq('match_id',mid).order('created_at',{ascending:false}).limit(1);
+        const last=data&&data[0];
+        if(!last||last.sender_id===currentUser.id) return false;          /* 最後一則是我發的 → 不亮紅點 */
+        return new Date(last.created_at).getTime()>getLocalReadStamp(mid);
+    }catch(e){ return false; }
+}
+
+/* 進房 / 在房內收到對方新訊息 → 自動標記已讀（條件：同房 && 非我發的 && 尚未已讀） */
+async function markRoomAsRead(matchId){
+    const mid=matchId||activeMatchId;
+    if(!mid||!currentUser) return 0;
+    let n=0;
+    try{
+        const {data,error}=await sbClient.from('private_messages')
+            .update({is_read:true,read_at:new Date().toISOString()})
+            .eq('match_id',mid).neq('sender_id',currentUser.id).eq('is_read',false)
+            .select('created_at');
+        if(error){ console.warn('[markRoomAsRead] 更新失敗（本地時間戳仍會寫入作後備）：',error.message); }
+        else{ n=(data||[]).length; }
+    }catch(e){ console.warn('[markRoomAsRead]',e&&e.message); }
+    setLocalReadStamp(mid);   /* ★ localStorage 雙重保險：即使 DB 更新失敗，紅點仍會依時間戳消失 */
+    return n;
+}
+
+/* 在房內：輕量同步「我方訊息是否已被對方讀取」→ 只改標籤，不整頁重繪（不閃爍） */
+let roomReadTimer=null;
+async function syncReadReceipts(){
+    if(!activeMatchId||!currentUser) return;
+    try{
+        const {data,error}=await sbClient.from('private_messages')
+            .select('created_at,is_read').eq('match_id',activeMatchId).eq('sender_id',currentUser.id);
+        if(error||!data||!data.length) return;
+        data.forEach(m=>{
+            if(!m.created_at) return;
+            const key=String(m.created_at).replace(/"/g,'').replace(/\\/g,'');
+            const el=document.querySelector('.bubble-time[data-readfor="'+key+'"]');
+            if(!el) return;
+            const nowRead=(m.is_read===true), was=(el.getAttribute('data-read')==='1');
+            if(nowRead===was) return;                      /* 狀態未變 → 完全不動 DOM */
+            el.setAttribute('data-read',nowRead?'1':'0');
+            el.classList.toggle('read',nowRead);
+            el.textContent=nowRead?'已讀':'已傳送 ✓';
+            try{ el.style.animation='cmReadPop .45s ease'; setTimeout(()=>{ try{ el.style.animation=''; }catch(e){} },480); }catch(e){}
+        });
+    }catch(e){}
+}
+function startRoomReadSync(){
+    stopRoomReadSync();
+    roomReadTimer=setInterval(()=>{ try{ syncReadReceipts(); }catch(e){} },1500);
+}
+function stopRoomReadSync(){ try{ if(roomReadTimer){ clearInterval(roomReadTimer); roomReadTimer=null; } }catch(e){} }
+
 function setupGlobalMessageListener(){
     if(!currentUser||msgChannel) return;
     msgChannel=sbClient.channel('global-private-messages')
         .on('postgres_changes',{event:'INSERT',schema:'public',table:'private_messages'},p=>{
             const m=p.new;
-            if(m&&m.sender_id&&m.sender_id!==currentUser.id&&(currentSection!=='chats'||document.getElementById('screenChatRoom').classList.contains('hidden'))) setUnread(unreadCount+1);
+            const inRoom=!document.getElementById('screenChatRoom').classList.contains('hidden');
+            if(m&&m.sender_id&&m.sender_id!==currentUser.id&&(currentSection!=='chats'||!inRoom)) setUnread(unreadCount+1);
+            /* ★ 紅點真實連動：列表正在顯示且不在房內時，即時重算未讀紅點 */
+            if(currentSection==='chats'&&!inRoom){ try{ renderChatList(); }catch(e){} }
         }).subscribe();
 }
 
@@ -599,11 +685,16 @@ async function renderChatList(){
     const ml=document.getElementById('messagesList');
     if(!ids.length){ ml.innerHTML='<p class="sub" style="padding:14px 2px;">尚無訊息，去滑卡認識新朋友吧！</p>'; return; }
     const previews=await Promise.all(ids.map(async id=>{
-        const mid=matchIdByPartner[id]; let last='開始聊天吧';
-        if(mid){ const {data}=await sbClient.from('private_messages').select('content').eq('match_id',mid).order('created_at',{ascending:false}).limit(1); if(data&&data.length) last=data[0].content; }
-        return {id,last};
+        const mid=matchIdByPartner[id]; let last='開始聊天吧', unread=false;
+        if(mid){
+            const {data}=await sbClient.from('private_messages').select('content').eq('match_id',mid).order('created_at',{ascending:false}).limit(1);
+            if(data&&data.length) last=data[0].content;
+            /* ★ 真實未讀判定：僅當「對方發給我且 is_read=false」才亮紅點 */
+            unread=await hasUnreadFrom(mid);
+        }
+        return {id,last,unread};
     }));
-    ml.innerHTML=previews.map(x=>{ const p=matchedProfiles[x.id]||{}; return `<div class="msg-row" data-partner-id="${esc(x.id)}"><img class="avatar56" src="${avatarOf(p)}" alt=""><div class="msg-main"><div class="msg-name">${esc(p.nickname||'圈友')}</div><div class="msg-prev">↩ ${esc(x.last)}</div></div><div class="msg-dot"></div></div>`; }).join('');
+    ml.innerHTML=previews.map(x=>{ const p=matchedProfiles[x.id]||{}; return `<div class="msg-row" data-partner-id="${esc(x.id)}"><img class="avatar56" src="${avatarOf(p)}" alt=""><div class="msg-main"><div class="msg-name">${esc(p.nickname||'圈友')}</div><div class="msg-prev">↩ ${esc(x.last)}</div></div>${x.unread?'<div class="msg-dot" title="有未讀訊息"></div>':''}</div>`; }).join('');
     /* ★修復：改用 data-id + 事件委派（原本 inline onclick 內用 esc() 轉 `'` 為 &#39;，
        HTML 解析後又還原成單引號 → 暱稱含 O'Brien / Amy's 會整組破損、點擊無反應）。 */
     if(!ml.__cmRowDelegated){
@@ -611,6 +702,8 @@ async function renderChatList(){
         ml.addEventListener('click',function(ev){
             const row=ev.target&&ev.target.closest?ev.target.closest('.msg-row'):null; if(!row) return;
             const pid=row.getAttribute('data-partner-id'); if(!pid) return;
+            /* ★ 立即消失：先樂觀移除本列紅點（不等網路往返），進房後再由 DB 正式標記已讀 */
+            try{ const d=row.querySelector('.msg-dot'); if(d&&d.parentNode) d.parentNode.removeChild(d); }catch(e){}
             const p=matchedProfiles[pid];
             openChatRoom(pid,(p&&p.nickname)||undefined);
         });
@@ -630,13 +723,28 @@ async function openChatRoom(id,name){
     if(!m){ const r=await sbClient.from('matches_and_meets').insert({user_a:a,user_b:b}).select().single(); m=r.data; }
     activeMatchId=m?m.match_id:null;
     await loadMessages();
-    sbClient.channel('room-'+activeMatchId).on('postgres_changes',{event:'INSERT',schema:'public',table:'private_messages',filter:`match_id=eq.${activeMatchId}`},()=>loadMessages()).subscribe();
+    /* ★ 進房即標記已讀（DB 為唯一真相；localStorage 時間戳為雙重保險後備） */
+    try{ await markRoomAsRead(activeMatchId); }catch(e){}
+    startRoomReadSync();   /* 1.5s 輕量輪詢：對方讀了我方訊息 → 平滑變「已讀」，不整頁重繪 */
+    /* 開新房前先收掉上一房的頻道，避免重複訂閱堆疊 */
+    try{ if(window.__cmRoomChannel&&typeof window.__cmRoomChannel.unsubscribe==='function'){ window.__cmRoomChannel.unsubscribe(); } }catch(e){}
+    window.__cmRoomChannel=sbClient.channel('room-'+activeMatchId)
+        .on('postgres_changes',{event:'INSERT',schema:'public',table:'private_messages',filter:`match_id=eq.${activeMatchId}`},p=>{
+            loadMessages();
+            /* ★ 在房內收到對方新訊息 → 立即標記已讀（不亮紅點、不累計未讀） */
+            const nm=p&&p.new;
+            if(nm&&nm.sender_id&&nm.sender_id!==currentUser.id){ try{ markRoomAsRead(activeMatchId); }catch(e){} }
+        })
+        .on('postgres_changes',{event:'UPDATE',schema:'public',table:'private_messages',filter:`match_id=eq.${activeMatchId}`},()=>{ try{ syncReadReceipts(); }catch(e){} })
+        .subscribe();
 }
 function closeChatRoom(){
     document.getElementById('screenChatRoom').classList.add('hidden');
     document.getElementById('tabbar').classList.remove('hidden');
     /* ★修復：關房時同步重置房間狀態，避免 stale 配對資料在下次開房時先閃現／污染標題列。
        註：msgChannel 為全域訊息監聽器（unread 計數用），與房間頻道無關，不可在此清除。 */
+    try{ stopRoomReadSync(); }catch(e){}
+    try{ if(window.__cmRoomChannel&&typeof window.__cmRoomChannel.unsubscribe==='function'){ window.__cmRoomChannel.unsubscribe(); window.__cmRoomChannel=null; } }catch(e){}
     activeMatchId=null; roomPartnerId=null; roomPartnerName=null;
     try{ if(typeof window.__cmClearRoomPartner==='function'){ window.__cmClearRoomPartner(); } }catch(e){}
     clearUnread(); switchSection('chats');
@@ -649,7 +757,12 @@ async function loadMessages(){
     (msgs||[]).forEach(m=>{
         const mine=m.sender_id===currentUser.id;
         const danger=isDanger(m.content);
-        html+=`<div class="bubble-row ${mine?'mine':''}">${mine?'':`<img src="${avatarOf(p)}" alt="">`}<div><div class="bubble ${mine?'mine':'them'}">${esc(m.content)}</div>${mine?'<div class="bubble-time">已傳送 ✓</div>':''}</div></div>`;
+        /* ★ 雙向已讀回執：我方訊息 is_read===true → 「已讀」（柔和綠），否則維持「已傳送 ✓」 */
+        const rk=m.created_at?String(m.created_at).replace(/"/g,''):'';
+        const stamp=mine?(m.is_read===true
+            ? '<div class="bubble-time read" data-readfor="'+rk+'" data-read="1">已讀</div>'
+            : '<div class="bubble-time" data-readfor="'+rk+'" data-read="0">已傳送 ✓</div>'):'';
+        html+=`<div class="bubble-row ${mine?'mine':''}">${mine?'':`<img src="${avatarOf(p)}" alt="">`}<div><div class="bubble ${mine?'mine':'them'}">${esc(m.content)}</div>${stamp}</div></div>`;
         if(danger.length) html+=`<div class="fraud-banner">⚠️ 此訊息含高風險關鍵字（${danger.join('、')}），請勿匯款或點擊外部連結。</div>`;
     });
     const box=document.getElementById('chatMessages'); box.innerHTML=html; box.scrollTop=box.scrollHeight;

@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 /* ============================================================================
-   chat_guard.mjs — 聊天室多對象切換／頭像閃爍「零依賴」自動化回歸檢測
+   chat_guard.mjs —【舊版 6 項檢測；新標準請跑 scripts/verify_chatroom_stability.js】
    ----------------------------------------------------------------------------
-   零外部依賴：只用 Node 內建（node:child_process / node:timers / 全域 fetch /
-   全域 WebSocket）＋ 直接以 CDP 驅動 Edge/Chrome。不需 npm install。
+   ⚠️ 本檔為 2026-12-07 的 6 項版本，保留僅為回溯比對用。
+   ★ 目前正式的回歸檢測（8 項）已移至：scripts/verify_chatroom_stability.js
+     新增 ⑦ 未讀紅點（進房讀取後 100% 消失）與 ⑧ 已讀回執（已讀／已傳送 ✓），
+     且其 private_messages stub 改為「可變狀態」，PATCH 會真的改寫 is_read，
+     因此能驗證紅點消失與氣泡狀態翻轉。請以新腳本為準。
 
-   驗收 6 項（全過才 exit 0）：
+   本檔的 6 項斷言（仍可獨立執行、仍會全過）：
      ① 開啟 A → 標題列 name / avatar src / 圈層徽章 100% 吻合 A
      ② 開啟 B → 三者全數切換且「不等於 A」
      ③ A→B→A→B 來回 3 輪（共 18 個欄位斷言）全部吻合

@@ -164,6 +164,30 @@ jobs:
             echo "  ✅ 已改為 data-partner-id + 事件委派"
           fi
 
+          echo "---- (7) 未讀紅點必須「條件渲染」，不得無條件常駐 ----"
+          if grep -qF '<div class="msg-dot"></div>' index.html; then
+            echo "::error::仍存在無條件常駐的 .msg-dot — Vivo 實測「讀取對話後紅點不消失」缺陷會回歸"; fail=1
+          else
+            echo "  ✅ 紅點已條件化（僅 x.unread 為真時才渲染）"
+          fi
+
+          echo "---- (8) 已讀修復三件套 + 氣泡已讀回執必須存在 ----"
+          for k in "function markRoomAsRead" "function hasUnreadFrom" "function syncReadReceipts" \
+                   "is_read:true" "read_at" "data-readfor" "bubble-time read"; do
+            if grep -q "$k" index.html; then
+              echo "  ✅ 含 $k"
+            else
+              echo "::error::index.html 缺少「$k」— 已讀／未讀紅點修復被移除"; fail=1
+            fi
+          done
+
+          echo "---- (9) 回歸檢測腳本必須存在且語法合法 ----"
+          if [ -f scripts/verify_chatroom_stability.js ] && node --check scripts/verify_chatroom_stability.js; then
+            echo "  ✅ scripts/verify_chatroom_stability.js 存在且 node --check OK（8 項斷言）"
+          else
+            echo "::error::scripts/verify_chatroom_stability.js 缺失或語法錯誤"; fail=1
+          fi
+
           exit ${fail}
 
       - name: 產出檢查摘要
