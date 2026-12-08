@@ -39,13 +39,14 @@ body{display:flex;justify-content:center;}
 .tab-dot{position:absolute;top:-4px;right:8px;background:#ef4444;color:#fff;font-size:.6rem;font-weight:800;border-radius:999px;min-width:17px;height:17px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
 .swipe-wrap{display:flex;flex-direction:column;align-items:center;}
 .swipe-card{position:relative;width:100%;height:72vh;max-height:620px;min-height:440px;border-radius:20px;overflow:hidden;background:#1a1c24;box-shadow:0 16px 40px rgba(0,0,0,.5);}
-.swipe-photo{width:100%;height:100%;object-fit:cover;display:block;}
+.swipe-photo{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;}
+.swipe-card{touch-action:pan-y;}
 .progress{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:4px;z-index:6;}
 .seg{flex:1;height:4px;border-radius:3px;background:rgba(255,255,255,.35);}
 .seg.on{background:#fff;}
-.tapzone{position:absolute;top:0;bottom:0;width:50%;z-index:5;cursor:pointer;}
+.tapzone{position:absolute;top:0;bottom:0;width:50%;z-index:9;cursor:pointer;}
 .tapzone.left{left:0;}.tapzone.right{right:0;}
-.overlay{position:absolute;left:0;right:0;bottom:0;z-index:7;padding:70px 16px 18px;background:linear-gradient(transparent,rgba(0,0,0,.88));}
+.overlay{position:absolute;left:0;right:0;bottom:0;z-index:7;pointer-events:none;padding:70px 16px 18px;background:linear-gradient(transparent,rgba(0,0,0,.88));}
 .overlay h2{font-size:1.9rem;font-weight:900;margin:0 0 6px;text-shadow:0 2px 8px rgba(0,0,0,.6);}
 .intro-pv{font-size:.85rem;color:#e5e7eb;margin-top:6px;line-clamp:2;}
 .expand-btn{position:absolute;right:14px;bottom:18px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.18);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:1.1rem;cursor:pointer;z-index:8;}
@@ -58,15 +59,22 @@ body{display:flex;justify-content:center;}
 .chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:4px 10px;font-size:.72rem;font-weight:700;}
 .chip-circle{background:rgba(16,185,129,.16);color:#6ee7b7;border:1px solid rgba(16,185,129,.3);}
 .chip-pass{background:linear-gradient(135deg,rgba(251,191,36,.2),rgba(245,158,11,.2));color:#fcd34d;border:1px solid rgba(251,191,36,.3);}
-.drawer{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:430px;height:94vh;background:var(--bg);z-index:70;border-radius:22px 22px 0 0;overflow-y:auto;box-shadow:0 -12px 50px rgba(0,0,0,.7);padding:16px 14px 120px;}
+.drawer{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:430px;height:94vh;background:var(--bg);z-index:70;border-radius:22px 22px 0 0;overflow-y:auto;box-shadow:0 -12px 50px rgba(0,0,0,.7);padding:16px 14px calc(150px + env(safe-area-inset-bottom));}
 .drawer::-webkit-scrollbar{display:none;}
-.drawer-hero{position:relative;height:46vh;border-radius:18px;overflow:hidden;}
+.drawer-hero{position:relative;height:46vh;border-radius:18px;overflow:hidden;touch-action:pan-y;}
+.drawer-hero img{pointer-events:none;}
 .drawer-hero img{width:100%;height:100%;object-fit:cover;}
-.drawer-close{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;background:#ef4444;color:#fff;border:none;font-size:1.1rem;cursor:pointer;z-index:5;}
+.drawer-back{position:absolute;top:12px;left:12px;z-index:12;display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(255,255,255,.3);background:rgba(11,12,16,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;border-radius:999px;padding:7px 13px;font-size:.8rem;font-weight:700;cursor:pointer;font-family:inherit;}
+.drawer-count{position:absolute;top:15px;right:12px;z-index:12;background:rgba(11,12,16,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.22);color:#e5e7eb;border-radius:999px;padding:5px 11px;font-size:.72rem;font-weight:700;font-variant-numeric:tabular-nums;}
 .mod{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;}
 .mod h3{font-size:1rem;font-weight:800;margin:0 0 10px;color:#fff;}
 .mod p{color:#d1d5db;font-size:.9rem;line-height:1.6;margin:0;}
-.drawer-actions{position:sticky;bottom:0;margin-top:16px;display:flex;justify-content:center;gap:24px;padding:14px 0 6px;background:linear-gradient(transparent,var(--bg) 30%);}
+.drawer-actions{position:sticky;bottom:0;margin-top:16px;display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 38%);}
+.drawer-actions .act-pill{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;border-radius:999px;padding:14px 26px;font-size:.95rem;font-weight:800;font-family:inherit;color:#fff;box-shadow:0 10px 24px rgba(0,0,0,.45);transition:transform .12s;}
+.drawer-actions .act-pill:active{transform:scale(.95);}
+.drawer-actions .act-pill.msg{background:linear-gradient(135deg,#f97316,#ec4899);}
+.drawer-actions .act-pill.backm{background:var(--card2);border:1px solid var(--line);}
+.drawer-actions .act-pill.pass{background:linear-gradient(135deg,#fbbf24,#f59e0b);}
 .search{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:999px;color:var(--text);padding:11px 16px;font-size:.88rem;outline:none;}
 .new-row{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px;}
 .new-row::-webkit-scrollbar{display:none;}
@@ -84,6 +92,10 @@ body{display:flex;justify-content:center;}
 .chat-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(11,12,16,.96);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;}
 .chat-head .back{background:none;border:none;color:#fff;font-size:1.5rem;cursor:pointer;padding:0 4px;}
 .chat-head img{width:36px;height:36px;border-radius:50%;object-fit:cover;}
+.chat-head .avatar-wrap{cursor:pointer;}
+.chat-head .avatar-wrap:active{transform:scale(.94);}
+.chat-body .bubble-row:not(.mine) img{cursor:pointer;}
+.chat-body .bubble-row:not(.mine) img:active{transform:scale(.92);}
 .chat-head .nm{flex:1;font-weight:700;font-size:.95rem;}
 .chat-head .hbtn{border:1px solid var(--line);background:var(--card);color:#fff;border-radius:999px;font-size:.7rem;padding:6px 9px;cursor:pointer;white-space:nowrap;}
 .chat-body{flex:1;overflow-y:auto;padding:16px 12px;}
@@ -210,10 +222,10 @@ body{display:flex;justify-content:center;}
   <main id="screenChatRoom" class="chatroom hidden">
     <div class="chat-head">
       <button class="back" onclick="closeChatRoom()">←</button>
-      <img id="roomAvatar" src="https://api.dicebear.com/7.x/notionists/svg?seed=User" alt="">
-      <span class="nm" id="roomName">配對對象</span>
+      <img id="roomAvatar" src="https://api.dicebear.com/7.x/notionists/svg?seed=User" alt="對方頭像"
+           role="button" tabindex="0" title="查看對方個人檔案" onclick="openPartnerProfileFromChat()">
+      <span class="nm" id="roomName" role="button" tabindex="0" title="查看對方個人檔案" onclick="openPartnerProfileFromChat()">配對對象</span>
       <button class="hbtn" onclick="sendMeetInviteRoom()">📅 見面護照邀約</button>
-      <button class="hbtn" onclick="viewRoomAlbum()">🖼️ 看相簿</button>
     </div>
     <div id="chatWarn" class="fraud-banner hidden"></div>
     <div id="chatMessages" class="chat-body"></div>
@@ -232,20 +244,20 @@ body{display:flex;justify-content:center;}
   </nav>
 
   <!-- 詳情抽屜 -->
-  <div id="profileDrawer" class="drawer hidden">
-    <button class="drawer-close" onclick="closeProfileDrawer()">⬇️</button>
-    <div class="drawer-hero"><img id="drawerHeroImg" src="" alt=""><div class="progress" id="drawerProgress"></div>
-      <div class="tapzone left" onclick="drawerPhotoNav(-1)"></div><div class="tapzone right" onclick="drawerPhotoNav(1)"></div>
+  <div id="profileDrawer" class="drawer hidden" role="dialog" aria-label="對方個人檔案">
+    <div class="drawer-hero" id="drawerHero">
+      <img id="drawerHeroImg" src="" alt="對方照片">
+      <div class="progress" id="drawerProgress"></div>
+      <button class="drawer-back" onclick="closeProfileDrawer()">← 返回</button>
+      <div class="drawer-count" id="drawerCount"></div>
+      <div class="tapzone left" onclick="drawerPhotoNav(-1)" aria-label="上一張"></div>
+      <div class="tapzone right" onclick="drawerPhotoNav(1)" aria-label="下一張"></div>
       <div class="overlay"><h2 id="drawerName"></h2><span class="chip chip-circle" id="drawerCircle"></span></div>
     </div>
     <div class="mod"><h3>🔍 我想找尋</h3><p id="drawerSeek"></p></div>
     <div class="mod"><h3>❝ 關於我</h3><p id="drawerBio"></p></div>
     <div class="mod"><h3>ℹ️ 基本資訊（Essentials）</h3><p id="drawerEssentials"></p></div>
-    <div class="drawer-actions">
-      <button class="circbtn skip" onclick="drawerSkip()">❌</button>
-      <button class="circbtn star" onclick="drawerStar()">⭐</button>
-      <button class="circbtn like" onclick="drawerLike()">💚</button>
-    </div>
+    <div class="drawer-actions" id="drawerActions"></div>
   </div>
 
   <!-- 登入/註冊 -->
@@ -602,7 +614,15 @@ async function loadSwipeDeck(){
     if(!currentUser||!currentProfile) return;
     let {data}=await sbClient.from('users_profile').select('*').neq('id',currentUser.id).eq('home_circle',currentProfile.home_circle).limit(30);
     if(!data||!data.length){ const r=await sbClient.from('users_profile').select('*').neq('id',currentUser.id).limit(30); data=r.data; }
-    swipeDeck=(data||[]).filter(u=>!matchedIds.has(u.id)); renderSwipeCard();
+    swipeDeck=dedupeDeck(data); renderSwipeCard();
+}
+/* ★ 修復：滑卡候選池嚴格去重 —— 排除自己、排除已配對（matchedIds）、並以 id 去重，
+   避免任何來源造成的重複卡片。 */
+function dedupeDeck(list){
+    const me=currentUser&&currentUser.id, seen=new Set(); const out=[];
+    (list||[]).forEach(u=>{ if(!u||!u.id) return; if(me&&u.id===me) return;
+        if(matchedIds.has(u.id)) return; if(seen.has(u.id)) return; seen.add(u.id); out.push(u); });
+    return out;
 }
 function renderSwipeCard(){
     const box=document.getElementById('swipeCard');
@@ -633,20 +653,95 @@ async function starCard(){
     const u=swipeDeck[swipeIndex]; const [a,b]=[currentUser.id,u.id].sort();
     const {data:ex}=await sbClient.from('matches_and_meets').select('match_id').eq('user_a',a).eq('user_b',b).maybeSingle();
     if(!ex){ const {error}=await sbClient.from('matches_and_meets').insert({user_a:a,user_b:b}); if(error) return alert('失敗：'+error.message); }
-    matchedIds.add(u.id); alert('⭐ 已收藏 '+u.nickname+'，並發出 60 分鐘見面邀請！');
+    matchedIds.add(u.id);
+    /* ★ 修復：⭐ 後也必須從滑卡池移除，否則同一人會留在池中重複刷出（與 💚 行為一致）。
+       原本只 matchedIds.add()，未 splice，導致已配對對象繼續出現在滑卡區。 */
+    const si=swipeDeck.findIndex(x=>x.id===u.id); if(si>=0) swipeDeck.splice(si,1);
+    if(swipeIndex>=swipeDeck.length) swipeIndex=Math.max(0,swipeDeck.length-1);
+    carouselIndex=0; renderSwipeCard(); await renderChatList();
     openChatRoom(u.id,u.nickname); await sendMeetInvite();
 }
+
+/* ---------- 手機觸控手勢（左右滑動切換照片）---------- */
+function cmAttachSwipe(el, onPrev, onNext){
+    if(!el||el.__cmSwipe) return; el.__cmSwipe=true;
+    let x0=null,y0=null,t0=0;
+    el.addEventListener('touchstart',function(e){
+        if(!e.touches||e.touches.length!==1) return;
+        x0=e.touches[0].clientX; y0=e.touches[0].clientY; t0=Date.now();
+    },{passive:true});
+    el.addEventListener('touchend',function(e){
+        if(x0===null) return;
+        const t=e.changedTouches&&e.changedTouches[0]; if(!t) { x0=null; return; }
+        const dx=t.clientX-x0, dy=t.clientY-y0, dt=Date.now()-t0;
+        x0=null;
+        /* 需為「橫向為主、位移足夠、時間短」才視為換張（避免與縱向捲動衝突） */
+        if(Math.abs(dx)<45||Math.abs(dx)<Math.abs(dy)*1.4||dt>800) return;
+        if(dx<0) onNext(); else onPrev();
+    },{passive:true});
+}
+function cmBindPhotoGestures(){
+    cmAttachSwipe(document.getElementById('drawerHero'), ()=>drawerPhotoNav(-1), ()=>drawerPhotoNav(1));
+    const sc=document.getElementById('swipeCard');
+    cmAttachSwipe(sc, ()=>swipePhotoNav(-1), ()=>swipePhotoNav(1));
+}
+
+/* ---------- Android 返回鍵 / 瀏覽器上一頁 一致化 ----------
+   以 history 層記錄「目前已開啟的浮層」，讓實體返回鍵先關浮層、再離開頁面。
+   ★ 不干擾 OAuth：只在「浮層開啟」時 push，且 popstate 只做關閉動作。 */
+function cmPushLayer(name){
+    try{
+        if(history.state&&history.state.cmLayer===name){ return; }   /* 同層已存在 → 不重複推 */
+        history.pushState({cmLayer:name},'');                        /* ★ 不可用 replaceState：會讓「聊天室→檔案頁」的層級塌陷 */
+    }catch(e){}
+}
+/* ★ 關閉浮層時主動回退一層；以 suppress 計數器吞掉「由程式自己觸發」的那次 popstate，
+   否則 popstate 會誤判還有下一層要關（實測會把背後的聊天室一起關掉）。 */
+var __cmSuppressPop=0;
+function cmConsumeLayer(name){
+    try{
+        if(history.state&&history.state.cmLayer&&(!name||history.state.cmLayer===name)){
+            __cmSuppressPop++; history.back();
+            setTimeout(function(){ if(__cmSuppressPop>0){ __cmSuppressPop--; } },400);  /* 保底：避免永遠吞掉 */
+        }
+    }catch(e){}
+}
+window.addEventListener('popstate',function(){
+    if(__cmSuppressPop>0){ __cmSuppressPop--; return; }              /* 程式主動關閉 → 不重複處理 */
+    try{
+        const d=document.getElementById('profileDrawer');
+        if(d&&!d.classList.contains('hidden')){ d.classList.add('hidden'); drawerUser=null; return; }
+        const r=document.getElementById('screenChatRoom');
+        if(r&&!r.classList.contains('hidden')){ closeChatRoom(); return; }
+    }catch(e){}
+});
 
 /* ---------- 詳情抽屜 ---------- */
 function openProfileDrawerById(id){
     const u=swipeDeck.find(x=>x.id===id)||matchedProfiles[id]; if(!u) return alert('找不到會員資料');
     drawerUser=u; drawerPhotos=photosOf(u); drawerIndex=0; renderDrawer(); document.getElementById('profileDrawer').classList.remove('hidden');
+    cmPushLayer('drawer');
 }
 function renderDrawer(){
     if(!drawerUser) return; const u=drawerUser;
+    if(!drawerPhotos.length) drawerPhotos=[avatarOf(u)];
     if(drawerIndex>=drawerPhotos.length) drawerIndex=0;
+    if(drawerIndex<0) drawerIndex=drawerPhotos.length-1;
     document.getElementById('drawerHeroImg').src=drawerPhotos[drawerIndex];
     document.getElementById('drawerProgress').innerHTML=drawerPhotos.map((_,i)=>`<div class="seg ${i===drawerIndex?'on':''}"></div>`).join('');
+    const cnt=document.getElementById('drawerCount');
+    if(cnt) cnt.textContent=(drawerIndex+1)+' / '+drawerPhotos.length;
+    /* ★ 已配對狀態 → 不顯示 ❌⭐💚（既不合邏輯又遮擋下方文字），改為「💬 傳送訊息 / ← 返回聊天」 */
+    const act=document.getElementById('drawerActions');
+    if(act){
+      const isMatched=!!(u&&u.id&&matchedIds.has(u.id));
+      act.innerHTML=isMatched
+        ? '<button class="act-pill msg" onclick="drawerSendMessage()">💬 傳送訊息</button>'
+        + '<button class="act-pill backm" onclick="closeProfileDrawer()">← 返回聊天</button>'
+        : '<button class="circbtn skip" onclick="drawerSkip()" title="略過">❌</button>'
+        + '<button class="circbtn star" onclick="drawerStar()" title="收藏／見面邀請">⭐</button>'
+        + '<button class="circbtn like" onclick="drawerLike()" title="喜歡">💚</button>';
+    }
     document.getElementById('drawerName').textContent=u.nickname||'';
     document.getElementById('drawerCircle').textContent=circleLabel(u.home_circle);
     document.getElementById('drawerSeek').textContent='希望遇見同圈層、作息相近、願意線下喝杯咖啡聊聊的對象。所屬圈層：'+circleLabel(u.home_circle)+'。';
@@ -654,7 +749,28 @@ function renderDrawer(){
     document.getElementById('drawerEssentials').innerHTML='📍 所在城市：'+(u.city||'同圈同城')+'<br>📏 距離：約 '+(3+Math.floor(Math.random()*18))+' km（模糊顯示）<br>🛡️ 防詐認證：'+(u.verified?'✅ 已通過前鏡頭手勢自拍藍勾勾':'⚠️ 尚未完成藍勾勾認證')+'<br>🎫 見面護照：'+(u.free_meet_quota??3)+' 次';
 }
 function drawerPhotoNav(dir){ const n=drawerPhotos.length; if(n<=1) return; drawerIndex=(drawerIndex+dir+n)%n; renderDrawer(); }
-function closeProfileDrawer(){ document.getElementById('profileDrawer').classList.add('hidden'); drawerUser=null; }
+/* ★ 從聊天室頭像／氣泡頭像開啟對方個人檔案（保留聊天室在背後，返回即回到原房間） */
+function openPartnerProfileFromChat(){
+    const id=(typeof roomPartnerId!=='undefined'&&roomPartnerId)||null; if(!id) return;
+    const prof=(typeof matchedProfiles!=='undefined'&&matchedProfiles[id])||null;
+    drawerUser=prof||{id:id,nickname:roomPartnerName||'配對對象'};
+    drawerPhotos=photosOf(drawerUser); drawerIndex=0; renderDrawer();
+    document.getElementById('profileDrawer').classList.remove('hidden');
+    cmPushLayer('drawer');
+}
+/* ★ 已配對狀態：從檔案頁直接回到該對象的聊天室 */
+async function drawerSendMessage(){
+    const u=drawerUser; document.getElementById('profileDrawer').classList.add('hidden'); drawerUser=null;
+    if(!u) return;
+    if(typeof cmConsumeLayer==='function') cmConsumeLayer();
+    const room=document.getElementById('screenChatRoom');
+    if(room&&!room.classList.contains('hidden')){ return; }   /* 已在該房 → 直接回聊天室 */
+    await openChatRoom(u.id,u.nickname);
+}
+function closeProfileDrawer(){
+    document.getElementById('profileDrawer').classList.add('hidden'); drawerUser=null;
+    if(typeof cmConsumeLayer==='function') cmConsumeLayer('drawer');
+}
 async function drawerLike(){ const u=drawerUser; closeProfileDrawer(); if(u&&swipeDeck.some(x=>x.id===u.id)) await likeCard(); else if(u) { openChatRoom(u.id,u.nickname); } }
 async function drawerStar(){ const u=drawerUser; closeProfileDrawer(); if(u) await starCard(); }
 function drawerSkip(){ closeProfileDrawer(); skipCard(); }
@@ -718,6 +834,7 @@ async function openChatRoom(id,name){
     const p=matchedProfiles[id]; if(p) document.getElementById('roomAvatar').src=avatarOf(p);
     document.getElementById('screenChatRoom').classList.remove('hidden');
     document.getElementById('tabbar').classList.add('hidden');
+    cmPushLayer('room');
     const [a,b]=[currentUser.id,id].sort();
     let {data:m}=await sbClient.from('matches_and_meets').select('*').eq('user_a',a).eq('user_b',b).maybeSingle();
     if(!m){ const r=await sbClient.from('matches_and_meets').insert({user_a:a,user_b:b}).select().single(); m=r.data; }
@@ -748,6 +865,7 @@ function closeChatRoom(){
     activeMatchId=null; roomPartnerId=null; roomPartnerName=null;
     try{ if(typeof window.__cmClearRoomPartner==='function'){ window.__cmClearRoomPartner(); } }catch(e){}
     clearUnread(); switchSection('chats');
+    cmConsumeLayer('room');
 }
 async function loadMessages(){
     if(!activeMatchId) return;
@@ -762,7 +880,7 @@ async function loadMessages(){
         const stamp=mine?(m.is_read===true
             ? '<div class="bubble-time read" data-readfor="'+rk+'" data-read="1">已讀</div>'
             : '<div class="bubble-time" data-readfor="'+rk+'" data-read="0">已傳送 ✓</div>'):'';
-        html+=`<div class="bubble-row ${mine?'mine':''}">${mine?'':`<img src="${avatarOf(p)}" alt="">`}<div><div class="bubble ${mine?'mine':'them'}">${esc(m.content)}</div>${stamp}</div></div>`;
+        html+=`<div class="bubble-row ${mine?'mine':''}">${mine?'':`<img src="${avatarOf(p)}" alt="對方頭像" role="button" tabindex="0" title="查看對方個人檔案" onclick="openPartnerProfileFromChat()">`}<div><div class="bubble ${mine?'mine':'them'}">${esc(m.content)}</div>${stamp}</div></div>`;
         if(danger.length) html+=`<div class="fraud-banner">⚠️ 此訊息含高風險關鍵字（${danger.join('、')}），請勿匯款或點擊外部連結。</div>`;
     });
     const box=document.getElementById('chatMessages'); box.innerHTML=html; box.scrollTop=box.scrollHeight;
@@ -776,7 +894,7 @@ async function sendMessage(){
 }
 async function sendMeetInvite(){ if(!activeMatchId) return alert('請先進入聊天室'); await sbClient.from('private_messages').insert({match_id:activeMatchId,sender_id:currentUser.id,message_type:'MEET_INVITE',content:'📅 【見面護照邀約】想邀請你這週末喝杯咖啡聊聊天（60 分鐘轻松見面），你方便嗎？'}); loadMessages(); }
 function sendMeetInviteRoom(){ sendMeetInvite(); }
-function viewRoomAlbum(){ if(roomPartnerId) openProfileDrawerById(roomPartnerId); }
+function viewRoomAlbum(){ openPartnerProfileFromChat(); }   /* 相容舊呼叫點；按鈕已移除 */
 
 /* ---------- 相簿 ---------- */
 function renderGallery(){
@@ -842,6 +960,7 @@ renderDomainOptions();
 readRoutedCircle();
 applyRouteToHome();
 initUserSession();
+try{ cmBindPhotoGestures(); document.addEventListener('DOMContentLoaded',cmBindPhotoGestures); }catch(e){}
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {

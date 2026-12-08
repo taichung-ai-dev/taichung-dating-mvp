@@ -190,6 +190,55 @@ jobs:
 
           exit ${fail}
 
+      - name: ⑦ 已配對檔案頁 × 相簿 × 聊天室頭像 × 滑卡去重 靜態防呆
+        run: |
+          fail=0
+          g() { if grep -qF "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if grep -qF "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+
+          echo "---- (1) 已配對檔案頁動作列必須動態化且提供「傳送訊息」 ----"
+          g index.html 'id="drawerActions"' "檔案頁動作列為動態容器"
+          g index.html 'drawerSendMessage' "已配對狀態提供「傳送訊息」"
+          ng index.html 'class="drawer-actions">' "舊的固定 ❌⭐💚 動作列已移除"
+
+          echo "---- (2) 已配對時「不得」渲染 ❌/⭐/💚（改由 matchedIds 判斷） ----"
+          g index.html 'matchedIds.has(u.id)' "動作列以 matchedIds 判斷已配對"
+          g index.html 'circbtn skip' "未配對仍保留 ❌⭐💚 三鈕"
+
+          echo "---- (3) ⬇️ 圓形關閉鈕必須完全移除，並改為左上角「← 返回」 ----"
+          ng index.html 'drawer-close' "⬇️ drawer-close 已移除"
+          ng index.html '⬇️' "頁面已無任何 ⬇️ 字元"
+          g index.html 'drawer-back' "左上角「← 返回」按鈕存在"
+
+          echo "---- (4) 聊天室標題列不得再有「看相簿」；頭像／暱稱可點擊開檔案頁 ----"
+          ng index.html '看相簿' "聊天室「🖼️ 看相簿」已移除"
+          g index.html 'onclick="openPartnerProfileFromChat()"' "頭像／暱稱／氣泡頭像可點擊"
+
+          echo "---- (5) 相簿：6 張可切換（點擊 + 觸控手勢）＋張數指示 ----"
+          for k in 'cmAttachSwipe' 'cmBindPhotoGestures' 'drawerCount' "function drawerPhotoNav"; do
+            g index.html "$k" "含 $k"
+          done
+          g index.html 'pointer-events:none' "相片文字遮罩不吃事件（點擊可穿透）"
+
+          echo "---- (6) 滑卡池必須嚴格去重，且 ⭐ 後立即移出 ----"
+          g index.html 'function dedupeDeck' "滑卡池去重函式存在"
+          g index.html 'swipeDeck=dedupeDeck(data)' "loadSwipeDeck 使用去重"
+          g index.html 'swipeDeck.splice(si,1)' "⭐（starCard）後移出滑卡池"
+
+          echo "---- (7) Android 返回鍵 history 層管理 ----"
+          for k in 'cmPushLayer' 'cmConsumeLayer' '__cmSuppressPop'; do
+            g index.html "$k" "含 $k"
+          done
+
+          echo "---- (8) 專屬回歸檢測腳本必須存在且語法合法 ----"
+          if [ -f scripts/verify_partner_profile.js ] && node --check scripts/verify_partner_profile.js; then
+            echo "  ✅ scripts/verify_partner_profile.js 存在且 node --check OK（14 項／26 斷言）"
+          else
+            echo "::error::scripts/verify_partner_profile.js 缺失或語法錯誤"; fail=1
+          fi
+
+          exit ${fail}
+
       - name: 產出檢查摘要
         if: always()
         run: |
