@@ -239,6 +239,27 @@ jobs:
 
           exit ${fail}
 
+      - name: ⑧ 沙盒滿載體檢修復 靜態防呆（D-1 滑卡空狀態死鈕 ／ D-2 新配對精準分流）
+        run: |
+          fail=0
+          g() { if grep -qF "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if grep -qF "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+
+          echo "---- (1) D-1：滑卡池耗盡時，必須隱藏 ❌/⭐/💚 三大操作鈕（空狀態下為死鈕） ----"
+          g index.html "const actRow=document.querySelector('#screenSwipe .act-row')" "renderSwipeCard 取得動作列"
+          g index.html "actRow.classList.add('hidden')" "空狀態：隱藏動作列"
+          g index.html "actRow.classList.remove('hidden')" "有卡時：恢復動作列"
+
+          echo "---- (2) D-2：💞 新的配對橫排與 💬 訊息列表必須精準分流 ----"
+          g index.html "id=\"newMatchesWrap\"" "新配對區塊有可整體隱藏的容器"
+          g index.html "let last=null" "last 預設 null（0 則訊息 = 全新配對）"
+          ng index.html "let last='開始聊天吧'" "舊的假預設「開始聊天吧」已移除（會讓 0 訊息者誤判為已對話）"
+          g index.html "const fresh=previews.filter" "fresh 分流（0 則訊息）"
+          g index.html "const chatted=previews.filter" "chatted 分流（有訊息）"
+          g index.html "nw.classList.toggle('hidden', fresh.length===0)" "0 位全新配對時整區隱藏、訊息列表置頂"
+
+          exit ${fail}
+
       - name: 產出檢查摘要
         if: always()
         run: |
