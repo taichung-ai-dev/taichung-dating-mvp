@@ -16,7 +16,7 @@
      ⑤ 聊天室標題列「不得」再有 🖼️ 看相簿；頂部頭像／暱稱點擊可開對方檔案頁
      ⑥ 對話區左側每一則對方氣泡頭像點擊可開對方檔案頁
      ⑦ 檔案頁「不得」再有 ⬇️ 圓形關閉鈕；須有左上角「← 返回」
-     ⑧ 檔案頁底部安全留白 >= 140px（最後一行文字不得被動作列遮擋）
+     ⑧ 檔案頁操作列必須「靜態置底」並接在內容之後（vNext 2026-12-10 起；原為 sticky 需 140px 底部讓位）
      ⑨ 相片上的文字遮罩 overlay 必須 pointer-events:none（否則會吃掉左右點擊）
      ⑩ 層級流程：開聊天室 → 開檔案頁 → 按「← 返回」→ 必須仍在原聊天室
      ⑪ Android 返回鍵：history 層存在時，返回鍵須「只關檔案頁、保留聊天室」
@@ -208,6 +208,10 @@ async function main() {
       actions: act? [].map.call(act.querySelectorAll('button'), function(b){return b.textContent.trim();}) : [],
       skip: !!(act&&act.querySelector('.circbtn.skip')), star: !!(act&&act.querySelector('.circbtn.star')), like: !!(act&&act.querySelector('.circbtn.like')),
       padBottom: parseFloat(cs.paddingBottom)||0,
+      /* ★ 2026-12-10 vNext：操作列由 sticky 改為靜態置底 → 斷言改為「接在內容之後、不遮擋」 */
+      actPos: act? getComputedStyle(act).position : null,
+      actTop: act? Math.round(act.getBoundingClientRect().top) : -1,
+      prevBottom: (act&&act.previousElementSibling)? Math.round(act.previousElementSibling.getBoundingClientRect().bottom) : -1,
       overlayPE: ov? getComputedStyle(ov).pointerEvents : null,
       downArrow: !!document.querySelector('.drawer-close'),
       backBtn: !!document.querySelector('.drawer-back')
@@ -216,7 +220,13 @@ async function main() {
   check('① 已配對檔案頁不出現 ❌/⭐/💚', !m.skip && !m.star && !m.like, 'actions=' + JSON.stringify(m.actions));
   check('① 已配對檔案頁改為「傳送訊息／返回聊天」', m.actions.join('|').indexOf('傳送訊息') > -1 && m.actions.join('|').indexOf('返回聊天') > -1, m.actions.join(' / '));
   check('⑦ 已無 ⬇️ 圓形關閉鈕、且有「← 返回」', !m.downArrow && m.backBtn);
-  check('⑧ 底部安全留白 >= 140px', m.padBottom >= 140, m.padBottom + 'px');
+  /* ★ 2026-12-10 vNext：《終極融合版設計規格》把操作列由 sticky（需 150px 底部讓位）
+     改為「靜態流式置底」（接在分區卡之後，不再夾在內容中間）→ 斷言改為
+     驗證 (a) position:static (b) 操作列頂端 >= 前一節點底端（確實接在內容之後、不遮擋）
+     (c) 仍有 >= 20px 呼吸留白。舊斷言「>=140px」是為 sticky 設計的，已不適用。 */
+  check('⑧ 檔案頁操作列「靜態置底」且接在內容之後（不遮擋）',
+        m.actPos === 'static' && m.actTop >= m.prevBottom - 2 && m.padBottom >= 20,
+        'pos=' + m.actPos + ' actTop=' + m.actTop + ' prevBottom=' + m.prevBottom + ' pad=' + m.padBottom + 'px');
   check('⑨ overlay pointer-events:none', m.overlayPE === 'none', m.overlayPE);
 
   /* ---------- ② 未配對檔案頁仍保留三鈕 ---------- */

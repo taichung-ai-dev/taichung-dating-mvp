@@ -35,7 +35,7 @@ jobs:
         run: |
           fail=0
           for f in index.html manifest.json sw.js \
-                   phase1_fix.js onboarding_v2.js settings_guard_v2.js moments_wall_v2.js; do
+                   phase1_fix.js onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js; do
             if [ -f "$f" ]; then
               echo "  ✅ $f（$(stat -c%s "$f") bytes）"
             else
@@ -60,7 +60,7 @@ jobs:
         run: |
           set -e
           fail=0
-          for f in phase1_fix.js onboarding_v2.js settings_guard_v2.js moments_wall_v2.js sw.js; do
+          for f in phase1_fix.js onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js sw.js; do
             if node --check "$f" 2> /tmp/err.txt; then
               echo "  ✅ node --check OK   $f"
             else
@@ -71,7 +71,7 @@ jobs:
           echo "---- 掃描其餘 .js（若有）----"
           while IFS= read -r f; do
             case "$f" in
-              ./phase1_fix.js|./onboarding_v2.js|./settings_guard_v2.js|./moments_wall_v2.js|./sw.js) continue ;;
+              ./phase1_fix.js|./onboarding_v2.js|./settings_guard_v2.js|./moments_wall_v2.js|./vnext_v2.js|./sw.js) continue ;;
             esac
             if node --check "$f" 2> /tmp/err2.txt; then
               echo "  ✅ $f"
@@ -103,7 +103,7 @@ jobs:
       - name: ⑤ index.html 關鍵外掛載入檢查（版本號格式）
         run: |
           fail=0
-          for f in phase1_fix.js onboarding_v2.js settings_guard_v2.js moments_wall_v2.js; do
+          for f in phase1_fix.js onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js; do
             if grep -q "$f" index.html; then
               echo "  ✅ index.html 有載入 $f → $(grep -o "$f?v=[0-9A-Za-z_]*" index.html | head -1)"
             else
@@ -257,6 +257,70 @@ jobs:
           g index.html "const fresh=previews.filter" "fresh 分流（0 則訊息）"
           g index.html "const chatted=previews.filter" "chatted 分流（有訊息）"
           g index.html "nw.classList.toggle('hidden', fresh.length===0)" "0 位全新配對時整區隱藏、訊息列表置頂"
+
+          exit ${fail}
+
+      - name: ⑨ CircleMatch vNext 設計規格 靜態防呆（防呆鐵律／6 切片／拖曳貼紙／Match 頁／安全區）
+        run: |
+          fail=0
+          g() { if grep -qF "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if grep -qF "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+
+          echo "---- (1) ★ 防呆鐵律：操作按鈕列必須「預設常駐可見」（嚴禁只有拖曳才出現） ----"
+          g vnext_v2.js "常駐操作列 + ↺ 復原" "(文件註解) 常駐操作列原則"
+          g vnext_v2.js "row.style.visibility = 'visible'" "強制操作列 visible"
+          g vnext_v2.js "#screenSwipe .act-row{display:flex!important" "CSS 強制 act-row 常駐 display:flex"
+
+          echo "---- (2) 頂部生活圈層橫向快速篩選條 ----"
+          g vnext_v2.js "vn-filter" "篩選條容器"
+          g vnext_v2.js "全部圈層" "含「全部圈層」"
+
+          echo "---- (3) 6 張切圖綁定獨立人格切片 ----"
+          for k in "圈層破冰問答" "共同生活圈層" "生活方式與習慣" "興趣標籤"; do
+            g vnext_v2.js "$k" "切片維度 $k"
+          done
+
+          echo "---- (4) 三向拖曳傾斜 ＋ 對角大貼紙 ＋ 後卡露出一角 ----"
+          g vnext_v2.js "rotate(' + rot + 'deg)" "拖曳傾斜"
+          g vnext_v2.js "'vn-stamp ' + k" "貼紙容器（動態建立 no/yes/sup）"
+          g vnext_v2.js "k === 'no' ? '✕'" "白圓黑✕貼紙符號"
+          g vnext_v2.js "k === 'yes' ? '✓'" "白圓綠✓貼紙符號"
+          g vnext_v2.js "vn-next" "後方下一張卡露出一角"
+
+          echo "---- (5) 配對成功 It's a Match! 全屏毛玻璃祝賀頁四季件 ----"
+          for k in "It's a Match!" "cmVnMatch" "vn-m-ice" "vnMatchInput" "vnMatchGo" "backdrop-filter:blur(16px)"; do
+            g vnext_v2.js "$k" "Match 頁含 $k"
+          done
+
+          echo "---- (6) 檔案頁分區卡 ＋ 每區「↩ 回覆」＋ 底部安全操作區 ----"
+          g vnext_v2.js "vn-reply" "分區「↩ 回覆」膠囊"
+          g vnext_v2.js "檢舉不當行為" "🚩 檢舉（紅字安全區）"
+          g vnext_v2.js "封鎖此用戶" "🚫 封鎖"
+          g vnext_v2.js "vn-safe" "安全操作區容器"
+
+          echo "---- (7) ★ 防回歸：檔案頁「隱藏」而非「刪除」app 的 .mod ----"
+          g vnext_v2.js "僅隱藏，絕不刪除" "(文件註解) 保留 app 節點原則"
+          ng vnext_v2.js "m.remove();" "不得 remove() app 的 .mod（會讓 #drawerSeek 消失→二次開抽屜崩潰）"
+
+          echo "---- (8) ★ 防回歸：合成 PointerEvent 的 setPointerCapture 必須包 try/catch ----"
+          g vnext_v2.js "catch (err) {}" "setPointerCapture 容錯"
+
+          echo "---- (9) 檔案頁操作列改為靜態置底（不夾在內容中間） ----"
+          g vnext_v2.js "#profileDrawer .drawer-actions{position:static!important" "操作列靜態置底"
+
+          echo "---- (10) sw.js 快取版本必須 >= v4（vNext 上線破快取） ----"
+          if grep -q "circle-match-v4\|circle-match-v5\|circle-match-v6" sw.js; then
+            echo "  ✅ sw.js 快取版本已遞增（$(grep -o "circle-match-v[0-9]*" sw.js | head -1)）"
+          else
+            echo "::error::sw.js 快取版本未遞增（仍為 v3 或更舊）— 手機 PWA 將咬住舊檔"; fail=1
+          fi
+
+          echo "---- (11) vNext 專屬回歸腳本必須存在且語法合法 ----"
+          if [ -f scripts/verify_vnext.js ] && node --check scripts/verify_vnext.js; then
+            echo "  ✅ scripts/verify_vnext.js 存在且 node --check OK（14 項斷言）"
+          else
+            echo "::error::scripts/verify_vnext.js 缺失或語法錯誤"; fail=1
+          fi
 
           exit ${fail}
 
