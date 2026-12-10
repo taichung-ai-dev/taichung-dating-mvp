@@ -27,3 +27,4 @@ chatroom_bug_diagnosis_*.md
 chatroom_fix_report_*.md
 chat_unread_read_receipt_report_*.md
 qa_shots/
+setup_bot_testers.sql
