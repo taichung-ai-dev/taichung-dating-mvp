@@ -44,8 +44,11 @@ body{display:flex;justify-content:center;}
 .progress{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:4px;z-index:6;}
 .seg{flex:1;height:4px;border-radius:3px;background:rgba(255,255,255,.35);}
 .seg.on{background:#fff;}
-.tapzone{position:absolute;top:0;bottom:0;width:50%;z-index:9;cursor:pointer;}
+.tapzone{position:absolute;top:0;height:80%;width:50%;z-index:9;cursor:pointer;}
 .tapzone.left{left:0;}.tapzone.right{right:0;}
+/* ★ 熱區物理分家（2026-12-10）：下半 20% 為「資訊熱區」，輕點直接開完整檔案抽屜。
+   與上方照片熱區（.tapzone 80%）分離，避免「想切圖卻開檔案 / 想開檔案卻切圖」。 */
+.infozone{position:absolute;left:0;right:0;bottom:0;height:20%;z-index:9;cursor:pointer;}
 .overlay{position:absolute;left:0;right:0;bottom:0;z-index:7;pointer-events:none;padding:70px 16px 18px;background:linear-gradient(transparent,rgba(0,0,0,.88));}
 .overlay h2{font-size:1.9rem;font-weight:900;margin:0 0 6px;text-shadow:0 2px 8px rgba(0,0,0,.6);}
 .intro-pv{font-size:.85rem;color:#e5e7eb;margin-top:6px;line-clamp:2;}
@@ -195,6 +198,14 @@ body{display:flex;justify-content:center;}
     <div id="postsList"></div>
   </main>
 
+  <!-- ③b 誰喜歡我（Likes You） -->
+  <main id="screenLikes" class="screen hidden">
+    <h2 class="section-title" style="margin-top:4px;">💎 誰喜歡我</h2>
+    <p class="sub" id="likesSub" style="margin:0 0 12px;">對我按過喜歡、但還沒配對的圈友</p>
+    <div id="likesGrid" class="likes-grid"></div>
+    <p id="likesEmpty" class="sub hidden" style="padding:18px 2px;text-align:center;">還沒有人喜歡你——先去滑卡認識更多圈友吧！</p>
+  </main>
+
   <!-- ③ 聊天列表 -->
   <main id="screenChats" class="screen hidden">
     <input id="chatSearch" class="search" placeholder="🔍 搜尋配對對象..." oninput="renderChatList()">
@@ -234,6 +245,7 @@ body{display:flex;justify-content:center;}
       <span class="nm" id="roomName" role="button" tabindex="0" title="查看對方個人檔案" onclick="openPartnerProfileFromChat()">配對對象</span>
       <button class="hbtn" onclick="sendMeetInviteRoom()">📅 見面護照邀約</button>
     </div>
+    <div id="vnMatchBanner" class="vn-match-banner hidden"></div>
     <div id="chatWarn" class="fraud-banner hidden"></div>
     <div id="chatMessages" class="chat-body"></div>
     <div class="chat-input-row">
@@ -246,6 +258,7 @@ body{display:flex;justify-content:center;}
   <nav id="tabbar" class="tabbar hidden">
     <button class="tab active" id="tabSwipe" onclick="switchSection('swipe')"><span class="ico">🔥</span>滑動</button>
     <button class="tab" id="tabPosts" onclick="switchSection('posts')"><span class="ico">📸</span>圈層動態</button>
+    <button class="tab" id="tabLikes" onclick="switchSection('likes')"><span class="ico">💎</span>誰喜歡我<span id="likesBadge" class="tab-dot hidden">0</span></button>
     <button class="tab" id="tabChats" onclick="switchSection('chats')"><span class="ico">💬</span>聊天<span id="chatUnreadBadge" class="tab-dot hidden">0</span></button>
     <button class="tab" id="tabProfile" onclick="switchSection('profile')"><span class="ico">👤</span>個人資料</button>
   </nav>
@@ -516,14 +529,17 @@ async function showDashboard(){
 }
 function switchSection(sec){
     currentSection=sec;
-    ['screenSwipe','screenPosts','screenChats','screenProfile','screenChatRoom'].forEach(id=>document.getElementById(id).classList.add('hidden'));
-    ['tabSwipe','tabPosts','tabChats','tabProfile'].forEach(id=>document.getElementById(id).classList.remove('active'));
+    ['screenSwipe','screenPosts','screenChats','screenProfile','screenChatRoom','screenLikes'].forEach(id=>{var e=document.getElementById(id); if(e) e.classList.add('hidden');});
+    ['tabSwipe','tabPosts','tabChats','tabProfile','tabLikes'].forEach(id=>{var e=document.getElementById(id); if(e) e.classList.remove('active');});
     if(sec==='swipe'){ document.getElementById('screenSwipe').classList.remove('hidden'); document.getElementById('tabSwipe').classList.add('active'); }
     if(sec==='posts'){ document.getElementById('screenPosts').classList.remove('hidden'); document.getElementById('tabPosts').classList.add('active'); loadPosts(); }
     if(sec==='chats'){ document.getElementById('screenChats').classList.remove('hidden'); document.getElementById('tabChats').classList.add('active'); clearUnread(); renderChatList(); }
+    if(sec==='likes'){ var sl=document.getElementById('screenLikes'); if(sl) sl.classList.remove('hidden'); var tl=document.getElementById('tabLikes'); if(tl) tl.classList.add('active'); try{ renderLikes(); }catch(e){} }
     if(sec==='profile'){ document.getElementById('screenProfile').classList.remove('hidden'); document.getElementById('tabProfile').classList.add('active'); renderGallery(); }
 }
 function setUnread(n){ unreadCount=n; const b=document.getElementById('chatUnreadBadge'); b.textContent=n; if(n>0) b.classList.remove('hidden'); else b.classList.add('hidden'); }
+function setLikesBadge(n){ const b=document.getElementById('likesBadge'); if(!b) return; b.textContent=n; if(n>0) b.classList.remove('hidden'); else b.classList.add('hidden'); }
+function renderLikes(){ var g=document.getElementById('likesGrid'); if(!g) return; g.innerHTML='<p class="sub" style="padding:14px 2px;">載入中…</p>'; if(typeof window.__vnRenderLikes==='function') window.__vnRenderLikes(); }
 function clearUnread(){ setUnread(0); }
 
 /* ==========================================================================
@@ -647,6 +663,7 @@ function renderSwipeCard(){
     box.innerHTML=`<img src="${photos[carouselIndex]}" class="swipe-photo" alt="${esc(u.nickname||'')}" onerror="this.src='${avatarOf(u)}'">
         <div class="progress">${segs}</div>
         <div class="tapzone left" onclick="swipePhotoNav(-1)"></div><div class="tapzone right" onclick="swipePhotoNav(1)"></div>
+        <div class="infozone" onclick="openProfileDrawerById('${u.id}')"></div>
         <div class="overlay"><h2>${esc(u.nickname||'')}</h2><span class="chip chip-circle">${circleLabel(u.home_circle)}</span>
         <div class="intro-pv">${esc(intro)}</div></div>
         <button class="expand-btn" onclick="openProfileDrawerById('${u.id}')">⬆️</button>`;
@@ -658,7 +675,8 @@ async function likeCard(){
     const u=swipeDeck[swipeIndex]; const [a,b]=[currentUser.id,u.id].sort();
     const {data:ex}=await sbClient.from('matches_and_meets').select('match_id').eq('user_a',a).eq('user_b',b).maybeSingle();
     if(!ex){ const {error}=await sbClient.from('matches_and_meets').insert({user_a:a,user_b:b}); if(error) return alert('配對失敗：'+error.message); }
-    matchedIds.add(u.id); swipeDeck.splice(swipeIndex,1); carouselIndex=0; renderSwipeCard(); await renderChatList(); await loadPosts();
+    matchedIds.add(u.id); matchedProfiles[u.id]=u;   /* ★ 立即寫入快取，消除「💕 新的配對」第一秒閃現「圈友」與預設頭像 */
+    swipeDeck.splice(swipeIndex,1); carouselIndex=0; renderSwipeCard(); await renderChatList(); await loadPosts();
     alert('💚 已與 '+u.nickname+' 配對成功！已解鎖私訊、見面邀請與照片牆。');
 }
 async function starCard(){
@@ -666,7 +684,7 @@ async function starCard(){
     const u=swipeDeck[swipeIndex]; const [a,b]=[currentUser.id,u.id].sort();
     const {data:ex}=await sbClient.from('matches_and_meets').select('match_id').eq('user_a',a).eq('user_b',b).maybeSingle();
     if(!ex){ const {error}=await sbClient.from('matches_and_meets').insert({user_a:a,user_b:b}); if(error) return alert('失敗：'+error.message); }
-    matchedIds.add(u.id);
+    matchedIds.add(u.id); matchedProfiles[u.id]=u;   /* ★ 同上：立即寫入快取 */
     /* ★ 修復：⭐ 後也必須從滑卡池移除，否則同一人會留在池中重複刷出（與 💚 行為一致）。
        原本只 matchedIds.add()，未 splice，導致已配對對象繼續出現在滑卡區。 */
     const si=swipeDeck.findIndex(x=>x.id===u.id); if(si>=0) swipeDeck.splice(si,1);
@@ -830,7 +848,7 @@ async function renderChatList(){
     const chatted=previews.filter(x=>x.last);     /* 💬 已開始對話：有訊息紀錄 */
     /* 全新配對為 0 人 → 整區（標題＋橫排）隱藏，讓「💬 訊息」列表直接置頂更清爽 */
     if(nw) nw.classList.toggle('hidden', fresh.length===0);
-    nr.innerHTML=fresh.map(x=>{ const p=matchedProfiles[x.id]||{}; const ph=photosOf(p); return `<div class="new-card" onclick="matchCardAction('${x.id}')"><img src="${ph[0]}" alt=""><p>${esc(p.nickname||'圈友')}</p></div>`; }).join('');
+    nr.innerHTML=fresh.map(x=>{ const p=matchedProfiles[x.id]||{}; const ph=photosOf(p); return `<div class="new-card" data-partner-id="${esc(x.id)}" onclick="matchCardAction('${x.id}')"><img src="${ph[0]}" alt=""><p>${esc(p.nickname||'圈友')}</p></div>`; }).join('');
     if(!chatted.length){ ml.innerHTML='<p class="sub" style="padding:14px 2px;">'+(ids.length?'新配對尚未開始對話，先打聲招呼吧！':'尚無訊息，去滑卡認識新朋友吧！')+'</p>'; }
     else { ml.innerHTML=chatted.map(x=>{ const p=matchedProfiles[x.id]||{}; return `<div class="msg-row" data-partner-id="${esc(x.id)}"><img class="avatar56" src="${avatarOf(p)}" alt=""><div class="msg-main"><div class="msg-name">${esc(p.nickname||'圈友')}</div><div class="msg-prev">↩ ${esc(x.last)}</div></div>${x.unread?'<div class="msg-dot" title="有未讀訊息"></div>':''}</div>`; }).join(''); }
     /* ★修復：改用 data-id + 事件委派（原本 inline onclick 內用 esc() 轉 `'` 為 &#39;，
@@ -997,6 +1015,6 @@ if ('serviceWorker' in navigator) {
   <script src="onboarding_v2.js?v=20261206_1"></script>
   <script src="settings_guard_v2.js?v=20261205_1"></script>
   <script src="moments_wall_v2.js?v=20261209_1"></script>
-  <script src="vnext_v2.js?v=20261210_2"></script>
+  <script src="vnext_v2.js?v=20261210_3"></script>
 </body>
 </html>

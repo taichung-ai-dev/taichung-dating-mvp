@@ -8,7 +8,7 @@
    3) HTML 導航與 .js/.html/.mjs → 網路優先（Network-First），每次推送秒速生效；離線時回退快取。
    4) 其餘「同源靜態資源」（圖片、圖示、manifest、字型）才用快取優先，維持離線可用。
 */
-const CACHE = 'circle-match-v5';
+const CACHE = 'circle-match-v6';
 const API_RE = /\/(?:rest|auth|storage|realtime)\//;
 
 self.addEventListener('install', event => {

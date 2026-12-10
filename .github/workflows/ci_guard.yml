@@ -331,6 +331,81 @@ jobs:
 
           exit ${fail}
 
+      - name: ⑩ 單發畢業施工 靜態防呆（熱區分家／300ms 窗／祝賀頁不誤跳／誰喜歡我／雲端風控）
+        run: |
+          fail=0
+          g() { if grep -qF "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if grep -qF "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+
+          echo "---- (1) 熱區物理分家：照片 80% ／ 資訊 20% ----"
+          g index.html ".tapzone{position:absolute;top:0;height:80%" "tapzone 限高 80%"
+          ng index.html ".tapzone{position:absolute;top:0;bottom:0" "tapzone 不得再佔滿整卡"
+          g index.html ".infozone{position:absolute;left:0;right:0;bottom:0;height:20%" "資訊熱區 20%"
+          g index.html "class=\"infozone\" onclick=\"openProfileDrawerById" "資訊熱區點擊開檔案"
+
+          echo "---- (2) 幽靈點擊＝300ms 時間窗（且必須在 onUp 內設定） ----"
+          g vnext_v2.js "__vnBlockUntil = Date.now() + 300" "300ms 時間窗"
+          ng vnext_v2.js "__vnMoved" "舊旗標式 __vnMoved 應已移除"
+          g vnext_v2.js "if (Date.now() < (box.__vnBlockUntil || 0))" "click 時間窗攔截"
+
+          echo "---- (3) ★ 祝賀頁「繼續滑卡」不得誤跳聊天室 ----"
+          g vnext_v2.js "window.openChatRoom = function (id, nm) { sup.room" "starCard 期間攔截 openChatRoom"
+          g vnext_v2.js "window.sendMeetInvite = function () { sup.invited = true" "starCard 期間攔截 sendMeetInvite"
+          g vnext_v2.js "#vnMatchGo').onclick = vnCloseMatch" "繼續滑卡僅關浮層"
+
+          echo "---- (4) 房間配對橫幅 ＋ 消除「圈友」閃現 ----"
+          g index.html "id=\"vnMatchBanner\"" "聊天室配對橫幅容器"
+          g vnext_v2.js "你已與 ' + name + ' 配對" "橫幅文案"
+          g index.html "matchedIds.add(u.id); matchedProfiles[u.id]=u;" "likeCard 立即寫快取"
+          g index.html "matchedIds.add(u.id); matchedProfiles[u.id]=u;   /* ★ 同上" "starCard 立即寫快取"
+
+          echo "---- (5) 💎 誰喜歡我 分頁 ＋ swipe_likes 寫入 ----"
+          g index.html "id=\"tabLikes\"" "導覽項 tabLikes"
+          g index.html "id=\"screenLikes\"" "畫面容器 screenLikes"
+          g index.html "id=\"likesBadge\"" "未讀數量徽章"
+          g vnext_v2.js "__vnRenderLikes" "渲染入口"
+          g vnext_v2.js "vnLikeBack" "一鍵回讚"
+          g vnext_v2.js "from('swipe_likes').insert" "滑卡寫入 swipe_likes"
+          g vnext_v2.js "vn-likes-entry" "「X 個讚」入口"
+          g vnext_v2.js "setLikesBadge" "徽章更新"
+
+          echo "---- (6) 雲端檢舉／封鎖為主 ----"
+          g vnext_v2.js "from('user_blocks').select('blocked_id')" "雲端讀黑名單"
+          g vnext_v2.js "from('user_reports').insert" "檢舉寫雲端"
+          g vnext_v2.js "from('user_blocks').insert" "封鎖寫雲端"
+          g vnext_v2.js "loadBlocksFromCloud" "啟動即載入雲端黑名單"
+          g index.html "data-partner-id=\"\${esc(x.id)}\" onclick=\"matchCardAction" "new-card 補 data-partner-id"
+
+          echo "---- (7) 個人中心：相簿管理 ＋ 篩選器 ----"
+          g vnext_v2.js "vn-photo-acts" "相簿管理鈕"
+          g vnext_v2.js "vnSetMainPhoto" "設為主圖"
+          g vnext_v2.js "vnDeletePhoto" "刪除照片"
+          g vnext_v2.js "vnFilterCard" "配對篩選器卡"
+          g vnext_v2.js "vnFAgeMin" "年齡區間"
+          g vnext_v2.js "if (f.gender) q = q.eq('gender'" "篩選接入候選池查詢"
+
+          echo "---- (8) 重置腳本存在 ----"
+          if [ -f _test_photos/_scripts/_reset_swipe.py ]; then
+            echo "  ✅ _reset_swipe.py（私有，gitignored）"
+          else
+            echo "::error::_test_photos/_scripts/_reset_swipe.py 缺失"; fail=1
+          fi
+          if git check-ignore -q _test_photos/_scripts/_reset_swipe.py 2>/dev/null; then
+            echo "  ✅ 已受 gitignore 保護"
+          else
+            echo "::error::_reset_swipe.py 未被 gitignore（恐洩漏測試腳本）"; fail=1
+          fi
+
+          echo "---- (9) 版本遞增 ----"
+          if grep -q "circle-match-v6\|circle-match-v7\|circle-match-v8" sw.js; then
+            echo "  ✅ sw.js = $(grep -o 'circle-match-v[0-9]*' sw.js | head -1)"
+          else
+            echo "::error::sw.js 未遞增至 v6+"; fail=1
+          fi
+          g index.html "vnext_v2.js?v=20261210_3" "外掛版號 20261210_3"
+
+          exit ${fail}
+
       - name: 產出檢查摘要
         if: always()
         run: |

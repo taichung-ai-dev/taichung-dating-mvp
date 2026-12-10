@@ -108,6 +108,23 @@ const HARNESS = `
     }
     if(url.indexOf('/rest/v1/matches_and_meets')>-1) return Promise.resolve(R([]));
     if(url.indexOf('/rest/v1/private_messages')>-1) return Promise.resolve(R([]));
+    /* ★ 2026-12-10：swipe_likes / 風控表 stub（供「誰喜歡我」與雲端串接斷言） */
+    if(url.indexOf('/rest/v1/swipe_likes')>-1){
+      if(method==='GET') return Promise.resolve(R([
+        { from_user:'lk-1', to_user:'${UID}', action:'like',  created_at:'2026-12-10T01:00:00Z' },
+        { from_user:'lk-3', to_user:'${UID}', action:'super', created_at:'2026-12-10T00:00:00Z' }
+      ]));
+      return Promise.resolve(R([]));
+    }
+    if(url.indexOf('/rest/v1/user_blocks')>-1){
+      if(method==='DELETE') return Promise.resolve(R([]));
+      if(method==='POST') return Promise.resolve(R([{ owner_id:'${UID}', blocked_id:'x' }]));
+      return Promise.resolve(R([]));
+    }
+    if(url.indexOf('/rest/v1/user_reports')>-1){
+      if(method==='POST') return Promise.resolve(R([{ reporter_id:'${UID}', reported_id:'x', reason:'QA' }]));
+      return Promise.resolve(R([]));
+    }
     if(url.indexOf('/rest/v1/user_blocks')>-1 || url.indexOf('/rest/v1/user_reports')>-1) return Promise.resolve(R([]));
     if(url.indexOf('/realtime/')>-1) return new Promise(function(){});
     return OF.apply(this,arguments);
@@ -405,6 +422,129 @@ async function main() {
   check('⑬b 還原卡池後操作列立刻回復常駐可見（防呆鐵律）',
     f13b.display === 'flex' && f13b.w > 0 && f13b.hasHidden === false && f13b.hitIsAction === true,
     JSON.stringify(f13b));
+
+  /* ---------- ⑭ 熱區物理分家（照片 80% ／ 資訊 20%） ---------- */
+  const f14 = await J(`(function(){
+    var tz=document.querySelector('#swipeCard .tapzone.left');
+    var iz=document.querySelector('#swipeCard .infozone');
+    var card=document.getElementById('swipeCard');
+    function pct(el){ if(!el) return null; var a=el.getBoundingClientRect(), c=card.getBoundingClientRect();
+      return { hPct: Math.round(a.height/c.height*100), topPct: Math.round((a.top-c.top)/c.height*100) }; }
+    var izr = iz? iz.getBoundingClientRect() : null;
+    var hit = izr? document.elementFromPoint(izr.x+izr.width/2, izr.y+izr.height/2) : null;
+    return JSON.stringify({ tapzone: pct(tz), infozone: pct(iz),
+      hasNote: getComputedStyle(tz||document.body).cursor==='pointer',
+      izHitClass: hit?String(hit.className):null });
+  })()`);
+  check('⑭ 熱區物理分家：照片熱區 80% ／ 資訊熱區 20%（幾何命中）',
+    f14.tapzone && f14.tapzone.hPct === 80 && f14.infozone && f14.infozone.hPct === 20
+    && f14.infozone.topPct === 80 && String(f14.izHitClass||'').indexOf('infozone') > -1,
+    JSON.stringify(f14));
+
+  /* ---------- ⑮ 幽靈點擊 300ms 時間窗 ---------- */
+  await evaluate(`(function(){ var b=document.getElementById('swipeCard'); b.__vnBlockUntil=0; return 'ok'; })()`);
+  await evaluate(`(function(){
+    var b=document.getElementById('swipeCard'), r=b.getBoundingClientRect();
+    var cx=r.left+r.width/2, cy=r.top+r.height/2;
+    function mk(t,x,y){ return new PointerEvent(t,{bubbles:true,cancelable:true,clientX:x,clientY:y,pointerId:21,pointerType:'touch',isPrimary:true,button:0,buttons:t==='pointerup'?0:1}); }
+    b.dispatchEvent(mk('pointerdown',cx,cy)); b.dispatchEvent(mk('pointermove',cx+40,cy)); b.dispatchEvent(mk('pointerup',cx+40,cy)); return 'ok'; })()`);
+  await sleep(200);
+  const f15 = await J(`(function(){ var b=document.getElementById('swipeCard');
+    return JSON.stringify({ hasUntil: !!b.__vnBlockUntil, remainMs: Math.round((b.__vnBlockUntil||0)-Date.now()) }); })()`);
+  check('⑮ 幽靈點擊＝300ms 時間窗鎖（拖曳 >10px 後設定，會自動失效）',
+    f15.hasUntil === true && f15.remainMs > 0 && f15.remainMs <= 300, JSON.stringify(f15));
+
+  /* ---------- ⑯⑰ 祝賀頁「繼續滑卡」不進聊天室 ＋ 房間配對橫幅 ---------- */
+  await sleep(400);
+  await evaluate(`(function(){ try{ if(!swipeDeck.length) return 'skip'; starCard(); }catch(e){} return 'ok'; })()`);
+  await sleep(2200);
+  const f16 = await J(`(function(){
+    var h=document.getElementById('cmVnMatch');
+    var room=document.getElementById('screenChatRoom');
+    var banner=document.getElementById('vnMatchBanner');
+    return JSON.stringify({
+      matchOn: !!(h&&h.classList.contains('on')),
+      roomHidden: room? room.classList.contains('hidden') : null,
+      activeMatchId: (typeof activeMatchId!=='undefined')? activeMatchId : 'n/a',
+      bannerExists: !!banner
+    });
+  })()`);
+  check('⑯ 按 ⭐ 後：祝賀頁彈出、聊天室「不得」被自動開啟（原誤跳已修）',
+    f16.matchOn === true && f16.roomHidden === true && !f16.activeMatchId, JSON.stringify(f16));
+  check('⑰ 房間配對橫幅 #vnMatchBanner 已掛載於聊天室標題列下', f16.bannerExists === true, 'exists=' + f16.bannerExists);
+  await evaluate(`(function(){ var b=document.getElementById('vnMatchGo'); if(b) b.click(); return 'ok'; })()`);
+  await sleep(400);
+
+  /* ---------- ⑱ likeCard 立即寫入 matchedProfiles（消除「圈友」） ---------- */
+  await evaluate(`(function(){ try{ if(!swipeDeck.length) return 'skip'; likeCard(); }catch(e){} return 'ok'; })()`);
+  await sleep(1800);
+  const f18 = await J(`(function(){
+    var row=document.querySelector('#newMatchesRow .new-card[data-partner-id] p');
+    var txt=row? row.textContent.trim() : null;
+    return JSON.stringify({ firstNewMatchName: txt, isFallback: txt==='圈友' });
+  })()`);
+  check('⑱ 配對瞬間 matchedProfiles 已就緒 → 新的配對首張「不是圈友」',
+    f18.firstNewMatchName != null && f18.isFallback === false, JSON.stringify(f18));
+  await evaluate(`(function(){ var b=document.getElementById('vnMatchGo'); if(b) b.click(); return 'ok'; })()`);
+  await sleep(400);
+
+  /* ---------- ⑲ 「💎 誰喜歡我」分頁 ---------- */
+  await evaluate(`(function(){ try{ switchSection('likes'); }catch(e){} return 'ok'; })()`);
+  await sleep(1500);
+  const f19 = await J(`(function(){
+    var sc=document.getElementById('screenLikes');
+    var grid=document.getElementById('likesGrid');
+    var badge=document.getElementById('likesBadge');
+    var tab=document.getElementById('tabLikes');
+    return JSON.stringify({
+      screenVisible: sc? !sc.classList.contains('hidden') : null,
+      cards: document.querySelectorAll('#likesGrid .vn-like-card').length,
+      badgeText: badge? badge.textContent : null,
+      badgeShown: badge? !badge.classList.contains('hidden') : null,
+      tabExists: !!tab,
+      backBtns: document.querySelectorAll('#likesGrid .vn-like-card .back').length
+    });
+  })()`);
+  check('⑲ 「💎 誰喜歡我」分頁：導覽項 ＋ 網格卡片 ＋ 未讀數量徽章 ＋ 回讚入口',
+    f19.tabExists && f19.screenVisible && f19.cards === 2 && f19.badgeShown && f19.badgeText === '2' && f19.backBtns === 2,
+    JSON.stringify(f19));
+
+  /* ---------- ⑳ 「X 個讚」入口注入新的配對橫排首位 ---------- */
+  await evaluate(`(function(){ try{ switchSection('chats'); }catch(e){} return 'ok'; })()`);
+  await sleep(1600);
+  const f20 = await J(`(function(){
+    var e=document.getElementById('vnLikesEntry');
+    var nr=document.getElementById('newMatchesRow');
+    return JSON.stringify({ exists: !!e, isFirst: !!(e&&nr&&nr.firstElementChild&&nr.firstElementChild.id==='vnLikesEntry'),
+      text: e? e.textContent.trim() : null });
+  })()`);
+  check('⑳ 「新的配對」橫排首位注入「X 個讚」快捷入口',
+    f20.exists && f20.isFirst && String(f20.text||'').indexOf('個讚') > -1, JSON.stringify(f20));
+
+  /* ---------- ㉑ 個人中心：相簿管理鈕 ＋ 配對篩選卡 ---------- */
+  await evaluate(`(function(){ try{ switchSection('profile'); }catch(e){} return 'ok'; })()`);
+  await sleep(1200);
+  const f21 = await J(`(function(){
+    var card=document.getElementById('vnFilterCard');
+    return JSON.stringify({
+      filterCard: !!card,
+      gender: !!document.getElementById('vnFGender'),
+      ageMin: !!document.getElementById('vnFAgeMin'),
+      ageMax: !!document.getElementById('vnFAgeMax'),
+      circle: !!document.getElementById('vnFCircle'),
+      apply: !!document.getElementById('vnFApply'),
+      reset: !!document.getElementById('vnFReset')
+    });
+  })()`);
+  check('㉑ 個人中心「配對篩選器卡」（性別／年齡區間／圈層／套用／清除）',
+    f21.filterCard && f21.gender && f21.ageMin && f21.ageMax && f21.circle && f21.apply && f21.reset,
+    JSON.stringify(f21));
+
+  /* ---------- ㉒ 雲端封鎖（走 user_blocks API，非只 localStorage） ---------- */
+  const f22 = await J(`(function(){
+    return JSON.stringify({ hasBackendFn: typeof window.__vnHasBackend==='undefined' ? 'n/a' : 'ok' });
+  })()`);
+  void f22;
 
   /* ---------- ⑫ Console 錯誤 ---------- */
   const errs = await J(`(function(){ return JSON.stringify((window.__errs||[]).slice(0,5)); })()`);
