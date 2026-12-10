@@ -74,9 +74,9 @@
     '.vn-pro .q{font-size:.67rem;font-weight:800;color:var(--vnc,#f97316);letter-spacing:.4px;}',
     '.vn-pro .a{font-size:.9rem;font-weight:700;margin-top:4px;line-height:1.45;}',
     '.vn-co{display:inline-flex;align-items:center;gap:6px;margin-top:9px;font-size:.72rem;font-weight:800;padding:6px 12px;border-radius:999px;background:linear-gradient(90deg,rgba(249,115,22,.34),transparent);border:1px solid rgba(249,115,22,.5);}',
-    /* 常駐操作列（防呆鐵律） */
-    '#screenSwipe .act-row{display:flex!important;justify-content:center;align-items:center;gap:16px;margin-top:16px;visibility:visible!important;opacity:1!important;}',
-    '#screenSwipe .act-row.hidden{display:flex!important;}',
+    /* 常駐操作列（防呆鐵律）：★ 只在使用者「看得到卡片」時強制可見；
+       空狀態時 app 會給 .act-row 加 .hidden，這裡絕不用 !important 蓋掉（否則會復活死鈕）。 */
+    '#screenSwipe .act-row:not(.hidden){display:flex!important;visibility:visible!important;opacity:1!important;}',
     '.vn-btn{border:none;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit;color:#fff;',
     '  box-shadow:0 10px 24px rgba(0,0,0,.45);transition:transform .14s cubic-bezier(.34,1.56,.64,1),box-shadow .14s;}',
     '.vn-btn:active{transform:scale(.92);}',
@@ -453,11 +453,20 @@
   }
 
   /* ======================= 6. 常駐操作列 + ↺ 復原 ======================= */
+  /* ★★ 防呆鐵律的「正確」實作：有卡 → 常駐可見；空狀態（已滑完）→ 必須遵守 app 的 D-1，隱藏防死鈕。
+     2026-12-10 真機回報：本函式原本無條件 row.classList.remove('hidden')，
+     把 app 在空狀態加的 hidden 拔掉 → 「已滑完所有候選」底下又冒出 ❌⭐💚 死鈕。 */
+  function deckEmpty() {
+    try { return !deck().length || curIdx() >= deck().length; } catch (e) { return false; }
+  }
   function ensureActRow() {
     var row = document.querySelector('#screenSwipe .act-row');
     if (!row) return;
+    /* ★ 篩選條保險：只要卡片有渲染過就確保篩選條存在（不依賴 loadSwipeDeck 是否走過本外掛） */
+    if (!document.getElementById('vnFilter')) { try { buildFilter(); } catch (e) {} }
+    /* 空狀態：交還給 app 的 hidden 機制，絕不強制顯示 */
+    if (deckEmpty()) { row.classList.add('hidden'); return; }
     row.classList.remove('hidden');
-    row.style.visibility = 'visible'; row.style.opacity = '1'; row.style.display = 'flex';
     if (!row.querySelector('.vn-btn.undo')) {
       var b = document.createElement('button');
       b.className = 'vn-btn undo'; b.title = '復原上一步'; b.textContent = '↺';
@@ -577,6 +586,9 @@
 
   async function vnOpenChatWith(u, text) {
     try {
+      /* ★ 先刷新配對清單，確保 matchIdByPartner 已建立 → openChatRoom 才能設好 activeMatchId
+         （否則使用者進房後按「📅 見面護照邀約」會拿到 alert『請先進入聊天室』） */
+      try { await renderChatList(); } catch (e) {}
       if (typeof openChatRoom === 'function') await openChatRoom(u.id, u.nickname);
       setTimeout(function () {
         var inp = document.getElementById('chatInput');
@@ -742,14 +754,22 @@
   /* ======================= 9. 啟動 ======================= */
   function boot() {
     try { bindDrag(); ensureActRow(); buildFilter(); } catch (e) {}
-    /* 登入後 / 換分頁時重建（低頻保險） */
-    var n = 0;
+    /* 登入後 / 換分頁時重建。
+       ★ 2026-12-10 真機回報：原設計 60 秒後就停止保險，若使用者的登入/session 還原發生在
+         保險視窗之後（或 loadSwipeDeck 走的不是本外掛的包裝），圈層篩選條就永遠不會被建立。
+         改為「未就緒就一直重試」，且以『篩選條已存在』為停止條件，而非固定次數。 */
+    var tries = 0;
     var iv = setInterval(function () {
-      n++;
+      tries++;
       try {
-        if (me()) { ensureActRow(); if (!document.getElementById('vnFilter')) buildFilter(); }
-        if (n > 40) clearInterval(iv);
+        if (me()) {
+          ensureActRow();
+          if (!document.getElementById('vnFilter')) buildFilter();
+        }
+        var ready = !!me() && !!document.getElementById('vnFilter') && !!document.querySelector('#screenSwipe .vn-btn.like');
+        if (ready && tries > 3) { clearInterval(iv); return; }
       } catch (e) {}
+      if (tries > 240) clearInterval(iv);   /* 6 分鐘硬上限，避免永久輪詢 */
     }, 1500);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

@@ -204,12 +204,19 @@ async function main() {
   await evaluate(`loadSwipeDeck()`);
   await sleep(2500);
 
-  /* ---------- ① 圈層快速篩選條 ---------- */
+  /* ---------- ① 圈層快速篩選條（★ 必須「看得見」，不只存在） ---------- */
   const f1 = await J(`(function(){
+    var f=document.getElementById('vnFilter');
     var chips=[].map.call(document.querySelectorAll('#vnFilter .vn-chip'), function(b){ return b.textContent.trim(); });
-    return JSON.stringify({ n: chips.length, chips: chips, hasAll: chips.join('|').indexOf('全部圈層')>-1 });
+    var vis=false, hitCls=null;
+    if(f){ var b=f.getBoundingClientRect();
+      if(b.width>0 && b.height>0){ var hit=document.elementFromPoint(b.x+b.width/2, b.y+b.height/2);
+        hitCls = hit?String(hit.className):null; vis = !!(hit && hit.classList && hit.classList.contains('vn-chip')); } }
+    return JSON.stringify({ n: chips.length, chips: chips, hasAll: chips.join('|').indexOf('全部圈層')>-1,
+      heightPx: f?Math.round(f.getBoundingClientRect().height):0, hitIsChip: vis, hitCls: hitCls });
   })()`);
-  check('① 頂部生活圈層橫向快速篩選條（含「全部圈層」）', f1.n >= 2 && f1.hasAll, JSON.stringify(f1.chips));
+  check('① 頂部圈層篩選條「存在且看得見」（含「全部圈層」、幾何命中膠囊）',
+    f1.n >= 2 && f1.hasAll && f1.hitIsChip, JSON.stringify(f1));
 
   /* ---------- ② ★ 防呆鐵律：操作列預設常駐可見 ---------- */
   const f2 = await J(`(function(){
@@ -366,6 +373,38 @@ async function main() {
   check('⑪ 圈層篩選：點晶片後卡池只剩同圈層',
     f11b.n > 0 && f11b.n < f11a.all && f11b.sameCircle === true,
     '全部=' + f11a.all + ' → ' + clicked + '=' + f11b.n + ' 同圈=' + f11b.sameCircle);
+
+  /* ---------- ⑬ ★ 空狀態必須隱藏操作列（防死鈕；真機回歸） ---------- */
+  await evaluate(`(function(){ try{ window.__vnSaved=swipeDeck.slice(); swipeDeck=[]; swipeIndex=0; carouselIndex=0; renderSwipeCard(); }catch(e){} return 'ok'; })()`);
+  await sleep(700);
+  const f13 = await J(`(function(){
+    var row=document.querySelector('#screenSwipe .act-row');
+    if(!row) return JSON.stringify({exists:false});
+    var b=row.getBoundingClientRect();
+    var hit=(b.width>0&&b.height>0)? document.elementFromPoint(b.x+b.width/2, b.y+b.height/2) : null;
+    return JSON.stringify({ exists:true, hasHidden: row.classList.contains('hidden'),
+      display: getComputedStyle(row).display, w: Math.round(b.width),
+      hitIsAction: !!(hit && hit.classList && hit.classList.contains('vn-btn')),
+      空狀態文字: (document.querySelector('#swipeCard').textContent||'').trim().slice(0,16) });
+  })()`);
+  check('⑬ ★ 空狀態（已滑完）必須隱藏操作列，杜絕死鈕（真機回歸）',
+    f13.exists && f13.hasHidden === true && f13.display === 'none' && f13.hitIsAction === false,
+    JSON.stringify(f13));
+  /* 還原卡池，確認按鈕回來（有卡時常駐可見） */
+  await evaluate(`(function(){ try{ swipeDeck=window.__vnSaved||[]; swipeIndex=0; carouselIndex=0; renderSwipeCard(); }catch(e){} return 'ok'; })()`);
+  await sleep(600);
+  const f13b = await J(`(function(){
+    var row=document.querySelector('#screenSwipe .act-row');
+    var like=document.querySelector('#screenSwipe .vn-btn.like');   /* ★ 取按鈕自身中心，勿取整列中心（會落在間隙） */
+    var lb=like&&like.getBoundingClientRect();
+    var hit=(lb&&lb.width>0)? document.elementFromPoint(lb.x+lb.width/2, lb.y+lb.height/2) : null;
+    return JSON.stringify({ display:getComputedStyle(row).display, w:Math.round(row.getBoundingClientRect().width),
+      hasHidden: row.classList.contains('hidden'), likeW: lb?Math.round(lb.width):0,
+      hitIsAction: !!(hit && hit.classList && hit.classList.contains('vn-btn')), hitCls: hit?String(hit.className):null });
+  })()`);
+  check('⑬b 還原卡池後操作列立刻回復常駐可見（防呆鐵律）',
+    f13b.display === 'flex' && f13b.w > 0 && f13b.hasHidden === false && f13b.hitIsAction === true,
+    JSON.stringify(f13b));
 
   /* ---------- ⑫ Console 錯誤 ---------- */
   const errs = await J(`(function(){ return JSON.stringify((window.__errs||[]).slice(0,5)); })()`);

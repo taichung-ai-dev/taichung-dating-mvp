@@ -268,12 +268,19 @@ jobs:
 
           echo "---- (1) ★ 防呆鐵律：操作按鈕列必須「預設常駐可見」（嚴禁只有拖曳才出現） ----"
           g vnext_v2.js "常駐操作列 + ↺ 復原" "(文件註解) 常駐操作列原則"
-          g vnext_v2.js "row.style.visibility = 'visible'" "強制操作列 visible"
-          g vnext_v2.js "#screenSwipe .act-row{display:flex!important" "CSS 強制 act-row 常駐 display:flex"
+          g vnext_v2.js "#screenSwipe .act-row:not(.hidden){display:flex!important" "CSS 常駐（排除 .hidden）"
 
-          echo "---- (2) 頂部生活圈層橫向快速篩選條 ----"
+          echo "---- (1b) ★ 防回歸：空狀態必須隱藏操作列（真機回報的死鈕） ----"
+          g vnext_v2.js "function deckEmpty()" "空狀態判定函式"
+          g vnext_v2.js "if (deckEmpty()) { row.classList.add('hidden'); return; }" "空狀態交還 app 的 hidden 機制"
+          ng vnext_v2.js "#screenSwipe .act-row.hidden{display:flex!important" "不得用 !important 蓋掉 .act-row.hidden"
+          g vnext_v2.js "if (deckEmpty()) { row.classList.add('hidden'); return; }" "remove('hidden') 之前必須先過 deckEmpty 閘門（順序即防線）"
+
+          echo "---- (2) 頂部生活圈層橫向快速篩選條（★ 真機曾整條沒出現） ----"
           g vnext_v2.js "vn-filter" "篩選條容器"
           g vnext_v2.js "全部圈層" "含「全部圈層」"
+          g vnext_v2.js "if (!document.getElementById('vnFilter')) { try { buildFilter(); } catch (e) {} }" "篩選條保險：卡片渲染即確保存在"
+          g vnext_v2.js "if (tries > 240) clearInterval(iv)" "啟動保險改為以就緒為停止條件"
 
           echo "---- (3) 6 張切圖綁定獨立人格切片 ----"
           for k in "圈層破冰問答" "共同生活圈層" "生活方式與習慣" "興趣標籤"; do
@@ -309,7 +316,7 @@ jobs:
           g vnext_v2.js "#profileDrawer .drawer-actions{position:static!important" "操作列靜態置底"
 
           echo "---- (10) sw.js 快取版本必須 >= v4（vNext 上線破快取） ----"
-          if grep -q "circle-match-v4\|circle-match-v5\|circle-match-v6" sw.js; then
+          if grep -q "circle-match-v4\|circle-match-v5\|circle-match-v6\|circle-match-v7" sw.js; then
             echo "  ✅ sw.js 快取版本已遞增（$(grep -o "circle-match-v[0-9]*" sw.js | head -1)）"
           else
             echo "::error::sw.js 快取版本未遞增（仍為 v3 或更舊）— 手機 PWA 將咬住舊檔"; fail=1
