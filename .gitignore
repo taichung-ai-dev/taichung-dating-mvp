@@ -18,13 +18,22 @@ Thumbs.db
 # 交友測試素材（本地內部測試專用，嚴禁上傳公開 GitHub 倉庫）
 _test_photos/
 
-
-# ── 內部資產（嚴禁推入公開倉庫，2026-12-10）
+# ── 內部資產與報告（永久排除，2026-12-15）
 HANDOFF_SUMMARY.md
 setup_bot_testers.txt
+setup_bot_testers.sql
 _fix_partner_profile.py
+mobile_ux_audit.py
+phase1_fix.js
 chatroom_bug_diagnosis_*.md
 chatroom_fix_report_*.md
 chat_unread_read_receipt_report_*.md
 qa_shots/
-setup_bot_testers.sql
+*_report*.md
+*_diagnosis*.md
+*backup*.html
+index.txt
+new_index_*.html
+old_index_backup*.html
+pasted_*.txt
+*.sql
