@@ -862,10 +862,11 @@
 
   var TPE = 'Asia/Taipei';
 
-  /* 轉為台灣時區的 YYYY-MM-DD */
+  /* 轉為用戶當地時區的 YYYY-MM-DD */
   function keyOf(d) {
     try {
-      return new Intl.DateTimeFormat('en-CA', { timeZone: TPE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+      var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || TPE;
+      return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
     } catch (e) {
       var t = new Date(d.getTime() + 8 * 3600 * 1000);   /* UTC+8 後備 */
       var mm = String(t.getUTCMonth() + 1); if (mm.length < 2) { mm = '0' + mm; }

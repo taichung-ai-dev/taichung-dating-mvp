@@ -298,6 +298,25 @@ body{display:flex;justify-content:center;}
         <div style="margin-bottom:10px;"><input id="email" type="email" required class="input" placeholder="you@example.com"></div>
         <div style="margin-bottom:10px;"><input id="password" type="password" required minlength="6" class="input" placeholder="密碼（至少 6 位）"></div>
         <div id="confirmPwdGroup" style="margin-bottom:10px;"><input id="passwordConfirm" type="password" class="input" placeholder="再次確認密碼"></div>
+        <div id="regionGroup" style="margin-bottom:12px;">
+          <div style="margin-bottom:8px;">
+            <label style="display:block;font-size:.7rem;font-weight:800;color:#9aa3b2;margin-bottom:4px;">所在國家 / 地區</label>
+            <select id="countrySelect" class="input">
+              <option value="TW" selected>🇹🇼 台灣 Taiwan</option>
+              <option value="JP">🇯🇵 日本 Japan</option>
+              <option value="KR">🇰🇷 韓國 South Korea</option>
+              <option value="HK">🇭🇰 香港/澳門 HK/MO</option>
+              <option value="SG">🇸🇬 新加坡/馬來西亞 SG/MY</option>
+              <option value="US">🇺🇸 美國/加拿大 US/CA</option>
+              <option value="EU">🇪🇺 歐洲 Europe</option>
+              <option value="GLOBAL">🌍 其他海外地區 Global</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:.7rem;font-weight:800;color:#9aa3b2;margin-bottom:4px;">城市 / 地區（選填）</label>
+            <input id="cityInput" type="text" class="input" placeholder="例如：東京、首爾、紐約、新加坡、柏林...">
+          </div>
+        </div>
         <div id="circleGroup" style="margin-bottom:12px;">
           <div id="circleLockNote" class="fraud-banner hidden" style="border-color:rgba(16,185,129,.4);color:#6ee7b7;background:rgba(16,185,129,.1);">🔒 已由分身網址鎖定圈層</div>
           <select id="domainSelect" class="input" style="margin-bottom:8px;" onchange="onDomainChange('circleSelect')"></select>
@@ -326,6 +345,23 @@ body{display:flex;justify-content:center;}
     <div class="modal-card">
       <h2 class="section-title">⚙️ 圈層篩選／設定</h2>
       <p class="sub" style="margin-bottom:14px;">變更後會更新滑卡推薦的圈層</p>
+      <div style="margin-bottom:14px;">
+        <label style="display:block;font-size:.7rem;font-weight:800;color:#9aa3b2;margin-bottom:4px;">所在國家 / 地區</label>
+        <select id="setCountrySelect" class="input" style="margin-bottom:8px;">
+          <option value="TW">🇹🇼 台灣 Taiwan</option>
+          <option value="JP">🇯🇵 日本 Japan</option>
+          <option value="KR">🇰🇷 韓國 South Korea</option>
+          <option value="HK">🇭🇰 香港/澳門 HK/MO</option>
+          <option value="SG">🇸🇬 新加坡/馬來西亞 SG/MY</option>
+          <option value="US">🇺🇸 美國/加拿大 US/CA</option>
+          <option value="EU">🇪🇺 歐洲 Europe</option>
+          <option value="GLOBAL">🌍 其他海外地區 Global</option>
+        </select>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="display:block;font-size:.7rem;font-weight:800;color:#9aa3b2;margin-bottom:4px;">城市 / 地區（選填）</label>
+        <input id="setCityInput" type="text" class="input" placeholder="例如：東京、首爾、紐約、新加坡、柏林...">
+      </div>
       <select id="setDomainSelect" class="input" style="margin-bottom:8px;" onchange="onSetDomainChange()"></select>
       <select id="setCircleSelect" class="input" style="margin-bottom:16px;"></select>
       <button class="btn-grad" style="width:100%;padding:12px;" onclick="saveCircleSetting()">儲存圈層</button>
@@ -534,9 +570,12 @@ function openCircleSettings(){
 }
 async function saveCircleSetting(){
     const code=document.getElementById('setCircleSelect').value; if(!code) return alert('請選擇圈層');
-    const {error}=await sbClient.from('users_profile').update({home_circle:code}).eq('id',currentUser.id);
+    const country=document.getElementById('setCountrySelect').value || 'TW';
+    const city=document.getElementById('setCityInput').value.trim();
+    const {error}=await sbClient.from('users_profile').update({home_circle:code,country:country,city:city}).eq('id',currentUser.id);
     if(error) return alert('更新失敗：'+error.message);
-    currentProfile.home_circle=code; document.getElementById('memberCircle').textContent=circleLabel(code);
+    currentProfile.home_circle=code; currentProfile.country=country; currentProfile.city=city;
+    document.getElementById('memberCircle').textContent=circleLabel(code);
     document.getElementById('circleSettingsModal').classList.add('hidden');
     await loadSwipeDeck(); alert('圈層已更新為 '+circleLabel(code));
 }
@@ -564,12 +603,14 @@ async function onAuthSubmit(e){
         const nickname=document.getElementById('nicknameInput').value.trim();
         const confirmPwd=document.getElementById('passwordConfirm').value;
         const circle=routedCircleValue(document.getElementById('circleSelect').value);
+        const country=document.getElementById('countrySelect').value || 'TW';
+        const city=document.getElementById('cityInput').value.trim();
         if(!nickname) return alert('請輸入暱稱');
         if(password!==confirmPwd) return alert('兩次密碼不一致');
         if(!circle) return alert('請選擇生活圈層');
         const {data,error}=await sbClient.auth.signUp({email,password});
         if(error) return alert('註冊錯誤：'+error.message);
-        if(data.user){ await sbClient.from('users_profile').insert({id:data.user.id,nickname:nickname,home_circle:circle,free_meet_quota:3}); closeAuth(); await initUserSession(); }
+        if(data.user){ await sbClient.from('users_profile').insert({id:data.user.id,nickname:nickname,home_circle:circle,country:country,city:city,free_meet_quota:3}); closeAuth(); await initUserSession(); }
     }else{
         const {error}=await sbClient.auth.signInWithPassword({email,password});
         if(error) return alert('登入錯誤：'+error.message);
@@ -1095,7 +1136,7 @@ if ('serviceWorker' in navigator) {
   <script src="phase1_fix.js?v=20261207_1"></script>
   <script src="onboarding_v2.js?v=20261206_1"></script>
   <script src="settings_guard_v2.js?v=20261205_1"></script>
-  <script src="moments_wall_v2.js?v=20261209_1"></script>
-  <script src="vnext_v2.js?v=20261210_3"></script>
+  <script src="moments_wall_v2.js?v=20261215_1"></script>
+  <script src="vnext_v2.js?v=20261215_1"></script>
 </body>
 </html>
