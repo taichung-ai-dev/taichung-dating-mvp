@@ -378,42 +378,42 @@ const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const MAIN_SITE = 'https://taichung-ai-dev.github.io/taichung-dating-mvp/';
 
 const DOMAINS = [
-    // 1. 夜貓族
-    { id:'NIGHT', icon:'🌙', name:'夜貓族', circles:[
-        {code:'NIGHT_OWL',name:'夜貓生活'},{code:'FOOD_NIGHT',name:'深夜食堂'},
-        {code:'SPORT_CYCLING',name:'夜騎路線'},{code:'LIFE_PHOTO',name:'街拍夜景'}]},
-    // 2. 校園學生與備考族
-    { id:'CAMPUS', icon:'🎓', name:'校園學生與備考族', circles:[
-        {code:'CAMPUS_LIFE',name:'校園學生'},{code:'GRAD_RESEARCH',name:'碩博研究'},
-        {code:'EXAM_STUDY',name:'備考充電'},{code:'CAREER_SHIFT',name:'轉職探索'}]},
-    // 3. 自由接案與創業者
-    { id:'TECH', icon:'💻', name:'自由接案與創業者', circles:[
-        {code:'TECH_FREELANCE',name:'自由工作'},{code:'TECH_CAFE',name:'充電地圖'},
-        {code:'TECH_AI',name:'AI 創作'},{code:'TECH_STARTUP',name:'創業實戰'}]},
-    // 4. 數位遊牧與探索者
-    { id:'NOMAD', icon:'✈️', name:'數位遊牧與探索者', circles:[
-        {code:'TECH_NOMAD',name:'數位遊牧'},{code:'SPORT_HIKING',name:'山林健行'},
-        {code:'FAMILY_CAMPING',name:'戶外露營'},{code:'TECH_GADGET',name:'3C 評測'}]},
-    // 5. 運動燃脂與挑戰派
-    { id:'SPORT', icon:'💪', name:'運動燃脂與挑戰派', circles:[
-        {code:'SPORT_BADMINTON',name:'羽球夥伴'},{code:'SPORT_TENNIS',name:'網球約打'},
-        {code:'SPORT_GYM',name:'健身早鳥'},{code:'SPORT_CLIMBING',name:'攀岩抱石'}]},
-    // 6. 毛孩家長與守護者
-    { id:'PET', icon:'🐾', name:'毛孩家長與守護者', circles:[
-        {code:'PET_DAILY',name:'毛孩日常'},{code:'PET_MEDICAL',name:'醫療急救'},
-        {code:'PET_PARK',name:'公園放電'},{code:'PET_FRIENDLY',name:'友善住宿'}]},
-    // 7. 育兒家庭與親子族
-    { id:'FAMILY', icon:'👶', name:'育兒家庭與親子族', circles:[
-        {code:'FAMILY_NEW',name:'新手爸媽'},{code:'FAMILY_INDOOR',name:'室內樂園'},
-        {code:'FAMILY_EDU',name:'育兒交流'},{code:'PET_ADOPTION',name:'浪浪公益'}]},
-    // 8. 咖啡探店與生活家
+    // 1. ☕ 咖啡探店與生活家
     { id:'COFFEE', icon:'☕', name:'咖啡探店與生活家', circles:[
         {code:'FOOD_COFFEE',name:'精品咖啡'},{code:'FOOD_DESERT',name:'甜點午茶'},
         {code:'FOOD_ALLEY',name:'巷弄美食'},{code:'FOOD_VEGAN',name:'植物飲食'}]},
-    // 9. 社交揪團與手作派
+    // 2. 💪 運動燃脂與挑戰派
+    { id:'SPORT', icon:'💪', name:'運動燃脂與挑戰派', circles:[
+        {code:'SPORT_BADMINTON',name:'羽球夥伴'},{code:'SPORT_TENNIS',name:'網球約打'},
+        {code:'SPORT_GYM',name:'健身早鳥'},{code:'SPORT_CLIMBING',name:'攀岩抱石'}]},
+    // 3. 🎬 影音追劇與音樂同好
+    { id:'ENTERTAIN', icon:'🎬', name:'影音追劇與音樂同好', circles:[
+        {code:'MOVIE_DRAMA',name:'電影追劇'},{code:'INDIE_MUSIC',name:'聽團音樂'},
+        {code:'ACG_GAMING',name:'動漫電玩'},{code:'PODCAST_TALK',name:'說書聊天'}]},
+    // 4. ✈️ 數位遊牧與探索者
+    { id:'NOMAD', icon:'✈️', name:'數位遊牧與探索者', circles:[
+        {code:'TECH_NOMAD',name:'數位遊牧'},{code:'SPORT_HIKING',name:'山林健行'},
+        {code:'FAMILY_CAMPING',name:'戶外露營'},{code:'TECH_GADGET',name:'3C 評測'}]},
+    // 5. 🎲 社交揪團與手作派
     { id:'SOCIAL', icon:'🎲', name:'社交揪團與手作派', circles:[
         {code:'LIFE_BOARDGAME',name:'桌遊劇本'},{code:'LIFE_MEETUP',name:'同城揪團'},
-        {code:'LIFE_HANDMADE',name:'手作體驗'},{code:'LIFE_VOLUNTEER',name:'志工夥伴'}]}
+        {code:'LIFE_HANDMADE',name:'手作體驗'},{code:'LIFE_VOLUNTEER',name:'志工夥伴'}]},
+    // 6. 💻 自由接案與創業者
+    { id:'TECH', icon:'💻', name:'自由接案與創業者', circles:[
+        {code:'TECH_FREELANCE',name:'自由工作'},{code:'TECH_CAFE',name:'充電地圖'},
+        {code:'TECH_AI',name:'AI 創作'},{code:'TECH_STARTUP',name:'創業實戰'}]},
+    // 7. 🎓 校園學生與備考族
+    { id:'CAMPUS', icon:'🎓', name:'校園學生與備考族', circles:[
+        {code:'CAMPUS_LIFE',name:'校園學生'},{code:'GRAD_RESEARCH',name:'碩博研究'},
+        {code:'EXAM_STUDY',name:'備考充電'},{code:'CAREER_SHIFT',name:'轉職探索'}]},
+    // 8. 🐾 毛孩家長與守護者
+    { id:'PET', icon:'🐾', name:'毛孩家長與守護者', circles:[
+        {code:'PET_DAILY',name:'毛孩日常'},{code:'PET_MEDICAL',name:'醫療急救'},
+        {code:'PET_PARK',name:'公園放電'},{code:'PET_FRIENDLY',name:'友善住宿'}]},
+    // 9. 🌙 夜貓與深夜作息族
+    { id:'NIGHT', icon:'🌙', name:'夜貓與深夜作息族', circles:[
+        {code:'NIGHT_OWL',name:'夜貓生活'},{code:'FOOD_NIGHT',name:'深夜食堂'},
+        {code:'SPORT_CYCLING',name:'夜騎路線'},{code:'LIFE_PHOTO',name:'街拍夜景'}]}
 ];
 const ALL_CIRCLES = DOMAINS.flatMap(d => d.circles.map(c => ({code:c.code,name:c.name,domain:d.id,domainName:d.name,icon:d.icon})));
 
@@ -462,7 +462,11 @@ const RESERVE_CIRCLES = [
   'PET_GROOMING',   // 美容洗澡
   'FAMILY_MOM',     // 孕媽互助
   'FAMILY_GRAND',   // 爺奶帶娃
-  'FOOD_COOKING'    // 居家料理
+  'FOOD_COOKING',   // 居家料理
+  'FAMILY_NEW',     // 新手爸媽
+  'FAMILY_INDOOR',  // 室內樂園
+  'FAMILY_EDU',     // 育兒交流
+  'PET_ADOPTION'    // 浪浪公益
 ];
 
 /* 輔助函式：將舊代碼轉為新代碼（找不到則回傳原值） */
@@ -572,8 +576,27 @@ async function saveCircleSetting(){
     const code=document.getElementById('setCircleSelect').value; if(!code) return alert('請選擇圈層');
     const country=document.getElementById('setCountrySelect').value || 'TW';
     const city=document.getElementById('setCityInput').value.trim();
-    const {error}=await sbClient.from('users_profile').update({home_circle:code,country:country,city:city}).eq('id',currentUser.id);
-    if(error) return alert('更新失敗：'+error.message);
+    const updates = {home_circle:code};
+    if(country) updates.country = country;
+    if(city) updates.city = city;
+    try {
+        const {error}=await sbClient.from('users_profile').update(updates).eq('id',currentUser.id);
+        if(error) throw error;
+    } catch (err) {
+        // 欄位不存在保護：自動移除 country/city 重試
+        if (err && err.message && (err.message.includes('42703') || err.message.includes('does not exist'))) {
+            console.warn('[saveCircleSetting] 欄位不存在，移除 country/city 重試:', err.message);
+            delete updates.country;
+            delete updates.city;
+            // 備份至 localStorage
+            if (country) localStorage.setItem('cm_profile_country', country);
+            if (city) localStorage.setItem('cm_profile_city', city);
+            const {error}=await sbClient.from('users_profile').update(updates).eq('id',currentUser.id);
+            if(error) return alert('更新失敗：'+error.message);
+        } else {
+            return alert('更新失敗：'+err.message);
+        }
+    }
     currentProfile.home_circle=code; currentProfile.country=country; currentProfile.city=city;
     document.getElementById('memberCircle').textContent=circleLabel(code);
     document.getElementById('circleSettingsModal').classList.add('hidden');
@@ -610,7 +633,28 @@ async function onAuthSubmit(e){
         if(!circle) return alert('請選擇生活圈層');
         const {data,error}=await sbClient.auth.signUp({email,password});
         if(error) return alert('註冊錯誤：'+error.message);
-        if(data.user){ await sbClient.from('users_profile').insert({id:data.user.id,nickname:nickname,home_circle:circle,country:country,city:city,free_meet_quota:3}); closeAuth(); await initUserSession(); }
+        if(data.user){
+            const profile = {id:data.user.id,nickname:nickname,home_circle:circle,free_meet_quota:3};
+            if(country) profile.country = country;
+            if(city) profile.city = city;
+            try {
+                await sbClient.from('users_profile').insert(profile);
+            } catch (err) {
+                // 欄位不存在保護：自動移除 country/city 重試
+                if (err && err.message && (err.message.includes('42703') || err.message.includes('does not exist'))) {
+                    console.warn('[onAuthSubmit] 欄位不存在，移除 country/city 重試:', err.message);
+                    delete profile.country;
+                    delete profile.city;
+                    // 備份至 localStorage
+                    if (country) localStorage.setItem('cm_profile_country', country);
+                    if (city) localStorage.setItem('cm_profile_city', city);
+                    await sbClient.from('users_profile').insert(profile);
+                } else {
+                    throw err;
+                }
+            }
+            closeAuth(); await initUserSession();
+        }
     }else{
         const {error}=await sbClient.auth.signInWithPassword({email,password});
         if(error) return alert('登入錯誤：'+error.message);
@@ -1136,7 +1180,7 @@ if ('serviceWorker' in navigator) {
   <script src="phase1_fix.js?v=20261207_1"></script>
   <script src="onboarding_v2.js?v=20261206_1"></script>
   <script src="settings_guard_v2.js?v=20261205_1"></script>
-  <script src="moments_wall_v2.js?v=20261215_1"></script>
-  <script src="vnext_v2.js?v=20261215_1"></script>
+  <script src="moments_wall_v2.js?v=20261215_2"></script>
+  <script src="vnext_v2.js?v=20261215_2"></script>
 </body>
 </html>
