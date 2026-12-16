@@ -786,9 +786,9 @@
       + '<div class="vn-row">📍 ' + X(u.city || '台中') + ' · 約 ' + vnDist(u) + ' 公里遠</div>'
       + (u.profession ? '<div class="vn-row">💼 ' + X(u.profession) + '</div>' : '')
       + (u.birth_year ? '<div class="vn-row">🎂 ' + X(new Date().getFullYear() - Number(u.birth_year)) + ' 歲</div>' : '')
-      + '<div class="vn-row">🛡️ ' + (u.verified ? '✅ 已通過前鏡頭手勢自拍藍勾勾' : '⚠️ 尚未完成藍勾勾認證') + '</div>'
-      + '<div class="vn-row">🎫 見面護照：' + X(u.free_meet_quota == null ? 3 : u.free_meet_quota) + ' 次</div>'
-      + '<button class="vn-reply" data-topic="' + X('想多了解你的日常～你都住在哪一區呢？') + '">↩ 回覆</button></div>';
+      + '<div class="vn-row">🛡️ ' + (u.verified ? '✅ 已通過前鏡頭手勢自拍藍勾勾' : '⚠️ 尚未完成藍勾勾認證') + '</div>' +
+      (FEATURE_MEET_PASSPORT ? '<div class="vn-row">🎫 見面護照：' + X(u.free_meet_quota == null ? 3 : u.free_meet_quota) + ' 次</div>' : '') +
+      '<button class="vn-reply" data-topic="' + X('想多了解你的日常～你都住在哪一區呢？') + '">↩ 回覆</button></div>';
     html += '<div class="vn-mod"><h3>🎯 興趣標籤<span class="more">…</span></h3><div class="vn-tags" style="filter:none">'
       + (tags.length ? tags.map(function (t) { return '<span>' + X(t) + '</span>'; }).join('') : '<span>☕ 咖啡</span><span>🎧 音樂</span>')
       + '</div><button class="vn-reply" data-topic="' + X('看到你的興趣標籤，我們好像有共同喜好，想聊聊！') + '">↩ 回覆</button></div>';

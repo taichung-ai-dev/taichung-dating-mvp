@@ -1,7 +1,7 @@
 {
   "name": "圈圈 CircleMatch",
   "short_name": "圈圈",
-  "description": "按職業、作息與生活品味分圈，遇見真正同頻的靈魂伴侶",
+  "description": "按作息節奏、人群狀態與生活品味分圈，遇見真正同頻的靈魂伴侶",
   "start_url": "/taichung-dating-mvp/",
   "scope": "/taichung-dating-mvp/",
   "display": "standalone",

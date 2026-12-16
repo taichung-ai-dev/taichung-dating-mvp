@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="圈圈">
-<title>圈圈 CircleMatch｜按職業、作息與生活品味分圈，遇見真正同頻的靈魂伴侶</title>
+<title>圈圈 CircleMatch｜按作息節奏、人群狀態與生活品味分圈，遇見真正同頻的靈魂伴侶</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f97316'/%3E%3Cstop offset='100%25' stop-color='%23ec4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b0c10'/%3E%3Ccircle cx='26' cy='32' r='14' fill='none' stroke='url(%23g)' stroke-width='5'/%3E%3Ccircle cx='38' cy='32' r='14' fill='none' stroke='%2338bdf8' stroke-width='5' opacity='0.9'/%3E%3C/svg%3E">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -145,7 +145,7 @@ body{display:flex;justify-content:center;}
   <header class="topbar">
     <div class="brand">⭕ 圈圈 CircleMatch</div>
     <div class="top-right">
-      <span class="passport" id="navUserBadge">🎫 見面護照：3 次</span>
+      <span class="passport" id="navUserBadge" style="display:none;">🎫 見面護照：3 次</span>
       <button class="icon-btn" onclick="openCircleSettings()" title="圈層設定">⚙️</button>
     </div>
   </header>
@@ -377,6 +377,9 @@ const SUPABASE_KEY = 'sb_publishable_f0zl8u-g5aUnvODo_UoQlg_Io7dRsA3';
 const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const MAIN_SITE = 'https://taichung-ai-dev.github.io/taichung-dating-mvp/';
 
+// 功能旗標：見面護照功能關閉
+const FEATURE_MEET_PASSPORT = false;
+
 const DOMAINS = [
     // 1. ☕ 咖啡探店與生活家
     { id:'COFFEE', icon:'☕', name:'咖啡探店與生活家', circles:[
@@ -386,8 +389,8 @@ const DOMAINS = [
     { id:'SPORT', icon:'💪', name:'運動燃脂與挑戰派', circles:[
         {code:'SPORT_BADMINTON',name:'羽球夥伴'},{code:'SPORT_TENNIS',name:'網球約打'},
         {code:'SPORT_GYM',name:'健身早鳥'},{code:'SPORT_CLIMBING',name:'攀岩抱石'}]},
-    // 3. 🎬 影音追劇與音樂同好
-    { id:'ENTERTAIN', icon:'🎬', name:'影音追劇與音樂同好', circles:[
+    // 3. 🎬 追劇聽團與電玩同好
+    { id:'ENTERTAIN', icon:'🎬', name:'追劇聽團與電玩同好', circles:[
         {code:'MOVIE_DRAMA',name:'電影追劇'},{code:'INDIE_MUSIC',name:'聽團音樂'},
         {code:'ACG_GAMING',name:'動漫電玩'},{code:'PODCAST_TALK',name:'說書聊天'}]},
     // 4. ✈️ 數位遊牧與探索者
@@ -686,7 +689,12 @@ async function showDashboard(){
     document.getElementById('tabbar').classList.remove('hidden');
     document.getElementById('memberNickname').textContent=currentProfile.nickname;
     document.getElementById('memberCircle').textContent=circleLabel(currentProfile.home_circle);
-    document.getElementById('navUserBadge').textContent='🎫 見面護照：'+(currentProfile.free_meet_quota??3)+' 次';
+    if (FEATURE_MEET_PASSPORT) {
+      document.getElementById('navUserBadge').textContent='🎫 見面護照：'+(currentProfile.free_meet_quota??3)+' 次';
+      document.getElementById('navUserBadge').style.display = '';
+    } else {
+      document.getElementById('navUserBadge').style.display = 'none';
+    }
     if(currentProfile.avatar_url){ document.getElementById('avatarPreview').src=currentProfile.avatar_url; }   /* ★修復：嚴禁在此寫 roomAvatar（會把「我自己」的頭像蓋到聊天室對方標題列） */
     galleryPhotos=Array.isArray(currentProfile.photo_gallery)?currentProfile.photo_gallery.slice(0,6):[];
     renderGallery(); setupGlobalMessageListener();
@@ -943,7 +951,7 @@ function renderDrawer(){
     document.getElementById('drawerCircle').textContent=circleLabel(u.home_circle);
     document.getElementById('drawerSeek').textContent='希望遇見同圈層、作息相近、願意線下喝杯咖啡聊聊的對象。所屬圈層：'+circleLabel(u.home_circle)+'。';
     document.getElementById('drawerBio').textContent=u.bio||u.self_intro||u.introduction||'這個會員還沒寫自我介紹，來主動打招呼吧！';
-    document.getElementById('drawerEssentials').innerHTML='📍 所在城市：'+(u.city||'同圈同城')+'<br>📏 距離：約 '+(3+Math.floor(Math.random()*18))+' km（模糊顯示）<br>🛡️ 防詐認證：'+(u.verified?'✅ 已通過前鏡頭手勢自拍藍勾勾':'⚠️ 尚未完成藍勾勾認證')+'<br>🎫 見面護照：'+(u.free_meet_quota??3)+' 次';
+    document.getElementById('drawerEssentials').innerHTML='📍 所在城市：'+(u.city||'同圈同城')+'<br>📏 距離：約 '+(3+Math.floor(Math.random()*18))+' km（模糊顯示）<br>🛡️ 防詐認證：'+(u.verified?'✅ 已通過前鏡頭手勢自拍藍勾勾':'⚠️ 尚未完成藍勾勾認證')+(FEATURE_MEET_PASSPORT?'<br>🎫 見面護照：'+(u.free_meet_quota??3)+' 次':'');
 }
 function drawerPhotoNav(dir){ const n=drawerPhotos.length; if(n<=1) return; drawerIndex=(drawerIndex+dir+n)%n; renderDrawer(); }
 /* ★ 從聊天室頭像／氣泡頭像開啟對方個人檔案（保留聊天室在背後，返回即回到原房間） */
