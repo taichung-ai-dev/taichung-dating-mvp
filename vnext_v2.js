@@ -611,20 +611,19 @@
     return r;
   };
   /* ★★ 2026-12-10 修復「祝賀頁『繼續滑卡 →』誤跳聊天室」：
-     app 的 starCard()（index.html:675）結尾會自作主張 openChatRoom()+sendMeetInvite()，
+     app 的 starCard()（index.html:675）結尾會自作主張 openChatRoom()，
      導致使用者「先被丟進聊天室、才看到祝賀頁」，一按繼續滑卡就發現人已在房內。
-     修法：呼叫 _star() 期間，暫時把 openChatRoom / sendMeetInvite 換成 no-op 攔截器；
-     等使用者在祝賀頁選擇「破冰語」或送出訊息時，才真正進房並送出（含見面邀請）。 */
+     修法：呼叫 _star() 期間，暫時把 openChatRoom 換成 no-op 攔截器；
+     等使用者在祝賀頁選擇「破冰語」或送出訊息時，才真正進房。 */
   window.starCard = async function () {
     var u = deck()[curIdx()] || null;
     vnRecord('star');
-    var _oc = window.openChatRoom, _smi = window.sendMeetInvite;
+    var _oc = window.openChatRoom;
     var sup = { room: null, invited: false };
     window.openChatRoom = function (id, nm) { sup.room = { id: id, name: nm }; return Promise.resolve(); };
-    window.sendMeetInvite = function () { sup.invited = true; return Promise.resolve(); };
     var r;
     try { r = _star ? await _star.apply(this, arguments) : undefined; }
-    finally { window.openChatRoom = _oc; window.sendMeetInvite = _smi; }
+    finally { window.openChatRoom = _oc; }
     if (u) { vnLogLike(u, 'super'); vnShowMatch(u, true, sup.invited); }
     return r;
   };
@@ -748,7 +747,7 @@
           try { navigator.clipboard.writeText(text); } catch (e) {}
         }
         if (autoInvite) {
-          try { if (typeof sendMeetInvite === 'function') await sendMeetInvite(); } catch (e) {}
+          // sendMeetInvite 已移除，保留佔位邏輯
         }
       }, 480);
     } catch (e) { toast('開啟聊天室失敗'); }
@@ -787,7 +786,6 @@
       + (u.profession ? '<div class="vn-row">💼 ' + X(u.profession) + '</div>' : '')
       + (u.birth_year ? '<div class="vn-row">🎂 ' + X(new Date().getFullYear() - Number(u.birth_year)) + ' 歲</div>' : '')
       + '<div class="vn-row">🛡️ ' + (u.verified ? '✅ 已通過前鏡頭手勢自拍藍勾勾' : '⚠️ 尚未完成藍勾勾認證') + '</div>' +
-      (FEATURE_MEET_PASSPORT ? '<div class="vn-row">🎫 見面護照：' + X(u.free_meet_quota == null ? 3 : u.free_meet_quota) + ' 次</div>' : '') +
       '<button class="vn-reply" data-topic="' + X('想多了解你的日常～你都住在哪一區呢？') + '">↩ 回覆</button></div>';
     html += '<div class="vn-mod"><h3>🎯 興趣標籤<span class="more">…</span></h3><div class="vn-tags" style="filter:none">'
       + (tags.length ? tags.map(function (t) { return '<span>' + X(t) + '</span>'; }).join('') : '<span>☕ 咖啡</span><span>🎧 音樂</span>')
