@@ -342,35 +342,80 @@ const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const MAIN_SITE = 'https://taichung-ai-dev.github.io/taichung-dating-mvp/';
 
 const DOMAINS = [
-    { id:'CAMPUS', icon:'🎓', name:'校園與學術探索館', circles:[
-        {code:'UNI_ROOKIE',name:'校園戀愛新手村'},{code:'GRAD_RESEARCH',name:'碩博學術研究深水區'},
-        {code:'OVERSEAS_RETURN',name:'海外留學歸國組'},{code:'CAMPUS_CLUB',name:'跨校社團才藝圈'}]},
-    { id:'TECH', icon:'💻', name:'科技數位與工程館', circles:[
-        {code:'TECH_DEV',name:'科技爆肝研發圈'},{code:'AI_PRODUCT',name:'AI數據與產品設計圈'},
-        {code:'ECOM_MARKETING',name:'網路電商數位行銷圈'},{code:'MFG_ENG',name:'硬體製造品保工程圈'}]},
-    { id:'MED', icon:'🏥', name:'醫護健康與守護者館', circles:[
-        {code:'MED_SHIFT',name:'輪班制白衣天使'},{code:'DOC_THERAPY',name:'醫師與心理治療專業圈'},
-        {code:'HERO_GUARD',name:'警消軍職守護者'},{code:'SOCIAL_CARE',name:'社工與照護助人工作者'}]},
-    { id:'BIZ', icon:'💼', name:'商務金融與體制菁英館', circles:[
-        {code:'BIZ_ELITE',name:'高壓商務與房產業務圈'},{code:'LAW_FINANCE',name:'金融投資財會法務圈'},
-        {code:'PUBLIC_STABLE',name:'穩定體制安全感圈'},{code:'FRESH_GRAD',name:'剛出社會職場新鮮人'}]},
-    { id:'NIGHT', icon:'🌙', name:'特殊作息與日夜時差館', circles:[
-        {code:'NIGHT_OWL',name:'深夜微光大夜班族'},{code:'BAR_DINING',name:'餐飲調酒夜生活職人'},
-        {code:'WEEKDAY_OFF',name:'平日排休服務與美業圈'},{code:'AVIATION_NOMAD',name:'跨時區移動遠端遊牧族'}]},
-    { id:'CREATIVE', icon:'🎨', name:'創意美學與職人手作館', circles:[
-        {code:'CREATIVE_SOUL',name:'創意設計視覺藝術圈'},{code:'CRAFT_MASTER',name:'甜點烘焙精品咖啡職人'},
-        {code:'CREATOR_MEDIA',name:'自媒體影音內容創作者'},{code:'AUTO_CRAFT',name:'汽車工藝硬派手作職人'}]},
-    { id:'ACG', icon:'🎮', name:'二次元與次文化同好館', circles:[
-        {code:'ACG_CORE',name:'硬核動漫電競玩家圈'},{code:'COS_DOUJIN',name:'Cosplay與同人創作圈'},
-        {code:'BOARD_LARP',name:'桌遊劇本殺密室逃脫圈'},{code:'INDIE_MUSIC',name:'獨立樂團音樂祭聽團仔'}]},
-    { id:'TRANSITION', icon:'🍃', name:'無業休養與人生轉場館', circles:[
-        {code:'GAP_RECHARGE',name:'待業轉職Gap Year充電圈'},{code:'FULLTIME_EXAM',name:'全職國考公職留學備考戰友'},
-        {code:'FIRE_CHILL',name:'自由接案被動收入躺平族'},{code:'CARE_HEAL',name:'家庭照護內向療癒避風港'}]},
-    { id:'SENIOR', icon:'🍷', name:'銀髮樂齡與熟齡人生館', circles:[
-        {code:'SENIOR_GOLD',name:'樂齡黃昏青春圈'},{code:'SECOND_SPRING',name:'熟齡第二春探索組'},
-        {code:'RETIRED_PRO',name:'退休職人公教榮退圈'},{code:'DINK_FREE',name:'頂客族不婚不生主義圈'}]}
+    { id:'PET', icon:'🐾', name:'寵物關懷', circles:[
+        {code:'PET_DAILY',name:'毛孩日常'},{code:'PET_MEDICAL',name:'醫療急救'},
+        {code:'PET_PARK',name:'公園放電'},{code:'PET_FRIENDLY',name:'友善住宿'},
+        {code:'PET_GROOMING',name:'美容洗澡'},{code:'PET_ADOPTION',name:'浪浪公益'}]},
+    { id:'TECH', icon:'💻', name:'科技咖啡', circles:[
+        {code:'TECH_FREELANCE',name:'自由工作'},{code:'TECH_CAFE',name:'充電地圖'},
+        {code:'TECH_AI',name:'AI 創作'},{code:'TECH_STARTUP',name:'創業實戰'},
+        {code:'TECH_GADGET',name:'3C 評測'},{code:'TECH_NOMAD',name:'數位遊牧'}]},
+    { id:'SPORT', icon:'💪', name:'運動健身', circles:[
+        {code:'SPORT_BADMINTON',name:'羽球夥伴'},{code:'SPORT_TENNIS',name:'網球約打'},
+        {code:'SPORT_GYM',name:'健身早鳥'},{code:'SPORT_CLIMBING',name:'攀岩抱石'},
+        {code:'SPORT_CYCLING',name:'夜騎路線'},{code:'SPORT_HIKING',name:'山林健行'}]},
+    { id:'FAMILY', icon:'👶', name:'親子家庭', circles:[
+        {code:'FAMILY_NEW',name:'新手爸媽'},{code:'FAMILY_INDOOR',name:'室內樂園'},
+        {code:'FAMILY_CAMPING',name:'戶外露營'},{code:'FAMILY_EDU',name:'育兒交流'},
+        {code:'FAMILY_MOM',name:'孕媽互助'},{code:'FAMILY_GRAND',name:'爺奶帶娃'}]},
+    { id:'FOOD', icon:'🍜', name:'美食探店', circles:[
+        {code:'FOOD_ALLEY',name:'巷弄美食'},{code:'FOOD_COFFEE',name:'精品咖啡'},
+        {code:'FOOD_DESERT',name:'甜點午茶'},{code:'FOOD_NIGHT',name:'深夜食堂'},
+        {code:'FOOD_VEGAN',name:'植物飲食'},{code:'FOOD_COOKING',name:'居家料理'}]},
+    { id:'LIFE', icon:'🎨', name:'生活風格', circles:[
+        {code:'NIGHT_OWL',name:'夜貓生活'},{code:'LIFE_PHOTO',name:'街拍夜景'},
+        {code:'LIFE_HANDMADE',name:'手作體驗'},{code:'LIFE_BOARDGAME',name:'桌遊劇本'},
+        {code:'LIFE_VOLUNTEER',name:'志工夥伴'},{code:'LIFE_MEETUP',name:'同城揪團'}]}
 ];
 const ALL_CIRCLES = DOMAINS.flatMap(d => d.circles.map(c => ({code:c.code,name:c.name,domain:d.id,domainName:d.name,icon:d.icon})));
+
+/* ---------- 向下相容：舊代碼映射表（保護現有測試帳號資料不壞掉）---------- */
+const LEGACY_CIRCLE_MAP = {
+  // 舊代碼 → 新代碼（Circle Board 官方總字典）
+  'TECH_DEV': 'TECH_FREELANCE',
+  'AI_PRODUCT': 'TECH_AI',
+  'ECOM_MARKETING': 'TECH_NOMAD',
+  'MFG_ENG': 'TECH_GADGET',
+  'MED_SHIFT': 'SPORT_CYCLING',
+  'DOC_THERAPY': 'LIFE_VOLUNTEER',
+  'HERO_GUARD': 'SPORT_GYM',
+  'SOCIAL_CARE': 'LIFE_VOLUNTEER',
+  'BIZ_ELITE': 'TECH_STARTUP',
+  'LAW_FINANCE': 'TECH_STARTUP',
+  'PUBLIC_STABLE': 'FAMILY_NEW',
+  'FRESH_GRAD': 'TECH_FREELANCE',
+  'BAR_DINING': 'FOOD_NIGHT',
+  'WEEKDAY_OFF': 'LIFE_MEETUP',
+  'AVIATION_NOMAD': 'TECH_NOMAD',
+  'CREATIVE_SOUL': 'LIFE_HANDMADE',
+  'CRAFT_MASTER': 'FOOD_COFFEE',
+  'CREATOR_MEDIA': 'LIFE_HANDMADE',
+  'AUTO_CRAFT': 'LIFE_HANDMADE',
+  'ACG_CORE': 'LIFE_BOARDGAME',
+  'COS_DOUJIN': 'LIFE_BOARDGAME',
+  'BOARD_LARP': 'LIFE_BOARDGAME',
+  'INDIE_MUSIC': 'LIFE_MEETUP',
+  'GAP_RECHARGE': 'LIFE_MEETUP',
+  'FULLTIME_EXAM': 'LIFE_MEETUP',
+  'FIRE_CHILL': 'TECH_FREELANCE',
+  'CARE_HEAL': 'LIFE_VOLUNTEER',
+  'SENIOR_GOLD': 'FAMILY_GRAND',
+  'SECOND_SPRING': 'FAMILY_GRAND',
+  'RETIRED_PRO': 'FAMILY_GRAND',
+  'DINK_FREE': 'LIFE_MEETUP',
+  'UNI_ROOKIE': 'FAMILY_NEW',
+  'GRAD_RESEARCH': 'TECH_AI',
+  'OVERSEAS_RETURN': 'TECH_NOMAD',
+  'CAMPUS_CLUB': 'LIFE_MEETUP'
+};
+
+/* 輔助函式：將舊代碼轉為新代碼（找不到則回傳原值） */
+function resolveLegacyCircle(code) {
+  if (!code) return code;
+  const upper = code.trim().toUpperCase();
+  return LEGACY_CIRCLE_MAP[upper] || upper;
+}
+
 const DANGER_WORDS = ['假賣貨便','先匯款','投資穩賺','穩賺不賠','高報酬','保證獲利','轉帳到','bit.ly','tinyurl','goo.gl','reurl.cc','短網址'];
 
 let currentUser=null, currentProfile=null, activeMatchId=null, currentSection='swipe', msgChannel=null;
@@ -379,7 +424,11 @@ let routedCircle=null, galleryPhotos=[], unreadCount=0, roomPartnerId=null, room
 let drawerUser=null, drawerPhotos=[], drawerIndex=0;
 
 function clearUrlParams(){ try{ window.history.replaceState({}, document.title, window.location.pathname); }catch(e){} }
-function circleLabel(code){ const c=ALL_CIRCLES.find(x=>x.code===code); return c?(c.icon+' '+c.name):(code||'未指定圈層'); }
+function circleLabel(code){ 
+    const resolved = resolveLegacyCircle(code);
+    const c=ALL_CIRCLES.find(x=>x.code===resolved); 
+    return c?(c.icon+' '+c.name):(resolved||'未指定圈層'); 
+}
 function avatarOf(u){ return (u&&u.avatar_url) || ('https://api.dicebear.com/7.x/notionists/svg?seed='+encodeURIComponent((u&&u.id)||(u&&u.nickname)||'User')); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 function photosOf(u){ const a=Array.isArray(u&&u.photo_gallery)?u.photo_gallery.filter(x=>typeof x==='string'&&x):[]; return a.length?a.slice(0,6):[avatarOf(u)]; }
@@ -387,9 +436,21 @@ function isDanger(t){ const s=String(t||'').toLowerCase(); return DANGER_WORDS.f
 
 /* ---------- URL 分身術 ---------- */
 function readRoutedCircle(){
-    const c=(new URLSearchParams(window.location.search).get('c')||'').trim().toUpperCase();
-    if(c && ALL_CIRCLES.some(x=>x.code===c)){ routedCircle=c; try{ sessionStorage.setItem('circleRoute',c); }catch(e){} }
-    else{ try{ const s=(sessionStorage.getItem('circleRoute')||'').toUpperCase(); if(s&&ALL_CIRCLES.some(x=>x.code===s)) routedCircle=s; }catch(e){} }
+    // 支援 ?circle= 與 ?c= 兩種參數（向下相容）
+    const params = new URLSearchParams(window.location.search);
+    let c = (params.get('circle') || params.get('c') || '').trim().toUpperCase();
+    // 先嘗試解析舊代碼
+    c = resolveLegacyCircle(c);
+    if(c && ALL_CIRCLES.some(x=>x.code===c)){ 
+        routedCircle=c; 
+        try{ sessionStorage.setItem('circleRoute',c); }catch(e){} 
+    }
+    else{ 
+        try{ 
+            const s=(sessionStorage.getItem('circleRoute')||'').toUpperCase(); 
+            if(s&&ALL_CIRCLES.some(x=>x.code===s)) routedCircle=s; 
+        }catch(e){} 
+    }
 }
 function applyRouteToHome(){
     const t=document.getElementById('guestTitle'), s=document.getElementById('guestSubtitle'), w=document.getElementById('guestNineGridWrap'), p=document.getElementById('guestThemedPanel');
