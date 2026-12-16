@@ -154,7 +154,7 @@ body{display:flex;justify-content:center;}
   <main id="guestView" class="screen">
     <div style="text-align:center;padding:26px 0 12px;">
       <h1 id="guestTitle" class="grad-text" style="font-size:2.1rem;margin:0 0 10px;">圈圈 CircleMatch</h1>
-      <p id="guestSubtitle" class="sub" style="font-size:.95rem;margin:0 0 18px;">按職業、作息與生活品味分圈，遇見真正同頻的靈魂伴侶</p>
+      <p id="guestSubtitle" class="sub" style="font-size:.95rem;margin:0 0 18px;">按作息節奏、人群狀態與生活品味分圈，遇見真正同頻的靈魂伴侶</p>
       <button class="btn-grad" style="padding:13px 28px;font-size:1rem;" onclick="joinRoutedCircle()">立即免費加入圈圈</button>
     </div>
     <div id="guestThemedPanel" class="card hidden" style="text-align:center;">
@@ -164,7 +164,7 @@ body{display:flex;justify-content:center;}
       <button class="btn-ghost" style="padding:8px 14px;" onclick="window.location.href=window.location.pathname">🌌 返回主宇宙</button>
     </div>
     <div id="guestNineGridWrap">
-      <h2 class="section-title">🏔️ 九大生活領域 × 36 個生活圈層</h2>
+      <h2 class="section-title">🏔️ 九大人群狀態族群館 × 36 個核心生活圈層</h2>
       <p class="sub" style="margin-bottom:12px;">點擊領域卡片，展開該領域的 4 個圈層</p>
       <div id="nineGrid" class="nine-grid"></div>
       <div id="domainCirclePanel" class="card hidden" style="margin-top:14px;">
@@ -342,30 +342,42 @@ const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const MAIN_SITE = 'https://taichung-ai-dev.github.io/taichung-dating-mvp/';
 
 const DOMAINS = [
-    { id:'PET', icon:'🐾', name:'寵物關懷', circles:[
-        {code:'PET_DAILY',name:'毛孩日常'},{code:'PET_MEDICAL',name:'醫療急救'},
-        {code:'PET_PARK',name:'公園放電'},{code:'PET_FRIENDLY',name:'友善住宿'},
-        {code:'PET_GROOMING',name:'美容洗澡'},{code:'PET_ADOPTION',name:'浪浪公益'}]},
-    { id:'TECH', icon:'💻', name:'科技咖啡', circles:[
+    // 1. 夜貓族
+    { id:'NIGHT', icon:'🌙', name:'夜貓族', circles:[
+        {code:'NIGHT_OWL',name:'夜貓生活'},{code:'FOOD_NIGHT',name:'深夜食堂'},
+        {code:'SPORT_CYCLING',name:'夜騎路線'},{code:'LIFE_PHOTO',name:'街拍夜景'}]},
+    // 2. 校園學生與備考族
+    { id:'CAMPUS', icon:'🎓', name:'校園學生與備考族', circles:[
+        {code:'CAMPUS_LIFE',name:'校園學生'},{code:'GRAD_RESEARCH',name:'碩博研究'},
+        {code:'EXAM_STUDY',name:'備考充電'},{code:'CAREER_SHIFT',name:'轉職探索'}]},
+    // 3. 自由接案與創業者
+    { id:'TECH', icon:'💻', name:'自由接案與創業者', circles:[
         {code:'TECH_FREELANCE',name:'自由工作'},{code:'TECH_CAFE',name:'充電地圖'},
-        {code:'TECH_AI',name:'AI 創作'},{code:'TECH_STARTUP',name:'創業實戰'},
-        {code:'TECH_GADGET',name:'3C 評測'},{code:'TECH_NOMAD',name:'數位遊牧'}]},
-    { id:'SPORT', icon:'💪', name:'運動健身', circles:[
+        {code:'TECH_AI',name:'AI 創作'},{code:'TECH_STARTUP',name:'創業實戰'}]},
+    // 4. 數位遊牧與探索者
+    { id:'NOMAD', icon:'✈️', name:'數位遊牧與探索者', circles:[
+        {code:'TECH_NOMAD',name:'數位遊牧'},{code:'SPORT_HIKING',name:'山林健行'},
+        {code:'FAMILY_CAMPING',name:'戶外露營'},{code:'TECH_GADGET',name:'3C 評測'}]},
+    // 5. 運動燃脂與挑戰派
+    { id:'SPORT', icon:'💪', name:'運動燃脂與挑戰派', circles:[
         {code:'SPORT_BADMINTON',name:'羽球夥伴'},{code:'SPORT_TENNIS',name:'網球約打'},
-        {code:'SPORT_GYM',name:'健身早鳥'},{code:'SPORT_CLIMBING',name:'攀岩抱石'},
-        {code:'SPORT_CYCLING',name:'夜騎路線'},{code:'SPORT_HIKING',name:'山林健行'}]},
-    { id:'FAMILY', icon:'👶', name:'親子家庭', circles:[
+        {code:'SPORT_GYM',name:'健身早鳥'},{code:'SPORT_CLIMBING',name:'攀岩抱石'}]},
+    // 6. 毛孩家長與守護者
+    { id:'PET', icon:'🐾', name:'毛孩家長與守護者', circles:[
+        {code:'PET_DAILY',name:'毛孩日常'},{code:'PET_MEDICAL',name:'醫療急救'},
+        {code:'PET_PARK',name:'公園放電'},{code:'PET_FRIENDLY',name:'友善住宿'}]},
+    // 7. 育兒家庭與親子族
+    { id:'FAMILY', icon:'👶', name:'育兒家庭與親子族', circles:[
         {code:'FAMILY_NEW',name:'新手爸媽'},{code:'FAMILY_INDOOR',name:'室內樂園'},
-        {code:'FAMILY_CAMPING',name:'戶外露營'},{code:'FAMILY_EDU',name:'育兒交流'},
-        {code:'FAMILY_MOM',name:'孕媽互助'},{code:'FAMILY_GRAND',name:'爺奶帶娃'}]},
-    { id:'FOOD', icon:'🍜', name:'美食探店', circles:[
-        {code:'FOOD_ALLEY',name:'巷弄美食'},{code:'FOOD_COFFEE',name:'精品咖啡'},
-        {code:'FOOD_DESERT',name:'甜點午茶'},{code:'FOOD_NIGHT',name:'深夜食堂'},
-        {code:'FOOD_VEGAN',name:'植物飲食'},{code:'FOOD_COOKING',name:'居家料理'}]},
-    { id:'LIFE', icon:'🎨', name:'生活風格', circles:[
-        {code:'NIGHT_OWL',name:'夜貓生活'},{code:'LIFE_PHOTO',name:'街拍夜景'},
-        {code:'LIFE_HANDMADE',name:'手作體驗'},{code:'LIFE_BOARDGAME',name:'桌遊劇本'},
-        {code:'LIFE_VOLUNTEER',name:'志工夥伴'},{code:'LIFE_MEETUP',name:'同城揪團'}]}
+        {code:'FAMILY_EDU',name:'育兒交流'},{code:'PET_ADOPTION',name:'浪浪公益'}]},
+    // 8. 咖啡探店與生活家
+    { id:'COFFEE', icon:'☕', name:'咖啡探店與生活家', circles:[
+        {code:'FOOD_COFFEE',name:'精品咖啡'},{code:'FOOD_DESERT',name:'甜點午茶'},
+        {code:'FOOD_ALLEY',name:'巷弄美食'},{code:'FOOD_VEGAN',name:'植物飲食'}]},
+    // 9. 社交揪團與手作派
+    { id:'SOCIAL', icon:'🎲', name:'社交揪團與手作派', circles:[
+        {code:'LIFE_BOARDGAME',name:'桌遊劇本'},{code:'LIFE_MEETUP',name:'同城揪團'},
+        {code:'LIFE_HANDMADE',name:'手作體驗'},{code:'LIFE_VOLUNTEER',name:'志工夥伴'}]}
 ];
 const ALL_CIRCLES = DOMAINS.flatMap(d => d.circles.map(c => ({code:c.code,name:c.name,domain:d.id,domainName:d.name,icon:d.icon})));
 
@@ -408,6 +420,14 @@ const LEGACY_CIRCLE_MAP = {
   'OVERSEAS_RETURN': 'TECH_NOMAD',
   'CAMPUS_CLUB': 'LIFE_MEETUP'
 };
+
+/* ---------- 後備圈層映射（保護現有測試帳號資料不壞掉）---------- */
+const RESERVE_CIRCLES = [
+  'PET_GROOMING',   // 美容洗澡
+  'FAMILY_MOM',     // 孕媽互助
+  'FAMILY_GRAND',   // 爺奶帶娃
+  'FOOD_COOKING'    // 居家料理
+];
 
 /* 輔助函式：將舊代碼轉為新代碼（找不到則回傳原值） */
 function resolveLegacyCircle(code) {
