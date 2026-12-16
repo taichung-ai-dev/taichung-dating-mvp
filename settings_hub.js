@@ -415,20 +415,4 @@
     }
   };
 
-  // Inject gear icon into top header or navbar if exists
-  window.addEventListener('DOMContentLoaded', () => {
-    setTimeout(() => {
-      // Check if gear button exists, else inject
-      let header = document.querySelector('header') || document.querySelector('.flex.justify-between');
-      if (header && !document.getElementById('gearSettingsBtn')) {
-        const gearBtn = document.createElement('button');
-        gearBtn.id = 'gearSettingsBtn';
-        gearBtn.innerHTML = '⚙';
-        gearBtn.style.cssText = 'background:rgba(255,255,255,0.1); border:none; color:#fff; font-size:20px; width:40px; height:40px; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; margin-left:10px;';
-        gearBtn.onclick = () => window.SettingsHub.openModal();
-        header.appendChild(gearBtn);
-      }
-    }, 1500);
-  });
-
 })();
