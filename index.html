@@ -791,6 +791,44 @@ function setupGlobalMessageListener(){
             /* ★ 紅點真實連動：列表正在顯示且不在房內時，即時重算未讀紅點 */
             if(currentSection==='chats'&&!inRoom){ try{ renderChatList(); }catch(e){} }
         }).subscribe();
+
+    /* ============================================================
+       ★ 斷網恢復 / 切回 App 自動補抓漏訊機制 (P0 修補)
+       - online: 手機從飛航模式/地下室斷網恢復連線
+       - visibilitychange: 從背景切換回聊天室畫面
+       兩者皆在 activeMatchId 存在時呼叫 loadMessages() 補抓漏訊並更新已讀
+       ============================================================ */
+    if (!window.__cmCatchupBound) {
+        window.__cmCatchupBound = true;
+
+        // 1. 網路恢復連線
+        window.addEventListener('online', async () => {
+            try {
+                if (activeMatchId && currentUser) {
+                    console.log('[Catchup] online event → loadMessages()');
+                    await loadMessages();
+                    await markRoomAsRead(activeMatchId);
+                    if (typeof hasUnreadFrom === 'function') {
+                        try { await renderChatList(); } catch (e) {}
+                    }
+                }
+            } catch (e) { console.warn('[Catchup] online handler error:', e); }
+        });
+
+        // 2. 頁面可見性變化（從背景切回前景）
+        document.addEventListener('visibilitychange', async () => {
+            try {
+                if (document.visibilityState === 'visible' && activeMatchId && currentUser) {
+                    console.log('[Catchup] visibilitychange → visible → loadMessages()');
+                    await loadMessages();
+                    await markRoomAsRead(activeMatchId);
+                    if (typeof hasUnreadFrom === 'function') {
+                        try { await renderChatList(); } catch (e) {}
+                    }
+                }
+            } catch (e) { console.warn('[Catchup] visibilitychange handler error:', e); }
+        });
+    }
 }
 
 /* ---------- 滑卡 ---------- */
