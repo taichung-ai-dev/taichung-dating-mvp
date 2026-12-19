@@ -124,11 +124,6 @@ body{display:flex;justify-content:center;}
 .chat-input-row{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#101218;}
 .chat-input-row .input{flex:1;}
 .send-btn{background:linear-gradient(135deg,#f97316,#ec4899);color:#fff;border:none;border-radius:999px;padding:0 18px;font-weight:700;cursor:pointer;}
-.photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
-.photo-frame{position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:var(--card2);border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;}
-.photo-frame.has{border-style:solid;border-color:var(--green);cursor:default;}
-.photo-frame img{width:100%;height:100%;object-fit:cover;}
-.photo-del{position:absolute;top:5px;right:5px;background:#ef4444;color:#fff;border-radius:999px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;cursor:pointer;}
 .section-title{font-size:1.15rem;font-weight:800;margin:2px 0 10px;}
 .sub{color:var(--muted);font-size:.8rem;}
 .modal-bg{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px;}
@@ -137,8 +132,8 @@ body{display:flex;justify-content:center;}
 .nine-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;}
 .grid-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 8px;text-align:center;cursor:pointer;}
 
-/* ===== 1+5 非對稱照片網格 ===== */
-.photo-grid-v2{display:grid;grid-template-areas:"main main side1" "main main side2" "main main side3" "main main side4" "main main side5";gap:10px;}
+/* ===== 1+5 非對稱照片網格（標準 3 列滿版拼貼） ===== */
+.photo-grid-v2{display:grid;grid-template-columns:repeat(3,1fr);grid-template-areas:"main main side1" "main main side2" "side3 side4 side5";gap:10px;}
 .photo-grid-v2 .photo-slot{position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:var(--card2);border:2px dashed var(--line);}
 .photo-grid-v2 .photo-slot.main{grid-area:main;aspect-ratio:1/1;}
 .photo-grid-v2 .photo-slot.side1{grid-area:side1;}
@@ -150,6 +145,13 @@ body{display:flex;justify-content:center;}
 .photo-grid-v2 .photo-slot img{width:100%;height:100%;object-fit:cover;}
 .photo-grid-v2 .photo-slot.empty{display:flex;align-items:center;justify-content:center;cursor:pointer;}
 .photo-grid-v2 .photo-slot.empty .sub{color:var(--muted);font-size:2rem;}
+
+/* 主頭貼小標籤（左上角，不遮擋臉部） */
+.main-badge{position:absolute;top:6px;left:6px;z-index:3;background:rgba(249,115,22,.95);color:#fff;font-size:.6rem;font-weight:800;padding:2px 6px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3);}
+
+/* 全屏預覽底部操作按鈕 */
+.fs-action-btn{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:12;background:linear-gradient(135deg,var(--orange),var(--pink));color:#fff;border:none;border-radius:999px;padding:10px 20px;font-size:.8rem;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(249,115,22,.4);opacity:0;transform:translateX(-50%) translateY(10px);transition:opacity .2s ease,transform .2s ease;}
+.fs-action-btn.visible{opacity:1;transform:translateX(-50%) translateY(0);}
 
 /* 完成度進度條 */
 .completion-bar{height:4px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:6px;}
@@ -348,6 +350,7 @@ body{display:flex;justify-content:center;}
     <div class="fs-nav next" onclick="fsPhotoNav(1)" aria-label="下一張"></div>
     <img id="fsImage" src="" alt="照片預覽">
     <button class="fs-close" onclick="closeFullscreenPhoto()" aria-label="關閉預覽">✕</button>
+    <button class="fs-action-btn" id="fsActionBtn" onclick="openPhotoActionSheet(fsIndex)" aria-label="照片操作">⚙️ 設為主頭貼 / 刪除</button>
   </div>
 
   <!-- 底部單手操作抽屜 -->
@@ -1273,7 +1276,7 @@ function viewRoomAlbum(){ openPartnerProfileFromChat(); }   /* 相容舊呼叫�
 function renderGallery(){
     const g=document.getElementById('myPhotoGrid'); if(!g) return; const h=[], areas=['main','side1','side2','side3','side4','side5'];
     for(let i=0;i<6;i++){ const url=galleryPhotos[i]; const area=areas[i];
-        if(url) h.push(`<div class="photo-slot ${area} has" data-index="${i}"><img src="${url}" alt="照 ${i+1}"></div>`);
+        if(url) h.push(`<div class="photo-slot ${area} has" data-index="${i}"><img src="${url}" alt="照 ${i+1}">${i===0?'<span class="main-badge">⭐ 主頭貼</span>':''}</div>`);
         else h.push(`<div class="photo-slot ${area} empty" data-index="${i}" onclick="document.getElementById('galleryFileInput').click()"><div class="sub">＋</div></div>`);
     }
     g.innerHTML=h.join('');
@@ -1294,10 +1297,12 @@ function openFullscreenPhoto(index, fromProfile=false){
     document.getElementById('fsImage').src=fsPhotos[fsIndex];
     document.getElementById('fsProgress').innerHTML=fsPhotos.map((_,i)=>`<div class="seg ${i===fsIndex?'on':''}"></div>`).join('');
     document.getElementById('fullscreenPhotoViewer').classList.add('show');
+    document.getElementById('fsActionBtn').classList.add('visible');
     document.body.style.overflow='hidden';
 }
 function closeFullscreenPhoto(){
     document.getElementById('fullscreenPhotoViewer').classList.remove('show');
+    document.getElementById('fsActionBtn').classList.remove('visible');
     document.body.style.overflow='';
     fsPhotos=[]; fsIndex=0; fsFromProfile=false;
 }

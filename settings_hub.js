@@ -122,9 +122,17 @@
           </div>
           <div class="settings-field">
             <label>年齡範圍: <span id="valAgeRange">18 - 45</span> 歲</label>
-            <div style="display:flex; gap:10px;">
-              <input type="number" id="hubAgeMin" value="18" min="18" max="95">
-              <input type="number" id="hubAgeMax" value="45" min="18" max="95">
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:12px; color:#9ca3af; min-width:40px;">最小</span>
+                <input type="range" id="hubAgeMin" min="18" max="110" value="18" style="flex:1;" oninput="window.SettingsHub.onAgeSliderChange()">
+                <span id="valAgeMin" style="font-size:12px; color:#fff; min-width:28px; text-align:right;">18</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:12px; color:#9ca3af; min-width:40px;">最大</span>
+                <input type="range" id="hubAgeMax" min="18" max="110" value="45" style="flex:1;" oninput="window.SettingsHub.onAgeSliderChange()">
+                <span id="valAgeMax" style="font-size:12px; color:#fff; min-width:28px; text-align:right;">45</span>
+              </div>
             </div>
           </div>
           <div class="settings-field">
@@ -237,6 +245,13 @@
       } catch (e) {
         console.error("Error loading profile in settings hub:", e);
       }
+      // Initialize age range sliders from localStorage (filter preferences)
+      const savedMin = localStorage.getItem('hubAgeMin');
+      const savedMax = localStorage.getItem('hubAgeMax');
+      if (savedMin) document.getElementById('hubAgeMin').value = savedMin;
+      if (savedMax) document.getElementById('hubAgeMax').value = savedMax;
+      // Trigger initial sync of displayed values
+      window.SettingsHub.onAgeSliderChange();
     },
 
     calculateCompletion: function() {
@@ -262,6 +277,28 @@
       const txt = document.getElementById('hubCompletionText');
       if (bar) bar.style.width = pct + '%';
       if (txt) txt.innerText = pct + '%';
+    },
+
+    onAgeSliderChange: function() {
+      const minEl = document.getElementById('hubAgeMin');
+      const maxEl = document.getElementById('hubAgeMax');
+      const valRange = document.getElementById('valAgeRange');
+      const valMin = document.getElementById('valAgeMin');
+      const valMax = document.getElementById('valAgeMax');
+      if (!minEl || !maxEl || !valRange) return;
+      let minVal = parseInt(minEl.value);
+      let maxVal = parseInt(maxEl.value);
+      if (minVal > maxVal) {
+        // Prevent inversion: adjust min to max
+        minEl.value = maxVal;
+        minVal = maxVal;
+      }
+      if (valMin) valMin.innerText = minVal;
+      if (valMax) valMax.innerText = maxVal;
+      valRange.innerText = `${minVal} - ${maxVal}`;
+      // Persist filter preferences
+      localStorage.setItem('hubAgeMin', minVal);
+      localStorage.setItem('hubAgeMax', maxVal);
     },
 
     saveData: async function() {
