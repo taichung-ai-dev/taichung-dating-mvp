@@ -474,12 +474,7 @@
     /* 2) 底部「← 不儲存，直接返回主畫面」——置於儲存按鈕下方 */
     var saveBtn = modal.querySelector('.settings-save-btn');
     if (saveBtn && !modal.querySelector('.cm-sg-back')) {
-      var back = document.createElement('button');
-      back.type = 'button';
-      back.className = 'cm-sg-back';
-      back.textContent = '← 不儲存，直接返回主畫面';
-      back.addEventListener('click', function (ev) { ev.stopPropagation(); closeSettings(); });
-      saveBtn.parentNode.insertBefore(back, saveBtn.nextSibling);
+      // Removed: keep only sticky top bar close button
     }
     /* 3) 點擊半透明黑底背景直接關閉 */
     if (modal.dataset.cmBackdrop !== '1') {

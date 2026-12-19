@@ -14,7 +14,7 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#0b0c10;--card:#16181f;--card2:#1e2029;--line:#2a2d38;--text:#f8fafc;--muted:#9ca3af;--orange:#f97316;--pink:#ec4899;--green:#10b981;--blue:#38bdf8;}
+:root{--bg:#0b0c10;--card:#16181f;--card2:#1e2029;--line:#2a2d38;--text:#f8fafc;--muted:#9ca3af;--orange:#f97316;--pink:#ec4899;--green:#10b981;--blue:#38bdf8;--verified:#3b82f6;--success:#10b981;--danger:#ef4444;}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;background:#050608;color:var(--text);font-family:'PingFang TC','Microsoft JhengHei',sans-serif;}
 body{display:flex;justify-content:center;}
@@ -136,6 +136,57 @@ body{display:flex;justify-content:center;}
 .row{display:flex;gap:8px;flex-wrap:wrap;}
 .nine-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;}
 .grid-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 8px;text-align:center;cursor:pointer;}
+
+/* ===== 1+5 非對稱照片網格 ===== */
+.photo-grid-v2{display:grid;grid-template-areas:"main main side1" "main main side2" "main main side3" "main main side4" "main main side5";gap:10px;}
+.photo-grid-v2 .photo-slot{position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:var(--card2);border:2px dashed var(--line);}
+.photo-grid-v2 .photo-slot.main{grid-area:main;aspect-ratio:1/1;}
+.photo-grid-v2 .photo-slot.side1{grid-area:side1;}
+.photo-grid-v2 .photo-slot.side2{grid-area:side2;}
+.photo-grid-v2 .photo-slot.side3{grid-area:side3;}
+.photo-grid-v2 .photo-slot.side4{grid-area:side4;}
+.photo-grid-v2 .photo-slot.side5{grid-area:side5;}
+.photo-grid-v2 .photo-slot.has{border-style:solid;border-color:var(--green);}
+.photo-grid-v2 .photo-slot img{width:100%;height:100%;object-fit:cover;}
+.photo-grid-v2 .photo-slot.empty{display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.photo-grid-v2 .photo-slot.empty .sub{color:var(--muted);font-size:2rem;}
+
+/* 完成度進度條 */
+.completion-bar{height:4px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:6px;}
+.completion-bar .fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--orange),var(--pink));transition:width .4s ease;}
+.completion-label{display:flex;justify-content:space-between;align-items:center;font-size:.7rem;color:var(--muted);margin-bottom:4px;}
+
+/* 藍勾驗證徽章 */
+.verified-badge{display:inline-flex;align-items:center;gap:4px;font-size:.7rem;font-weight:700;color:var(--verified);background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.3);border-radius:999px;padding:2px 8px;}
+
+/* 圓角膠囊標籤 */
+.pill-tag{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:4px 10px;font-size:.7rem;font-weight:700;background:var(--card2);color:var(--text);border:1px solid var(--line);margin:2px 4px 2px 0;white-space:nowrap;}
+.pill-tag .ico{font-size:.8rem;}
+
+/* 全屏照片預覽 */
+#fullscreenPhotoViewer{position:fixed;inset:0;z-index:10060;background:#050608;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;visibility:hidden;transition:opacity .2s ease,visibility .2s ease;}
+#fullscreenPhotoViewer.show{opacity:1;visibility:visible;}
+#fullscreenPhotoViewer img{max-width:95%;max-height:75vh;object-fit:contain;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.8);touch-action:none;}
+#fullscreenPhotoViewer .fs-progress{position:absolute;top:16px;left:16px;right:16px;display:flex;gap:4px;z-index:10;}
+#fullscreenPhotoViewer .fs-progress .seg{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.3);}
+#fullscreenPhotoViewer .fs-progress .seg.on{background:#fff;}
+#fullscreenPhotoViewer .fs-nav{position:absolute;top:0;bottom:0;width:50%;z-index:5;}
+#fullscreenPhotoViewer .fs-nav.prev{left:0;}
+#fullscreenPhotoViewer .fs-nav.next{right:0;}
+#fullscreenPhotoViewer .fs-close{position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.15);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:1.3rem;cursor:pointer;z-index:10;display:flex;align-items:center;justify-content:center;}
+
+/* 底部單手操作抽屜 */
+#photoActionSheet{position:fixed;left:50%;transform:translateX(-50%) translateY(100%);bottom:0;width:100%;max-width:430px;background:var(--bg);z-index:10070;border-radius:22px 22px 0 0;box-shadow:0 -12px 50px rgba(0,0,0,.7);padding:16px 14px calc(20px + env(safe-area-inset-bottom));opacity:0;visibility:hidden;transition:transform .28s cubic-bezier(.16,1,.3,1),opacity .28s ease,visibility .28s ease;}
+#photoActionSheet.show{transform:translateX(-50%) translateY(0);opacity:1;visibility:visible;}
+#photoActionSheet .sheet-handle{width:40px;height:4px;border-radius:999px;background:var(--line);margin:0 auto 12px;}
+#photoActionSheet .sheet-title{text-align:center;font-size:.9rem;font-weight:700;color:var(--muted);margin-bottom:16px;}
+#photoActionSheet .sheet-actions{display:flex;flex-direction:column;gap:10px;}
+#photoActionSheet .sheet-btn{display:flex;align-items:center;justify-content:center;gap:10px;padding:16px 20px;border-radius:14px;font-size:.95rem;font-weight:700;cursor:pointer;border:none;transition:transform .1s,background .15s;}
+#photoActionSheet .sheet-btn:active{transform:scale(.98);}
+#photoActionSheet .sheet-btn.primary{background:linear-gradient(135deg,var(--orange),var(--pink));color:#fff;}
+#photoActionSheet .sheet-btn.danger{background:linear-gradient(135deg,#fb7185,#e11d48);color:#fff;}
+#photoActionSheet .sheet-btn.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);}
+#photoActionSheet .sheet-btn .ico{font-size:1.1rem;}
 </style>
 <style>@supports (-webkit-touch-callout:none){input,textarea,select{font-size:16px;}}</style>
 </head>
@@ -220,19 +271,31 @@ body{display:flex;justify-content:center;}
   <main id="screenProfile" class="screen hidden">
     <div class="card" style="text-align:center;">
       <img id="avatarPreview" class="avatar56" style="width:84px;height:84px;border:3px solid var(--green);" src="https://api.dicebear.com/7.x/notionists/svg?seed=User" alt="頭像">
-      <h2 id="memberNickname" style="margin:10px 0 4px;font-size:1.2rem;">會員暱稱</h2>
-      <p id="memberCircle" class="sub" style="margin:0 0 12px;">所屬圈層</p>
-      <button class="btn-ghost" style="padding:8px 14px;" onclick="openCircleSettings()">✏️ 修改圈層</button>
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 4px;flex-wrap:wrap;">
+        <h2 id="memberNickname" style="margin:0;font-size:1.2rem;">會員暱稱</h2>
+        <span id="verifiedBadge" class="verified-badge hidden">✅ 已驗證</span>
+        <button class="icon-btn" onclick="openProfileDrawerPreview(currentProfile.id)" title="預覽他人視角名片" style="margin-left:4px;">👁️</button>
+      </div>
+      <p id="memberCircle" class="sub" style="margin:0 0 8px;">所屬圈層</p>
+      <div class="completion-label">
+        <span>檔案完整度</span>
+        <span id="completionPct">0%</span>
+      </div>
+      <div class="completion-bar"><div id="completionFill" class="fill" style="width:0%"></div></div>
     </div>
     <div class="card">
       <h3 class="section-title" style="font-size:1rem;">📸 我的 6 張生活照</h3>
-      <p class="sub" style="margin-bottom:12px;">自動壓縮（最長邊 700px／JPEG 0.78），最多 6 張，第 1 張為大頭貼。</p>
+      <p class="sub" style="margin-bottom:12px;">自動壓縮（最長邊 700px／JPEG 0.78），最多 6 張，第 1 張為大頭貼。點擊照片可全屏預覽與設定。</p>
       <input type="file" id="galleryFileInput" accept="image/*" multiple class="hidden" onchange="handleGalleryUpload(event)">
       <button class="btn-grad" style="padding:9px 16px;" onclick="document.getElementById('galleryFileInput').click()">＋ 選擇照片</button>
-      <div id="myPhotoGrid" class="photo-grid" style="margin-top:14px;"></div>
+      <div id="myPhotoGrid" class="photo-grid-v2" style="margin-top:14px;"></div>
       <p id="galleryStatus" class="sub" style="margin-top:10px;"></p>
     </div>
-    <button class="btn-ghost" style="width:100%;padding:12px;color:#fca5a5;" onclick="doLogout()">🚪 登出</button>
+    <div class="card" style="display:flex;gap:10px;margin-top:12px;">
+      <button class="btn-grad" style="flex:1;padding:12px;" onclick="openSettingsHub('edit')">⚙️ 編輯檔案</button>
+      <button class="btn-ghost" style="flex:1;padding:12px;" onclick="openSettingsHub('filter')">🎯 設定偏好</button>
+    </div>
+    <button class="btn-ghost" style="width:100%;padding:12px;color:#fca5a5;margin-top:10px;" onclick="doLogout()">🚪 登出</button>
   </main>
 
   <!-- 全螢幕聊天室 -->
@@ -274,8 +337,28 @@ body{display:flex;justify-content:center;}
     </div>
     <div class="mod"><h3>🔍 我想找尋</h3><p id="drawerSeek"></p></div>
     <div class="mod"><h3>❝ 關於我</h3><p id="drawerBio"></p></div>
-    <div class="mod"><h3>ℹ️ 基本資訊（Essentials）</h3><p id="drawerEssentials"></p></div>
+    <div class="mod"><h3>ℹ️ 基本資訊（Essentials）</h3><div id="drawerEssentials"></div></div>
     <div class="drawer-actions" id="drawerActions"></div>
+  </div>
+
+  <!-- 全屏照片預覽 -->
+  <div id="fullscreenPhotoViewer" role="dialog" aria-label="照片全屏預覽">
+    <div class="fs-progress" id="fsProgress"></div>
+    <div class="fs-nav prev" onclick="fsPhotoNav(-1)" aria-label="上一張"></div>
+    <div class="fs-nav next" onclick="fsPhotoNav(1)" aria-label="下一張"></div>
+    <img id="fsImage" src="" alt="照片預覽">
+    <button class="fs-close" onclick="closeFullscreenPhoto()" aria-label="關閉預覽">✕</button>
+  </div>
+
+  <!-- 底部單手操作抽屜 -->
+  <div id="photoActionSheet" role="dialog" aria-label="照片操作">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="sheetTitle">照片操作</div>
+    <div class="sheet-actions">
+      <button class="sheet-btn primary" id="btnSetMain" onclick="confirmSetMainPhoto()"><span class="ico">⭐</span>設為主頭貼</button>
+      <button class="sheet-btn danger" id="btnDeletePhoto" onclick="confirmDeletePhoto()"><span class="ico">🗑️</span>刪除此照片</button>
+      <button class="sheet-btn ghost" onclick="closePhotoActionSheet()"><span class="ico">✕</span>取消</button>
+    </div>
   </div>
 
   <!-- 登入/註冊 -->
@@ -478,7 +561,7 @@ const DANGER_WORDS = ['假賣貨便','先匯款','投資穩賺','穩賺不賠','
 let currentUser=null, currentProfile=null, activeMatchId=null, currentSection='swipe', msgChannel=null;
 let swipeDeck=[], swipeIndex=0, carouselIndex=0, matchedIds=new Set(), matchedProfiles={}, matchIdByPartner={};
 let routedCircle=null, galleryPhotos=[], unreadCount=0, roomPartnerId=null, roomPartnerName=null;
-let drawerUser=null, drawerPhotos=[], drawerIndex=0;
+let drawerUser=null, drawerPhotos=[], drawerIndex=0, drawerPreviewMode=false;
 
 function clearUrlParams(){ try{ window.history.replaceState({}, document.title, window.location.pathname); }catch(e){} }
 function circleLabel(code){ 
@@ -684,6 +767,12 @@ async function showDashboard(){
     document.getElementById('memberNickname').textContent=currentProfile.nickname;
     document.getElementById('memberCircle').textContent=circleLabel(currentProfile.home_circle);
     if(currentProfile.avatar_url){ document.getElementById('avatarPreview').src=currentProfile.avatar_url; }   /* ★修復：嚴禁在此寫 roomAvatar（會把「我自己」的頭像蓋到聊天室對方標題列） */
+    /* 完成度進度條與藍勾 */
+    const pct=currentProfile.profile_completion||0;
+    document.getElementById('completionPct').textContent=pct+'%';
+    document.getElementById('completionFill').style.width=pct+'%';
+    const vb=document.getElementById('verifiedBadge');
+    if(currentProfile.verified){ vb.classList.remove('hidden'); }else{ vb.classList.add('hidden'); }
     galleryPhotos=Array.isArray(currentProfile.photo_gallery)?currentProfile.photo_gallery.slice(0,6):[];
     renderGallery(); setupGlobalMessageListener();
     await loadMatchedIds(); await loadSwipeDeck(); await loadPosts(); await renderChatList();
@@ -698,6 +787,21 @@ function switchSection(sec){
     if(sec==='chats'){ document.getElementById('screenChats').classList.remove('hidden'); document.getElementById('tabChats').classList.add('active'); clearUnread(); renderChatList(); }
     if(sec==='likes'){ var sl=document.getElementById('screenLikes'); if(sl) sl.classList.remove('hidden'); var tl=document.getElementById('tabLikes'); if(tl) tl.classList.add('active'); try{ renderLikes(); }catch(e){} }
     if(sec==='profile'){ document.getElementById('screenProfile').classList.remove('hidden'); document.getElementById('tabProfile').classList.add('active'); renderGallery(); }
+}
+function openSettingsHub(mode){
+    if(!currentProfile) return alert('請先登入');
+    if(typeof window.SettingsHub!=='undefined' && window.SettingsHub.openModal){
+        window.SettingsHub.openModal();
+        setTimeout(()=>{
+            if(mode==='edit'){
+                const el=document.getElementById('pBio')||document.getElementById('pGender');
+                if(el) el.scrollIntoView({behavior:'smooth',block:'center'});
+            }else if(mode==='filter'){
+                const el=document.getElementById('hubMaxDist');
+                if(el) el.scrollIntoView({behavior:'smooth',block:'center'});
+            }
+        },150);
+    }
 }
 function setUnread(n){ unreadCount=n; const b=document.getElementById('chatUnreadBadge'); b.textContent=n; if(n>0) b.classList.remove('hidden'); else b.classList.add('hidden'); }
 function setLikesBadge(n){ const b=document.getElementById('likesBadge'); if(!b) return; b.textContent=n; if(n>0) b.classList.remove('hidden'); else b.classList.add('hidden'); }
@@ -950,7 +1054,12 @@ window.addEventListener('popstate',function(){
 /* ---------- 詳情抽屜 ---------- */
 function openProfileDrawerById(id){
     const u=swipeDeck.find(x=>x.id===id)||matchedProfiles[id]; if(!u) return alert('找不到會員資料');
-    drawerUser=u; drawerPhotos=photosOf(u); drawerIndex=0; renderDrawer(); document.getElementById('profileDrawer').classList.remove('hidden');
+    drawerUser=u; drawerPhotos=photosOf(u); drawerIndex=0; drawerPreviewMode=false; renderDrawer(); document.getElementById('profileDrawer').classList.remove('hidden');
+    cmPushLayer('drawer');
+}
+function openProfileDrawerPreview(id){
+    const u=swipeDeck.find(x=>x.id===id)||matchedProfiles[id]; if(!u) return alert('找不到會員資料');
+    drawerUser=u; drawerPhotos=photosOf(u); drawerIndex=0; drawerPreviewMode=true; renderDrawer(); document.getElementById('profileDrawer').classList.remove('hidden');
     cmPushLayer('drawer');
 }
 function renderDrawer(){
@@ -962,22 +1071,48 @@ function renderDrawer(){
     document.getElementById('drawerProgress').innerHTML=drawerPhotos.map((_,i)=>`<div class="seg ${i===drawerIndex?'on':''}"></div>`).join('');
     const cnt=document.getElementById('drawerCount');
     if(cnt) cnt.textContent=(drawerIndex+1)+' / '+drawerPhotos.length;
-    /* ★ 已配對狀態 → 不顯示 ❌⭐💚（既不合邏輯又遮擋下方文字），改為「💬 傳送訊息 / ← 返回聊天」 */
+    /* ★ 預覽模式：標題顯示「他人視角預覽」，隱藏操作按鈕 */
+    const isPreview=!!drawerPreviewMode;
     const act=document.getElementById('drawerActions');
     if(act){
-      const isMatched=!!(u&&u.id&&matchedIds.has(u.id));
-      act.innerHTML=isMatched
-        ? '<button class="act-pill msg" onclick="drawerSendMessage()">💬 傳送訊息</button>'
-        + '<button class="act-pill backm" onclick="closeProfileDrawer()">← 返回聊天</button>'
-        : '<button class="circbtn skip" onclick="drawerSkip()" title="略過">❌</button>'
-        + '<button class="circbtn star" onclick="drawerStar()" title="收藏／見面邀請">⭐</button>'
-        + '<button class="circbtn like" onclick="drawerLike()" title="喜歡">💚</button>';
+      if(isPreview){
+        act.innerHTML='';
+      }else{
+        const isMatched=!!(u&&u.id&&matchedIds.has(u.id));
+        act.innerHTML=isMatched
+          ? '<button class="act-pill msg" onclick="drawerSendMessage()">💬 傳送訊息</button>'
+          + '<button class="act-pill backm" onclick="closeProfileDrawer()">← 返回聊天</button>'
+          : '<button class="circbtn skip" onclick="drawerSkip()" title="略過">❌</button>'
+          + '<button class="circbtn star" onclick="drawerStar()" title="收藏／見面邀請">⭐</button>'
+          + '<button class="circbtn like" onclick="drawerLike()" title="喜歡">💚</button>';
+      }
     }
-    document.getElementById('drawerName').textContent=u.nickname||'';
+    document.getElementById('drawerName').textContent=isPreview?'他人視角預覽 · '+(u.nickname||''):(u.nickname||'');
     document.getElementById('drawerCircle').textContent=circleLabel(u.home_circle);
     document.getElementById('drawerSeek').textContent='希望遇見同圈層、作息相近、願意線下喝杯咖啡聊聊的對象。所屬圈層：'+circleLabel(u.home_circle)+'。';
     document.getElementById('drawerBio').textContent=u.bio||u.self_intro||u.introduction||'這個會員還沒寫自我介紹，來主動打招呼吧！';
-    document.getElementById('drawerEssentials').innerHTML='📍 所在城市：'+(u.city||'同圈同城')+'<br>📏 距離：約 '+(3+Math.floor(Math.random()*18))+' km（模糊顯示）<br>🛡️ 防詐認證：'+(u.verified?'✅ 已通過前鏡頭手勢自拍藍勾勾':'⚠️ 尚未完成藍勾勾認證');
+    /* 基本資訊：膠囊標籤流 */
+    const verifiedText=u.verified?'✅ 已通過真人驗證':'⚠️ 尚未完成真人驗證';
+    const distKm=3+Math.floor(Math.random()*18);
+    const tags=[
+        {ico:'📍',text:u.city||'同圈同城'},
+        {ico:'📏',text:'約 '+distKm+' km（模糊顯示）'},
+        {ico:'🛡️',text:verifiedText},
+        {ico:'🎂',text:u.birth_year?(2026-u.birth_year)+' 歲':''},
+        {ico:'⚥',text:u.gender||''},
+        {ico:'🎓',text:u.education||''},
+        {ico:'💼',text:u.profession||''},
+        {ico:'☕',text:u.drinking||''},
+        {ico:'🚬',text:u.smoking||''},
+        {ico:'🐱',text:u.pets||''},
+        {ico:'🏋️',text:u.fitness||''},
+        {ico:'💍',text:u.family_plan||''},
+        {ico:'💬',text:u.communication||''},
+        {ico:'💕',text:u.love_style||''},
+        {ico:'🎯',text:u.dating_expect||''},
+        {ico:'🌙',text:u.zodiac||''},
+    ].filter(t=>t.text);
+    document.getElementById('drawerEssentials').innerHTML=tags.map(t=>`<span class="pill-tag"><span class="ico">${t.ico}</span>${esc(t.text)}</span>`).join(' ');
 }
 function drawerPhotoNav(dir){ const n=drawerPhotos.length; if(n<=1) return; drawerIndex=(drawerIndex+dir+n)%n; renderDrawer(); }
 /* ★ 從聊天室頭像／氣泡頭像開啟對方個人檔案（保留聊天室在背後，返回即回到原房間） */
@@ -985,7 +1120,7 @@ function openPartnerProfileFromChat(){
     const id=(typeof roomPartnerId!=='undefined'&&roomPartnerId)||null; if(!id) return;
     const prof=(typeof matchedProfiles!=='undefined'&&matchedProfiles[id])||null;
     drawerUser=prof||{id:id,nickname:roomPartnerName||'配對對象'};
-    drawerPhotos=photosOf(drawerUser); drawerIndex=0; renderDrawer();
+    drawerPhotos=photosOf(drawerUser); drawerIndex=0; drawerPreviewMode=false; renderDrawer();
     document.getElementById('profileDrawer').classList.remove('hidden');
     cmPushLayer('drawer');
 }
@@ -999,7 +1134,7 @@ async function drawerSendMessage(){
     await openChatRoom(u.id,u.nickname);
 }
 function closeProfileDrawer(){
-    document.getElementById('profileDrawer').classList.add('hidden'); drawerUser=null;
+    document.getElementById('profileDrawer').classList.add('hidden'); drawerUser=null; drawerPreviewMode=false;
     if(typeof cmConsumeLayer==='function') cmConsumeLayer('drawer');
 }
 async function drawerLike(){ const u=drawerUser; closeProfileDrawer(); if(u&&swipeDeck.some(x=>x.id===u.id)) await likeCard(); else if(u) { openChatRoom(u.id,u.nickname); } }
@@ -1136,12 +1271,98 @@ function viewRoomAlbum(){ openPartnerProfileFromChat(); }   /* 相容舊呼叫�
 
 /* ---------- 相簿 ---------- */
 function renderGallery(){
-    const g=document.getElementById('myPhotoGrid'); if(!g) return; const h=[];
-    for(let i=0;i<6;i++){ const url=galleryPhotos[i];
-        if(url) h.push(`<div class="photo-frame has"><img src="${url}" alt="照 ${i+1}"><button class="photo-del" onclick="deleteGalleryPhoto(${i})">✕</button></div>`);
-        else h.push(`<div class="photo-frame" onclick="document.getElementById('galleryFileInput').click()"><div class="sub">＋</div></div>`);
+    const g=document.getElementById('myPhotoGrid'); if(!g) return; const h=[], areas=['main','side1','side2','side3','side4','side5'];
+    for(let i=0;i<6;i++){ const url=galleryPhotos[i]; const area=areas[i];
+        if(url) h.push(`<div class="photo-slot ${area} has" data-index="${i}"><img src="${url}" alt="照 ${i+1}"></div>`);
+        else h.push(`<div class="photo-slot ${area} empty" data-index="${i}" onclick="document.getElementById('galleryFileInput').click()"><div class="sub">＋</div></div>`);
     }
-    g.innerHTML=h.join(''); document.getElementById('galleryStatus').textContent='已上傳 '+galleryPhotos.length+' / 6 張';
+    g.innerHTML=h.join('');
+    document.getElementById('galleryStatus').textContent='已上傳 '+galleryPhotos.length+' / 6 張';
+    /* 點擊有照片的格子開啟全屏預覽 */
+    g.querySelectorAll('.photo-slot.has').forEach(el=>{
+        el.style.cursor='pointer';
+        el.onclick=(e)=>{ e.stopPropagation(); openFullscreenPhoto(parseInt(el.dataset.index,10)); };
+    });
+}
+
+/* ===== 全屏照片預覽 ===== */
+let fsPhotos=[], fsIndex=0, fsFromProfile=false;
+function openFullscreenPhoto(index, fromProfile=false){
+    fsPhotos=galleryPhotos.filter(u=>u); if(!fsPhotos.length) return;
+    fsIndex=Math.max(0,Math.min(index,fsPhotos.length-1));
+    fsFromProfile=fromProfile;
+    document.getElementById('fsImage').src=fsPhotos[fsIndex];
+    document.getElementById('fsProgress').innerHTML=fsPhotos.map((_,i)=>`<div class="seg ${i===fsIndex?'on':''}"></div>`).join('');
+    document.getElementById('fullscreenPhotoViewer').classList.add('show');
+    document.body.style.overflow='hidden';
+}
+function closeFullscreenPhoto(){
+    document.getElementById('fullscreenPhotoViewer').classList.remove('show');
+    document.body.style.overflow='';
+    fsPhotos=[]; fsIndex=0; fsFromProfile=false;
+}
+
+/* 全屏預覽：點擊背景關閉、Esc 關閉、左右滑手勢 */
+document.getElementById('fullscreenPhotoViewer').addEventListener('click',function(e){
+    if(e.target===this) closeFullscreenPhoto();
+});
+document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'){
+        if(document.getElementById('fullscreenPhotoViewer').classList.contains('show')) closeFullscreenPhoto();
+        if(document.getElementById('photoActionSheet').classList.contains('show')) closePhotoActionSheet();
+    }
+});
+/* 全屏預覽觸控滑動 */
+cmAttachSwipe(document.getElementById('fullscreenPhotoViewer'),()=>fsPhotoNav(-1),()=>fsPhotoNav(1));
+
+/* 操作抽屜：點擊背景關閉 */
+document.getElementById('photoActionSheet').addEventListener('click',function(e){
+    if(e.target===this) closePhotoActionSheet();
+});
+function fsPhotoNav(dir){
+    if(fsPhotos.length<=1) return;
+    fsIndex=(fsIndex+dir+fsPhotos.length)%fsPhotos.length;
+    document.getElementById('fsImage').src=fsPhotos[fsIndex];
+    document.getElementById('fsProgress').innerHTML=fsPhotos.map((_,i)=>`<div class="seg ${i===fsIndex?'on':''}"></div>`).join('');
+}
+
+/* ===== 底部單手操作抽屜 ===== */
+let pendingPhotoIndex=-1;
+function openPhotoActionSheet(index){
+    pendingPhotoIndex=index;
+    const isMain=(index===0);
+    document.getElementById('btnSetMain').style.display=isMain?'none':'flex';
+    document.getElementById('sheetTitle').textContent=isMain?'主頭貼操作':'照片操作';
+    document.getElementById('photoActionSheet').classList.add('show');
+    document.body.style.overflow='hidden';
+}
+function closePhotoActionSheet(){
+    document.getElementById('photoActionSheet').classList.remove('show');
+    document.body.style.overflow='';
+    pendingPhotoIndex=-1;
+}
+async function confirmSetMainPhoto(){
+    if(pendingPhotoIndex<0) return;
+    await setMainPhoto(pendingPhotoIndex);
+    closePhotoActionSheet();
+    closeFullscreenPhoto();
+}
+async function confirmDeletePhoto(){
+    if(pendingPhotoIndex<0) return;
+    const idx=pendingPhotoIndex;
+    closePhotoActionSheet();
+    closeFullscreenPhoto();
+    await deleteGalleryPhoto(idx);
+}
+
+/* 設為主頭貼：將索引 i 移至陣列首位，同步 avatar_url */
+async function setMainPhoto(i){
+    if(i<=0 || i>=galleryPhotos.length) return;
+    const url=galleryPhotos.splice(i,1)[0];
+    galleryPhotos.unshift(url);
+    await updateGalleryProfile();
+    renderGallery();
+    await loadSwipeDeck();
 }
 function compressImage(file){
     return new Promise((resolve,reject)=>{

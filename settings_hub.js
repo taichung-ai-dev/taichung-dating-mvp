@@ -91,7 +91,6 @@
         <div class="settings-card">
           <div class="settings-header">
             <h2>⚙ 設定全能面板</h2>
-            <button class="settings-close-btn" onclick="document.getElementById('settingsHubModal').remove()">關閉</button>
           </div>
           
           <div style="margin-bottom: 20px;">
