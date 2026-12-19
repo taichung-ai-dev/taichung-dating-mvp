@@ -1035,9 +1035,11 @@
   function getFilters() { try { return JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'); } catch (e) { return {}; } }
   function setFilters(o) { try { localStorage.setItem(FILTER_KEY, JSON.stringify(o)); } catch (e) {} }
 
-  /* 相簿管理：包裝 renderGallery，於每張照片加上「⭐ 設為主圖 / 🗑️ 刪除」 */
+  /* 相簿管理：包裝 renderGallery，於每張照片加上「⭐ 設為主圖 / 🗑️ 刪除」 — 已停用，由 index.html 原生 1+5 網格 + 全屏預覽 + 底部抽屜取代 */
   var _renderGallery = window.renderGallery;
   if (_renderGallery) {
+    // Disabled: legacy button injection conflicts with new 1+5 grid UX
+    return;
     window.renderGallery = function () {
       var r = _renderGallery.apply(this, arguments);
       try {
@@ -1093,8 +1095,10 @@
     if (await vnPatchGallery(arr)) toast('已刪除該照片');
   }
 
-  /* 篩選器卡：插在頭像卡與相簿卡之間 */
+  /* 篩選器卡：插在頭像卡與相簿卡之間 — 已停用，個人資料頁已由 index.html 雙入口按鈕（編輯檔案／設定偏好）取代 */
   function buildFilterCard() {
+    // Disabled: duplicate filter card conflicts with new SettingsHub unified entry
+    return;
     var host = document.getElementById('screenProfile');
     if (!host || document.getElementById('vnFilterCard')) return;
     var cards = host.querySelectorAll('.card');
