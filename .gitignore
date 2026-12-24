@@ -1,3 +1,11 @@
+# ── 本機測試/依賴（2026-12-24） ─
+node_modules/
+test-results/
+tmp/
+.tmp/
+_check/
+package-lock.json
+
 # 敏感資訊
 .env
 *.env
