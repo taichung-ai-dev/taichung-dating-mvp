@@ -1,0 +1,740 @@
+#!/usr/bin/env node
+/* ============================================================================
+   scripts/verify_cold_start_icebreaker.js
+   Dating_MVP / CircleMatch — 冷啟動防空 + 雙向點頭開聊 + 圈層破冰卡
+   ----------------------------------------------------------------------------
+   零外部依賴：Node 內建（vm / fs / child_process）＋ 最小 DOM/Supabase 模擬。
+   用法：
+     node scripts/verify_cold_start_icebreaker.js
+   全過 exit 0；任何斷言失敗 exit 1。
+
+   覆蓋：
+     A. static：index 掛載版號、外掛 36 圈×3 句、SQL 私密位址/RLS/RPC/降級碼
+     B. pure：CIRCLE_ICEBREAKERS 完整、same/cross 破冰句
+     C. pending：A 發起後 sendMessage 不能連續送；B 看到 pending modal
+     D. respond：respond_chat_opt_in 把 pending -> matched
+     E. degrade：42P01 時 openChatRoom 安全降級呼叫舊入口
+     F. ice：膠囊只填 input + focus，不自動送出
+     G. empty：#vnEmptyGuidance 動態出現同城/跨城/全部三道備援
+     H. list：pending 列顯示「💌 等待對方點頭」可點開
+============================================================================ */
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { execFileSync } = require('node:child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const PLUGIN = path.join(ROOT, 'cold_start_icebreaker.js');
+const INDEX = path.join(ROOT, 'index.html');
+const CI = path.join(ROOT, '.github/workflows/ci_guard.yml');
+const SQL = process.env.COLD_SQL || 'C:/AI_Workspace/Founder_Memoir/sql/20261224_chat_opt_ins.sql';
+
+const errors = [];
+function ok(cond, msg) {
+  if (cond) { console.log('  ✅ ' + msg); return; }
+  errors.push(msg);
+  console.log('  ❌ ' + msg);
+}
+function assert(cond, msg) { ok(cond, msg); }
+function includes(hay, needle, msg) {
+  ok(typeof hay === 'string' && hay.includes(needle), msg);
+}
+
+/* ------------------------------------------------------------------ */
+/* 最小 DOM                                                          */
+/* ------------------------------------------------------------------ */
+const allEls = [];
+const docListeners = {};
+
+function matches(el, sel) {
+  if (!sel) return false;
+  if (sel.startsWith('#')) return el.id === sel.slice(1);
+  if (sel.startsWith('.')) return el.classList.contains(sel.slice(1));
+  const m = sel.match(/^\[data-([a-zA-Z0-9_-]+)(?:=["']([^"']*)["'])?\]$/);
+  if (m) {
+    if (m[2] == null) return el.dataset[m[1]] != null;
+    return el.dataset[m[1]] === m[2];
+  }
+  if (sel.includes(' ')) {
+    const parts = sel.split(' ').filter(Boolean);
+    let node = el;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      node = closestMatch(node, parts[i]);
+      if (!node) return false;
+    }
+    return true;
+  }
+  return false;
+}
+function closestMatch(el, sel) {
+  let n = el;
+  while (n) {
+    if (matches(n, sel)) return n;
+    n = n.parentNode;
+  }
+  return null;
+}
+
+class El {
+  constructor(tag) {
+    this.tagName = (tag || 'div').toUpperCase();
+    this.children = [];
+    this.parentNode = null;
+    this.style = {};
+    this.dataset = {};
+    this.attrs = {};
+    this.value = '';
+    this.textContent = '';
+    this.id = '';
+    this._classes = new Set();
+    this._listeners = {};
+    this._innerHTML = '';
+  }
+  get classList() {
+    const self = this;
+    return {
+      add: (...cs) => cs.forEach((c) => self._classes.add(c)),
+      remove: (...cs) => cs.forEach((c) => self._classes.delete(c)),
+      contains: (c) => self._classes.has(c),
+      toggle: (c, force) => {
+        const on = force == null ? !self._classes.has(c) : !!force;
+        if (on) self._classes.add(c); else self._classes.delete(c);
+        return on;
+      }
+    };
+  }
+  appendChild(c) {
+    if (c.parentNode) c.parentNode.children = c.parentNode.children.filter((x) => x !== c);
+    c.parentNode = this;
+    this.children.push(c);
+    return c;
+  }
+  insertBefore(c, ref) {
+    if (c.parentNode) c.parentNode.children = c.parentNode.children.filter((x) => x !== c);
+    c.parentNode = this;
+    const i = ref ? this.children.indexOf(ref) : -1;
+    if (i >= 0) this.children.splice(i, 0, c);
+    else this.children.push(c);
+    return c;
+  }
+  remove() {
+    if (this.parentNode) {
+      this.parentNode.children = this.parentNode.children.filter((x) => x !== this);
+      this.parentNode = null;
+    }
+  }
+  setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); }
+  getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
+  addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); }
+  click() {
+    (this._listeners.click || []).forEach((fn) => fn({ target: this, currentTarget: this, key: '' }));
+    if (this.onclick) this.onclick({ target: this, currentTarget: this, key: '' });
+  }
+  focus() { document.activeElement = this; }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  querySelectorAll(sel) {
+    const out = [];
+    const walk = (n) => {
+      for (const c of n.children) {
+        if (matches(c, sel)) out.push(c);
+        walk(c);
+      }
+    };
+    walk(this);
+    return out;
+  }
+  closest(sel) { return closestMatch(this, sel); }
+  set innerHTML(v) {
+    this._innerHTML = String(v == null ? '' : v);
+    this.textContent = this._innerHTML.replace(/<[^>]+>/g, '');
+    this.children = [];
+    if (this.id === 'cmIceBar') {
+      const re = /<button[^>]*data-ice="(\d)"[^>]*>([\s\S]*?)<\/button>/g;
+      let m;
+      while ((m = re.exec(this._innerHTML))) {
+        const b = new El('button');
+        b.dataset.ice = m[1];
+        b.textContent = m[2];
+        b.classList.add('cm-ice-pill');
+        this.appendChild(b);
+      }
+    } else if (this.id === 'vnEmptyGuidance') {
+      const re = /<button[^>]*data-cold="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g;
+      let m;
+      while ((m = re.exec(this._innerHTML))) {
+        const b = new El('button');
+        b.dataset.cold = m[1];
+        b.textContent = m[2];
+        if (/disabled/.test(m[0])) b.disabled = true;
+        this.appendChild(b);
+      }
+    }
+  }
+  get innerHTML() { return this._innerHTML; }
+}
+
+const document = {
+  readyState: 'complete',
+  activeElement: null,
+  body: new El('body'),
+  head: new El('head'),
+  documentElement: new El('html'),
+  all: allEls,
+  createElement(tag) { const e = new El(tag); allEls.push(e); return e; },
+  getElementById(id) {
+    return allEls.find((e) => e.id === id) || null;
+  },
+  querySelector(sel) {
+    if (sel === '#vnFilter .vn-chip.on') return null;
+    if (sel === '#newMatchesRow .new-card') return null;
+    if (sel === '.vn-avs img:last-child') return null;
+    return this.getElementById(sel.replace(/^#/, '')) || null;
+  },
+  querySelectorAll() { return []; },
+  addEventListener(type, fn) { (docListeners[type] = docListeners[type] || []).push(fn); }
+};
+
+class MutationObserver {
+  observe() {}
+  disconnect() {}
+}
+const localStorage = (() => {
+  const m = new Map();
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+    clear: () => m.clear()
+  };
+})();
+
+/* ------------------------------------------------------------------ */
+/* Supabase 模擬                                                      */
+/* ------------------------------------------------------------------ */
+function makeDb(state) {
+  function makeChain(table) {
+    const filters = [];
+    let limit = null;
+    const obj = {
+      select() { return obj; },
+      eq(col, val) { filters.push([col, 'eq', val]); return obj; },
+      neq(col, val) { filters.push([col, 'neq', val]); return obj; },
+      in(col, vals) { filters.push([col, 'in', vals]); return obj; },
+      or(expr) { filters.push(['or', expr]); return obj; },
+      limit(n) { limit = n; return obj; },
+      maybeSingle() { return Promise.resolve(result(table, filters, limit, true)); },
+      single() { return Promise.resolve(result(table, filters, limit, false)); },
+      then(resolve, reject) { return Promise.resolve(result(table, filters, limit, false)).then(resolve, reject); }
+    };
+    return obj;
+  }
+
+  function result(table, filters, limit, maybe) {
+    if (table === 'matches_and_meets') {
+      const ids = [];
+      filters.forEach(([col, op, val]) => {
+        if (col === 'user_a' || col === 'user_b') ids.push(val);
+        if (col === 'or') {
+          const expr = val || op;
+          const re = /user_[ab]\.eq\.([^,)\s]+)/g;
+          let m;
+          while ((m = re.exec(String(expr)))) ids.push(m[1]);
+        }
+      });
+      if (!ids.length) return { data: [], error: null };
+      const rows = state.matches.filter((m) => ids.includes(m.user_a) || ids.includes(m.user_b));
+      return { data: maybe ? rows.slice(0, 1) : rows, error: null };
+    }
+    if (table === 'chat_opt_ins') {
+      if (state.missingChatTable) return { data: null, error: { code: '42P01', message: 'relation "chat_opt_ins" does not exist' } };
+      const rows = state.chatRows.filter((r) => {
+        return filters.every(([col, op, val]) => {
+          if (op === 'eq') return r[col] === val;
+          if (op === 'neq') return r[col] !== val;
+          if (op === 'in') return val.includes(r[col]);
+          return true;
+        });
+      });
+      if (filters.some(([c]) => c === 'match_id')) {
+        const one = rows.find((r) => r.match_id === filters.find(([c]) => c === 'match_id')[2]);
+        return { data: maybe ? one || null : rows, error: null };
+      }
+      return { data: maybe ? rows.slice(0, 1) : rows, error: null };
+    }
+    if (table === 'user_blocks') {
+      const rows = state.blocks.filter((b) => b.owner_id === (filters.find(([c]) => c === 'owner_id') || [])[2]);
+      return { data: rows, error: null };
+    }
+    if (table === 'users_profile') {
+      let rows = state.profiles.filter((p) => p.id !== state.currentUser.id);
+      filters.forEach(([col, op, val]) => {
+        if (col === 'id' && op === 'neq') rows = rows.filter((p) => p.id !== val);
+        if (col === 'city' && op === 'eq') rows = rows.filter((p) => p.city === val);
+        if (col === 'home_circle' && op === 'neq') rows = rows.filter((p) => p.home_circle !== val);
+        if (col === 'home_circle' && op === 'eq') rows = rows.filter((p) => p.home_circle === val);
+      });
+      return { data: rows.slice(0, limit || 120), error: null };
+    }
+    return { data: [], error: null };
+  }
+
+  return {
+    from(table) { return makeChain(table); },
+    rpc(name, args) {
+      if (name === 'request_chat_opt_in') {
+        const existing = state.chatRows.find((r) => r.match_id === args.p_match_id && r.status === 'pending');
+        if (existing) return Promise.resolve({ data: existing, error: null });
+        const row = {
+          id: 'opt-' + state.chatRows.length,
+          match_id: args.p_match_id,
+          user_a: state.currentUser.id === state.matches.find((m) => m.match_id === args.p_match_id).user_a
+            ? state.matches.find((m) => m.match_id === args.p_match_id).user_a
+            : state.matches.find((m) => m.match_id === args.p_match_id).user_b,
+          user_b: state.currentUser.id === state.matches.find((m) => m.match_id === args.p_match_id).user_a
+            ? state.matches.find((m) => m.match_id === args.p_match_id).user_b
+            : state.matches.find((m) => m.match_id === args.p_match_id).user_a,
+          initiator_id: state.currentUser.id,
+          status: 'pending',
+          first_message: args.p_message,
+          reply_message: null,
+          created_at: new Date().toISOString(),
+          expires_at: new Date(Date.now() + 48 * 3600 * 1000).toISOString()
+        };
+        state.chatRows.push(row);
+        return Promise.resolve({ data: row, error: null });
+      }
+      if (name === 'respond_chat_opt_in') {
+        const row = state.chatRows.find((r) => r.match_id === args.p_match_id);
+        if (!row) return Promise.resolve({ data: null, error: { code: 'P0002', message: 'not found' } });
+        if (row.status === 'pending' && row.initiator_id !== state.currentUser.id) {
+          row.status = 'matched';
+          row.reply_message = args.p_reply || '';
+        }
+        return Promise.resolve({ data: row, error: null });
+      }
+      return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'function not found' } });
+    }
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* 載入 plugin 到最小沙箱                                            */
+/* ------------------------------------------------------------------ */
+function makeSandbox(opts) {
+  opts = opts || {};
+  /* 每個沙箱獨立 DOM / localStorage，避免跨 test 殘留元素 */
+  allEls.length = 0;
+  document.body = new El('body');
+  document.head = new El('head');
+  document.documentElement = new El('html');
+  document.activeElement = null;
+  localStorage.clear();
+  const state = opts.state || {
+    currentUser: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中', avatar_url: '' },
+    profile: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中', avatar_url: '' },
+    matches: [
+      { match_id: 'match-1', user_a: 'u-a', user_b: 'u-b' }
+    ],
+    chatRows: [],
+    blocks: [],
+    profiles: [
+      { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中', avatar_url: '' },
+      { id: 'u-b', nickname: 'B', home_circle: 'NIGHT_OWL', city: '台中', avatar_url: '' }
+    ],
+    missingChatTable: false,
+    ...(opts.state || {})
+  };
+  state.currentUser = state.currentUser || { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' };
+  state.profile = state.profile || state.currentUser;
+
+  const ctx = {
+    console,
+    setTimeout,
+    clearTimeout,
+    Map,
+    Set,
+    Promise,
+    Date,
+    JSON,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    Boolean,
+    Error,
+    document,
+    localStorage,
+    MutationObserver,
+    window: null,
+    currentUser: state.currentUser,
+    currentProfile: state.profile,
+    matchedIds: new Set(['u-b']),
+    matchedProfiles: {
+      'u-a': state.profiles.find((p) => p.id === 'u-a'),
+      'u-b': state.profiles.find((p) => p.id === 'u-b')
+    },
+    swipeDeck: [],
+    swipeIndex: 0,
+    carouselIndex: 0,
+    activeMatchId: null,
+    roomPartnerId: null,
+    sbClient: makeDb(state),
+    photosOf(u) { return (u && u.photos) || []; },
+    avatarOf(u) { return (u && u.avatar_url) || 'https://api.dicebear.com/7.x/notionists/svg?seed=User'; },
+    circleLabel(c) { return c || '圈友'; },
+    openChatRoom: opts.openChatRoom || (async () => { state.openCalls = (state.openCalls || 0) + 1; }),
+    sendMessage: opts.sendMessage || (async () => { state.sendCalls = (state.sendCalls || 0) + 1; }),
+    renderChatList: opts.renderChatList || (async () => {}),
+    loadSwipeDeck: opts.loadSwipeDeck || (async () => {}),
+    renderSwipeCard: opts.renderSwipeCard || (() => {}),
+    toast: opts.toast || (() => {})
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(PLUGIN, 'utf8'), ctx, { filename: PLUGIN });
+  return { ctx, state };
+}
+
+/* ------------------------------------------------------------------ */
+/* 測試                                                               */
+/* ------------------------------------------------------------------ */
+function testStatic() {
+  console.log('\n[A] static');
+  const plugin = fs.readFileSync(PLUGIN, 'utf8');
+  const index = fs.readFileSync(INDEX, 'utf8');
+  const ci = fs.readFileSync(CI, 'utf8');
+  const sqlExists = fs.existsSync(SQL);
+  const sql = sqlExists ? fs.readFileSync(SQL, 'utf8') : '';
+
+  includes(index, 'cold_start_icebreaker.js?v=20261224_2', 'index 載入外掛且版號 20261224_2');
+  includes(index, 'vnext_v2.js?v=20261219_clean', 'index 仍載入 vnext_v2');
+  includes(index, 'pwa_install.js?v=20261224_1', 'index 仍載入 pwa_install');
+  ok(index.indexOf('cold_start_icebreaker.js?v=20261224_2') > index.indexOf('vnext_v2.js?v=20261219_clean'), '掛載位置在 vnext 之後');
+  ok(index.indexOf('cold_start_icebreaker.js?v=20261224_2') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
+
+  includes(plugin, 'CIRCLE_ICEBREAKERS', '外掛含 CIRCLE_ICEBREAKERS');
+  includes(plugin, '💌 等待對方點頭', 'pending 標示正確');
+  includes(plugin, '42P01', '42P01 降級偵測');
+  includes(plugin, 'PGRST205', 'PGRST205 降級偵測');
+  includes(plugin, 'request_chat_opt_in', 'request_chat_opt_in RPC');
+  includes(plugin, 'respond_chat_opt_in', 'respond_chat_opt_in RPC');
+  includes(plugin, '同城相近生活圈', '同城備援文案');
+  includes(plugin, '跨城同頻圈層', '跨城備援文案');
+
+  // 36 圈 × 3 句（只解析外掛內的 object 區塊）
+  const start = plugin.indexOf('var CIRCLE_ICEBREAKERS = {');
+  const end = plugin.indexOf('\n  };', start);
+  const block = plugin.slice(start, end + 5);
+  const keys = [...block.matchAll(/"([A-Z0-9_]+)":\s*\[/g)].map((m) => m[1]);
+  assert(keys.length === 36, 'CIRCLE_ICEBREAKERS 有 36 圈（實測 ' + keys.length + '）');
+  assert(new Set(keys).size === 36, '36 圈 key 唯一');
+  for (const k of keys) {
+    const re = new RegExp('"' + k + '":\\s*\\[([\\s\\S]*?)\\n    \\],');
+    const m = block.match(re);
+    assert(m && (m[1].match(/"/g) || []).length === 6, '圈 ' + k + ' 剛好 3 句');
+  }
+
+  includes(ci, 'cold_start_icebreaker.js', 'CI 檔案清單含外掛');
+  includes(ci, 'cold_start_icebreaker.js?v=20261224_2', 'CI 含外掛版號');
+  includes(ci, 'verify_cold_start_icebreaker.js', 'CI 含新驗證腳本');
+  includes(ci, 'node --check', 'CI 保留 node --check');
+
+  if (sqlExists) {
+    includes(sql, 'create table if not exists public.chat_opt_ins', 'SQL 建 chat_opt_ins');
+    includes(sql, 'enable row level security', 'SQL 啟用 RLS');
+    includes(sql, 'chat_opt_ins_select_pair', 'SQL 配對讀取政策');
+    includes(sql, 'request_chat_opt_in', 'SQL request RPC');
+    includes(sql, 'respond_chat_opt_in', 'SQL respond RPC');
+    includes(sql, '42P01', 'SQL/降級碼參考');
+    includes(sql, 'insert into public.private_messages', 'SQL accept 時寫入聊天');
+  } else {
+    console.log('  ⏭ SQL 私密檔案不在 CI 工作區（outside repo）— 略過內容斷言');
+  }
+  ok(!fs.existsSync(path.join(ROOT, '20261224_chat_opt_ins.sql')), 'SQL 未放入 Dating_MVP 公開倉庫');
+
+  // git 追蹤/狀態不得包含 SQL 或私密資料
+  let tracked = '';
+  let status = '';
+  try {
+    tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' });
+    status = execFileSync('git', ['status', '--porcelain'], { cwd: ROOT, encoding: 'utf8' });
+  } catch (e) { /* 不是 git repo：略過 */ }
+  if (tracked) {
+    ok(!tracked.split(/\r?\n/).some((f) => f.includes('Founder_Memoir/sql') || f.includes('20261224_chat_opt_ins.sql')), 'git 未追蹤 SQL 檔');
+    ok(!status.split(/\r?\n/).some((f) => f.includes('Founder_Memoir/sql') || f.includes('20261224_chat_opt_ins.sql')), 'git status 未出現 SQL 檔');
+  }
+}
+
+function testPure() {
+  console.log('\n[B] pure / icebreakers');
+  const { ctx } = makeSandbox();
+  const T = ctx.__cmColdStartTest;
+  assert(T, 'plugin boot 並暴露測試 hook');
+  assert(T.version === '20261224_2', '版本號 20261224_2');
+  const keys = Object.keys(T.CIRCLE_ICEBREAKERS);
+  assert(keys.length === 36, '36 圈 key');
+  assert(keys.every((k) => T.CIRCLE_ICEBREAKERS[k].length === 3), '每圈 3 句');
+  assert(T.pickIcebreakers('FOOD_COFFEE', 'FOOD_COFFEE').length === 3, '同圈取同圈 3 句');
+  assert(T.pickIcebreakers('FOOD_COFFEE', 'NIGHT_OWL').length === 3, '跨圈仍 3 句');
+  const cross = T.pickIcebreakers('FOOD_COFFEE', 'NIGHT_OWL');
+  assert(cross[0].includes('FOOD_COFFEE') && cross[0].includes('NIGHT_OWL'), '跨圈破冰含雙方圈層');
+}
+
+function testPendingAndRespond() {
+  console.log('\n[C] pending / respond');
+  const state = {
+    currentUser: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+    profile: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+    matches: [{ match_id: 'match-1', user_a: 'u-a', user_b: 'u-b' }],
+    chatRows: [{
+      id: 'opt-1', match_id: 'match-1', user_a: 'u-a', user_b: 'u-b',
+      initiator_id: 'u-a', status: 'pending', first_message: '嗨，想約個咖啡',
+      reply_message: null, created_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 3600e3).toISOString()
+    }],
+    blocks: [], profiles: [
+      { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+      { id: 'u-b', nickname: 'B', home_circle: 'NIGHT_OWL', city: '台中' }
+    ]
+  };
+  const { ctx } = makeSandbox({ state });
+  const T = ctx.__cmColdStartTest;
+  assert(T, 'pending 沙箱 hook');
+
+  // A 是發起方：sendMessage 應被擋下，不能洗版
+  ctx.activeMatchId = 'match-1';
+  ctx.roomPartnerId = 'u-b';
+  ctx.swipeDeck = [];
+  return Promise.resolve()
+    .then(async () => {
+      await ctx.sendMessage();
+      assert((state.sendCalls || 0) === 0, 'A 發起 pending 時 sendMessage 不能送出（0 次）');
+
+      // 切換 B：接收方應看到 pending modal，且不能直接送自由訊息
+      ctx.currentUser = { id: 'u-b', nickname: 'B', home_circle: 'NIGHT_OWL', city: '台中' };
+      ctx.currentProfile = ctx.currentUser;
+      state.currentUser = ctx.currentUser;
+      state.profile = ctx.currentProfile;
+      await ctx.sendMessage();
+      assert((state.sendCalls || 0) === 0, 'B 接收 pending 時 sendMessage 不能直接送出');
+      const modal = document.getElementById('cmColdModal');
+      assert(modal && modal.classList.contains('on'), 'B 看到 💌 等待對方點頭 modal');
+      assert(modal && modal.__cmColdOpt && modal.__cmColdOpt.kind === 'pending', 'modal 狀態 pending');
+      assert(modal && modal.__cmColdOpt.row && modal.__cmColdOpt.row.initiator_id === 'u-a', 'modal 顯示 A 的邀請');
+
+      // B 回覆/點頭 -> matched
+      const r = await T.respondOptIn('match-1', '好的，七點');
+      assert(r && r.row && r.row.status === 'matched', 'respond_chat_opt_in 轉 matched');
+      assert(state.chatRows[0].status === 'matched', '狀態已在模擬 DB 更新 matched');
+
+      // 之後 sendMessage 應放行
+      await ctx.sendMessage();
+      assert((state.sendCalls || 0) === 1, 'matched 後 sendMessage 放行舊入口');
+    })
+    .catch((e) => errors.push('pending/respond 例外：' + e.message));
+}
+
+function testDegrade() {
+  console.log('\n[D] degrade');
+  const state = {
+    currentUser: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+    profile: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+    matches: [{ match_id: 'match-1', user_a: 'u-a', user_b: 'u-b' }],
+    chatRows: [],
+    blocks: [],
+    missingChatTable: true,
+    profiles: [
+      { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+      { id: 'u-b', nickname: 'B', home_circle: 'NIGHT_OWL', city: '台中' }
+    ]
+  };
+  const { ctx } = makeSandbox({ state });
+  const T = ctx.__cmColdStartTest;
+  assert(T, 'degrade 沙箱 hook');
+  ctx.activeMatchId = 'match-1';
+  ctx.roomPartnerId = 'u-b';
+  return T.getOpenState('u-b')
+    .then(async (st) => {
+      assert(st && st.missing === true, '42P01 被偵測為 missing');
+      return T.isDegraded();
+    })
+    .then((degraded) => {
+      assert(degraded === false, '尚未呼叫 openChatRoom 前未降級');
+      return ctx.openChatRoom('u-b', 'B');
+    })
+    .then(() => {
+      assert((state.openCalls || 0) === 1, '降級時呼叫舊 openChatRoom');
+      assert(T.isDegraded() === true, '遠端 42P01 自動安全降級');
+      assert(String(T.degradeReason()).includes('42P01') || T.degradeReason() !== '', '記錄降級原因');
+    })
+    .catch((e) => errors.push('degrade 例外：' + e.message));
+}
+
+function testIce() {
+  console.log('\n[E] ice capsules');
+  const state = {
+    currentUser: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+    profile: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+    matches: [], chatRows: [], blocks: [],
+    profiles: [
+      { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+      { id: 'u-b', nickname: 'B', home_circle: 'NIGHT_OWL', city: '台中' }
+    ]
+  };
+  const { ctx } = makeSandbox({ state });
+  const T = ctx.__cmColdStartTest;
+  assert(T, 'ice 沙箱 hook');
+  const input = document.createElement('input');
+  input.id = 'chatInput';
+  const room = document.createElement('div');
+  room.id = 'screenChatRoom';
+  const host = document.createElement('div');
+  host.className = 'chat-input-row';
+  host.appendChild(input);
+  document.body.appendChild(host);
+  ctx.roomPartnerId = 'u-b';
+  ctx.matchedProfiles['u-b'] = state.profiles.find((p) => p.id === 'u-b');
+  ctx.matchedIds.add('u-b');
+  T.refreshIceBar();
+  const bar = document.getElementById('cmIceBar');
+  assert(bar, '輸入框上出現 #cmIceBar');
+  assert(bar && bar.children.length === 3, '渲染 3 顆膠囊');
+  const pills = bar ? bar.querySelectorAll('.cm-ice-pill') : [];
+  assert(pills.length === 3, '膠囊可查到 3 個');
+  if (pills[0]) {
+    const expected = T.pickIcebreakers('FOOD_COFFEE', 'NIGHT_OWL')[0];
+    pills[0].click();
+    assert(input.value === expected, '點擊膠囊只填入輸入框');
+    assert(document.activeElement === input, '點擊後聚焦 input');
+  }
+  assert((state.sendCalls || 0) === 0, '膠囊點擊不自動送出');
+}
+
+function testEmptyGuidance() {
+  console.log('\n[F] empty guidance');
+  const state = {
+    currentUser: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+    profile: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+    matches: [], chatRows: [], blocks: [],
+    profiles: [
+      { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' }
+    ]
+  };
+  const { ctx } = makeSandbox({ state });
+  const T = ctx.__cmColdStartTest;
+  assert(T, 'empty 沙箱 hook');
+  const guidance = document.createElement('div');
+  guidance.id = 'vnEmptyGuidance';
+  document.body.appendChild(guidance);
+  ctx.swipeDeck = [];
+  ctx.swipeIndex = 0;
+  ctx.currentProfile = state.profile;
+  localStorage.setItem('cm_vn_filters', JSON.stringify({ circle: 'FOOD_COFFEE', city: '台中' }));
+  T.paintEmptyGuidance();
+  includes(guidance.innerHTML, '冷啟動防空', '空畫面有動態冷啟動文案');
+  includes(guidance.innerHTML, '同城相近生活圈', '同城備援按鈕');
+  includes(guidance.innerHTML, '跨城同頻圈層', '跨城備援按鈕');
+  includes(guidance.innerHTML, '展開全部圈層', '全部圈層按鈕');
+  assert(guidance.dataset.cmLed === '1', '已標記 plugin 接管，舊文案被取代');
+  assert(guidance.dataset.cmSig, '有 signature 防止重繪迴圈');
+}
+
+function testFallback() {
+  console.log('\n[H] sameCity / crossCity fallback');
+  const base = {
+    currentUser: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+    profile: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+    matches: [],
+    chatRows: [],
+    blocks: [{ owner_id: 'u-a', blocked_id: 'u-d' }],
+    profiles: [
+      { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+      { id: 'u-b', nickname: 'B', home_circle: 'NIGHT_OWL', city: '台中' },
+      { id: 'u-c', nickname: 'C', home_circle: 'FOOD_COFFEE', city: '高雄' },
+      { id: 'u-d', nickname: 'D', home_circle: 'FOOD_COFFEE', city: '台中' }
+    ]
+  };
+  return (async () => {
+    const { ctx } = makeSandbox({ state: JSON.parse(JSON.stringify(base)) });
+    const T = ctx.__cmColdStartTest;
+    assert(T, 'fallback 沙箱 hook');
+    ctx.matchedIds.clear();
+    ctx.swipeDeck = [];
+    await T.loadFallback('sameCity');
+    assert(ctx.swipeDeck.length === 1 && ctx.swipeDeck[0].id === 'u-b',
+      '同城同 city 不同圈層只保留 B（C 跨城、D 黑名單）');
+    ctx.swipeDeck = [];
+    await T.loadFallback('crossCity');
+    assert(ctx.swipeDeck.length === 1 && ctx.swipeDeck[0].id === 'u-c',
+      '跨城同 home_circle 只保留 C（B 不同圈層、D 黑名單）');
+  })();
+}
+
+function testPendingList() {
+  console.log('\n[G] pending chat list');
+  const state = {
+    currentUser: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+    profile: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+    matches: [{ match_id: 'match-1', user_a: 'u-a', user_b: 'u-b' }],
+    chatRows: [{
+      id: 'opt-1', match_id: 'match-1', user_a: 'u-a', user_b: 'u-b',
+      initiator_id: 'u-a', status: 'pending', first_message: '想約個咖啡',
+      reply_message: null, created_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 3600e3).toISOString()
+    }],
+    blocks: [],
+    profiles: [
+      { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+      { id: 'u-b', nickname: 'B', home_circle: 'NIGHT_OWL', city: '台中' }
+    ]
+  };
+  const { ctx } = makeSandbox({ state });
+  const T = ctx.__cmColdStartTest;
+  assert(T, 'list 沙箱 hook');
+  const ml = document.createElement('div');
+  ml.id = 'messagesList';
+  document.body.appendChild(ml);
+  const placeholder = document.createElement('p');
+  placeholder.className = 'sub';
+  ml.appendChild(placeholder);
+  return T.decoratePendingRows().then(() => {
+    const wrap = document.getElementById('cmPendingRows');
+    assert(wrap, '出現 pending 區塊');
+    assert(wrap && wrap.children.length === 1, 'pending 列 1 筆');
+    const row = wrap && wrap.children[0];
+    assert(row && row.textContent && row.textContent.includes('💌 等待對方點頭'), '聊天列表顯示等待點頭');
+    if (row) {
+      row.onclick();
+      const modal = document.getElementById('cmColdModal');
+      assert(modal && modal.classList.contains('on'), '點 pending 列可開 modal');
+      assert(modal && modal.__cmColdOpt && modal.__cmColdOpt.kind === 'pending', 'modal 狀態 pending');
+    }
+  }).catch((e) => errors.push('pending list 例外：' + e.message));
+}
+
+/* ------------------------------------------------------------------ */
+/* main                                                               */
+/* ------------------------------------------------------------------ */
+(async () => {
+  console.log('=== cold_start_icebreaker verification ===');
+  testStatic();
+  testPure();
+  await testPendingAndRespond().catch((e) => errors.push('pending 例外：' + e.message));
+  await testDegrade().catch((e) => errors.push('degrade 例外：' + e.message));
+  testIce();
+  testEmptyGuidance();
+  await testPendingList().catch((e) => errors.push('list 例外：' + e.message));
+  await testFallback().catch((e) => errors.push('fallback 例外：' + e.message));
+
+  console.log('\n=== summary ===');
+  if (errors.length) {
+    console.log('FAILED ' + errors.length + ' 項');
+    errors.forEach((e) => console.log(' - ' + e));
+    process.exit(1);
+  }
+  console.log('ALL PASS');
+  process.exit(0);
+})();
