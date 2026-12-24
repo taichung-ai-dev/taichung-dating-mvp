@@ -351,7 +351,8 @@ jobs:
 
           echo "---- (3) ★ 祝賀頁「繼續滑卡」不得誤跳聊天室 ----"
           g vnext_v2.js "window.openChatRoom = function (id, nm) { sup.room" "starCard 期間攔截 openChatRoom"
-          g vnext_v2.js "window.sendMeetInvite = function () { sup.invited = true" "starCard 期間攔截 sendMeetInvite"
+          ng vnext_v2.js "window.sendMeetInvite = function" "舊 sendMeetInvite 攔截已移除"
+          g vnext_v2.js "sendMeetInvite 已移除" "sendMeetInvite 移除註解（祝賀頁不誤跳）"
           g vnext_v2.js "#vnMatchGo').onclick = vnCloseMatch" "繼續滑卡僅關浮層"
 
           echo "---- (4) 房間配對橫幅 ＋ 消除「圈友」閃現 ----"
@@ -385,16 +386,11 @@ jobs:
           g vnext_v2.js "vnFAgeMin" "年齡區間"
           g vnext_v2.js "if (f.gender) q = q.eq('gender'" "篩選接入候選池查詢"
 
-          echo "---- (8) 重置腳本存在 ----"
-          if [ -f _test_photos/_scripts/_reset_swipe.py ]; then
-            echo "  ✅ _reset_swipe.py（私有，gitignored）"
+          echo "---- (8) 私有測試素材/重置腳本區隔 ----"
+          if git check-ignore -q _test_photos/_scripts/_reset_swipe.py && [ -z "$(git ls-files _test_photos)" ]; then
+            echo "  ✅ _test_photos/ 已 gitignore 且未追蹤"
           else
-            echo "::error::_test_photos/_scripts/_reset_swipe.py 缺失"; fail=1
-          fi
-          if git check-ignore -q _test_photos/_scripts/_reset_swipe.py 2>/dev/null; then
-            echo "  ✅ 已受 gitignore 保護"
-          else
-            echo "::error::_reset_swipe.py 未被 gitignore（恐洩漏測試腳本）"; fail=1
+            echo "::error::_test_photos/ 仍可能被追蹤或未受 gitignore 保護（私有測試素材）"; fail=1
           fi
 
           echo "---- (9) 版本遞增 ----"
@@ -403,7 +399,7 @@ jobs:
           else
             echo "::error::sw.js 未遞增至 v6+"; fail=1
           fi
-          g index.html "vnext_v2.js?v=20261210_3" "外掛版號 20261210_3"
+          g index.html "vnext_v2.js?v=20261219_clean" "外掛版號 20261219_clean"
 
           exit ${fail}
 
