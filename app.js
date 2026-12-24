@@ -1,10 +1,11 @@
 // ============================================================
 // 台中週末跑咖 - 戶外配對交友系統
+// 已棄用（legacy）：index.html 目前載入 inline 程式；本檔僅保留歷史，不應被直接載入。
 // ============================================================
 
 // Supabase 配置
 const supabaseConfig = {
-    url: 'https://kvicwvqirfygnvqrzhah.supabase.co',
+    url: 'https://kvicwvqjrfygnvqrzhah.supabase.co',
     publishableKey: 'sb_publishable_f0zl8u-g5aUnvODo_UoQlg_Io7dRsA3'
 };
 

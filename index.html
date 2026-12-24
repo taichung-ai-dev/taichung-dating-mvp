@@ -195,6 +195,15 @@ body{display:flex;justify-content:center;}
 <body>
 <div id="frame">
 
+  <!-- 既有用戶跨站 ?circle= 溫柔提示（P0-2；不自動覆蓋） -->
+  <div id="circleSwitchBanner" class="hidden" role="status" aria-live="polite" style="position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:99999;max-width:520px;margin:0 auto;background:rgba(17,19,28,.97);color:#e5e7eb;border:1px solid rgba(255,255,255,.16);border-radius:16px;box-shadow:0 18px 60px rgba(0,0,0,.55);padding:14px 16px;font-size:.9rem;line-height:1.55;">
+    <div id="circleSwitchText"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
+      <button id="circleSwitchKeep" type="button" class="btn-ghost" style="padding:8px 14px;border-radius:999px;" onclick="keepCircleSwitch()">保持目前</button>
+      <button id="circleSwitchGo" type="button" class="btn-grad" style="padding:8px 14px;border-radius:999px;" onclick="switchCircleFromBanner()">切換到</button>
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="brand">⭕ 圈圈 CircleMatch</div>
     <div class="top-right">
@@ -405,9 +414,10 @@ body{display:flex;justify-content:center;}
           <div id="circleLockNote" class="fraud-banner hidden" style="border-color:rgba(16,185,129,.4);color:#6ee7b7;background:rgba(16,185,129,.1);">🔒 已由分身網址鎖定圈層</div>
           <select id="domainSelect" class="input" style="margin-bottom:8px;" onchange="onDomainChange('circleSelect')"></select>
           <select id="circleSelect" class="input"></select>
-        </div>
-        <button type="submit" class="btn-grad" style="width:100%;padding:12px;"><span id="submitBtnText">立即註冊</span></button>
-      </form>
+                  </div>
+                  <div id="authError" class="hidden" role="alert" aria-live="assertive" style="margin-bottom:12px;padding:10px 12px;border-radius:12px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);color:#fca5a5;font-size:.85rem;line-height:1.5;"></div>
+                  <button type="submit" class="btn-grad" style="width:100%;padding:12px;"><span id="submitBtnText">立即註冊</span></button>
+                </form>
       <div style="text-align:center;margin-top:14px;"><button class="btn-ghost" style="border:none;background:none;color:#f97316;" onclick="toggleAuthMode()" id="toggleAuthBtn">已有帳號？立即登入</button></div>
     </div>
   </div>
@@ -564,6 +574,7 @@ const DANGER_WORDS = ['假賣貨便','先匯款','投資穩賺','穩賺不賠','
 let currentUser=null, currentProfile=null, activeMatchId=null, currentSection='swipe', msgChannel=null;
 let swipeDeck=[], swipeIndex=0, carouselIndex=0, matchedIds=new Set(), matchedProfiles={}, matchIdByPartner={};
 let routedCircle=null, galleryPhotos=[], unreadCount=0, roomPartnerId=null, roomPartnerName=null;
+let circleSwitchResolved=false, pendingCircleSwitch=null, pendingCircleTier=0;
 let drawerUser=null, drawerPhotos=[], drawerIndex=0, drawerPreviewMode=false;
 
 function clearUrlParams(){ try{ window.history.replaceState({}, document.title, window.location.pathname); }catch(e){} }
@@ -657,33 +668,30 @@ function openCircleSettings(){
 }
 async function saveCircleSetting(){
     const code=document.getElementById('setCircleSelect').value; if(!code) return alert('請選擇圈層');
-    const country=document.getElementById('setCountrySelect').value || 'TW';
     const city=document.getElementById('setCityInput').value.trim();
     const updates = {home_circle:code};
-    if(country) updates.country = country;
     if(city) updates.city = city;
     try {
-        const {error}=await sbClient.from('users_profile').update(updates).eq('id',currentUser.id);
-        if(error) throw error;
-    } catch (err) {
-        // 欄位不存在保護：自動移除 country/city 重試
-        if (err && err.message && (err.message.includes('42703') || err.message.includes('does not exist'))) {
-            console.warn('[saveCircleSetting] 欄位不存在，移除 country/city 重試:', err.message);
-            delete updates.country;
-            delete updates.city;
-            // 備份至 localStorage
-            if (country) localStorage.setItem('cm_profile_country', country);
+        let {error}=await sbClient.from('users_profile').update(updates).eq('id',currentUser.id);
+        if (error && (/42703|does not exist/i.test(error.message)) && /city/i.test(error.message)) {
+            // 只移除真正缺少的 city；保留 home_circle，並備份城市到 localStorage
+            console.warn('[saveCircleSetting] city 欄位不存在，移除 city 重試:', error.message);
             if (city) localStorage.setItem('cm_profile_city', city);
-            const {error}=await sbClient.from('users_profile').update(updates).eq('id',currentUser.id);
-            if(error) return alert('更新失敗：'+error.message);
-        } else {
-            return alert('更新失敗：'+err.message);
+            delete updates.city;
+            ({error}=await sbClient.from('users_profile').update(updates).eq('id',currentUser.id));
         }
+        if(error) { console.warn('[saveCircleSetting] 更新失敗:', error.message); alert('圈層更新失敗，請稍後再試。'); return; }
+    } catch (err) {
+        console.warn('[saveCircleSetting] 更新失敗:', err && err.message);
+        alert('圈層更新失敗，請稍後再試。');
+        return;
     }
-    currentProfile.home_circle=code; currentProfile.country=country; currentProfile.city=city;
+    currentProfile.home_circle=code;
+    if(city) currentProfile.city=city;
     document.getElementById('memberCircle').textContent=circleLabel(code);
     document.getElementById('circleSettingsModal').classList.add('hidden');
-    await loadSwipeDeck(); alert('圈層已更新為 '+circleLabel(code));
+    try { await loadSwipeDeck(); } catch (e) { console.warn('[saveCircleSetting] 重新載入配對失敗:', e && e.message); }
+    alert('圈層已更新為 '+circleLabel(code));
 }
 
 /* ---------- 登入 ---------- */
@@ -702,46 +710,193 @@ function closeAuth(){ document.getElementById('authModal').classList.add('hidden
 function toggleAuthMode(){ showAuth(document.getElementById('authMode').value==='login'?'signup':'login'); }
 async function onGoogleLogin(){ const {error}=await sbClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:MAIN_SITE}}); if(error) alert('Google 登入錯誤：'+error.message); }
 // async function onFacebookLogin(){ const {error}=await sbClient.auth.signInWithOAuth({provider:'facebook',options:{redirectTo:MAIN_SITE}}); if(error) alert('Facebook 登入錯誤：'+error.message); }
+function showAuthError(message){
+    const el=document.getElementById('authError');
+    if(el){ el.textContent=message; el.classList.remove('hidden'); }
+    else { console.warn('[onAuthSubmit]', message); }
+}
+function clearAuthError(){
+    const el=document.getElementById('authError');
+    if(el){ el.textContent=''; el.classList.add('hidden'); }
+}
+function friendlyAuthError(error, mode){
+    const msg = String((error && error.message) || '');
+    const code = String((error && error.code) || '').toLowerCase();
+    const name = String((error && error.name) || '').toLowerCase();
+    const low = (msg + ' ' + code + ' ' + name).toLowerCase();
+    if (code === 'user_already_exists' || /already registered|already exists|duplicate/i.test(low)) {
+        return '這個電子郵件已經有帳號了，請直接登入，或試其他信箱。';
+    }
+    if (code === 'email_not_confirmed' || /email not confirmed|not confirmed/i.test(low)) {
+        return '請先開啟信箱完成驗證（包含垃圾郵件），完成後再試一次。';
+    }
+    if (code === 'weak_password' || /password.*(6|too short)|weak password/i.test(low)) {
+        return '密碼請至少 6 位，建議使用英數混合，較不容易被猜到。';
+    }
+    if (code === 'over_request_rate_limit' || /rate limit|too many requests/i.test(low)) {
+        return '操作太頻繁了，請等 30 秒左右再試一次。';
+    }
+    if (code === 'signup_disabled' || /signup disabled/i.test(low)) {
+        return '目前無法註冊，請聯繫站長。';
+    }
+    if (/networkerror|fetch failed|failed to fetch|network/i.test(low)) {
+        return '網路連線不穩，請檢查網路後再試一次。';
+    }
+    if (/invalid login credentials|invalid email or password|email or password/i.test(low)) {
+        return '帳號或密碼錯誤，請再試一次。';
+    }
+    if (/database error|row-level security|new row violates/i.test(low)) {
+        return '建立個人檔案失敗，請確認暱稱與圈層後再試；若持續失敗請聯繫站長。';
+    }
+    return mode === 'login' ? '登入失敗，請帳號與密碼確認後再試。' : '註冊失敗，請稍後再試。';
+}
+async function insertUserProfile(profile, city){
+    try {
+        await sbClient.from('users_profile').insert(profile);
+        return;
+    } catch (err) {
+        const msg = (err && err.message) || String(err);
+        if (/42703|does not exist/i.test(msg) && /city/i.test(msg)) {
+            if (city) localStorage.setItem('cm_profile_city', city);
+            const retry = Object.assign({}, profile);
+            delete retry.city;
+            await sbClient.from('users_profile').insert(retry);
+            return;
+        }
+        throw err;
+    }
+}
 async function onAuthSubmit(e){
-    e.preventDefault(); const mode=document.getElementById('authMode').value;
+    e.preventDefault();
+    clearAuthError();
+    const mode=document.getElementById('authMode').value;
     const email=document.getElementById('email').value.trim(), password=document.getElementById('password').value;
     if(mode==='signup'){
         const nickname=document.getElementById('nicknameInput').value.trim();
         const confirmPwd=document.getElementById('passwordConfirm').value;
         const circle=routedCircleValue(document.getElementById('circleSelect').value);
-        const country=document.getElementById('countrySelect').value || 'TW';
         const city=document.getElementById('cityInput').value.trim();
-        if(!nickname) return alert('請輸入暱稱');
-        if(password!==confirmPwd) return alert('兩次密碼不一致');
-        if(!circle) return alert('請選擇生活圈層');
+        if(!nickname) return showAuthError('請輸入暱稱。');
+        if(password!==confirmPwd) return showAuthError('兩次密碼不一致，請重新確認。');
+        if(!circle) return showAuthError('請選擇生活圈層。');
         const {data,error}=await sbClient.auth.signUp({email,password});
-        if(error) return alert('註冊錯誤：'+error.message);
-        if(data.user){
-            const profile = {id:data.user.id,nickname:nickname,home_circle:circle,free_meet_quota:3};
-            if(country) profile.country = country;
-            if(city) profile.city = city;
-            try {
-                await sbClient.from('users_profile').insert(profile);
-            } catch (err) {
-                // 欄位不存在保護：自動移除 country/city 重試
-                if (err && err.message && (err.message.includes('42703') || err.message.includes('does not exist'))) {
-                    console.warn('[onAuthSubmit] 欄位不存在，移除 country/city 重試:', err.message);
-                    delete profile.country;
-                    delete profile.city;
-                    // 備份至 localStorage
-                    if (country) localStorage.setItem('cm_profile_country', country);
-                    if (city) localStorage.setItem('cm_profile_city', city);
-                    await sbClient.from('users_profile').insert(profile);
-                } else {
-                    throw err;
-                }
-            }
-            closeAuth(); await initUserSession();
+        if(error){
+            console.error('[onAuthSubmit] signUp:', error);
+            showAuthError(friendlyAuthError(error,'signup'));
+            return;
         }
-    }else{
-        const {error}=await sbClient.auth.signInWithPassword({email,password});
-        if(error) return alert('登入錯誤：'+error.message);
+        if(!data.user || !data.session){
+            if(data.user) showAuthError('帳號已建立，但需要先驗證電子郵件。請開啟信箱完成驗證後，再使用「立即登入」進入。');
+            else showAuthError('註冊失敗，請稍後再試。');
+            return;
+        }
+        const profile = {id:data.user.id,nickname:nickname,home_circle:circle,free_meet_quota:3};
+        if(city) profile.city = city;   // country 不存在；city 保留
+        try {
+            await insertUserProfile(profile, city);
+        } catch (err) {
+            console.error('[onAuthSubmit] 個人檔案建立失敗:', err);
+            showAuthError('帳號已建立，但個人檔案建立失敗（可能是欄位尚未建立）。請直接登入；若無法登入請聯繫站長。');
+            return;
+        }
         closeAuth(); await initUserSession();
+    }else{
+        const {data,error}=await sbClient.auth.signInWithPassword({email,password});
+        if(error){
+            console.error('[onAuthSubmit] signIn:', error);
+            showAuthError(friendlyAuthError(error,'login'));
+            return;
+        }
+        if(!data.session){
+            showAuthError('帳號已建立，但尚未完成信箱驗證。請開啟信箱完成驗證後再試一次。');
+            return;
+        }
+        closeAuth(); await initUserSession();
+    }
+}
+function circleSwitchTier(profile){
+    var count = Number((profile && profile.circle_change_count) || 0);
+    if (count < 1) { return {tier:1}; }
+    var last = (profile && profile.last_circle_change_at) ? new Date(profile.last_circle_change_at) : null;
+    if (!last || isNaN(last.getTime())) { return {tier:1}; }
+    var days = Math.floor((Date.now() - last.getTime()) / 86400000);
+    if (days < 90) { return {tier:2, daysLeft: Math.max(1, 90 - days)}; }
+    return {tier:3};
+}
+function showCircleSwitchText(text, showGo, goLabel, keepLabel){
+    var textEl=document.getElementById('circleSwitchText');
+    var go=document.getElementById('circleSwitchGo');
+    var keep=document.getElementById('circleSwitchKeep');
+    var banner=document.getElementById('circleSwitchBanner');
+    if(!textEl || !go || !keep || !banner) { return; }
+    textEl.textContent=text;
+    go.style.display=showGo ? '' : 'none';
+    go.textContent=goLabel || '切換到';
+    keep.textContent=keepLabel || '保持目前';
+    banner.classList.remove('hidden');
+}
+function showCircleSwitchPrompt(profile){
+    if(!profile || !routedCircle || circleSwitchResolved) { return; }
+    var cur = profile.home_circle || '';
+    if (cur === routedCircle) { return; }
+    var curLabel = circleLabel(cur);
+    var newLabel = circleLabel(routedCircle);
+    if (profile.circle_review_status && /pending|review|locked/i.test(String(profile.circle_review_status))) {
+        pendingCircleSwitch=null; pendingCircleTier=0;
+        showCircleSwitchText('你目前在 '+curLabel+' 圈，圈層更換申請已進入審核；審核完成前會維持 '+curLabel+' 圈。', false, '', '了解');
+        circleSwitchResolved=true;
+        return;
+    }
+    var tier = circleSwitchTier(profile);
+    if (tier.tier === 2) {
+        pendingCircleSwitch=null; pendingCircleTier=0;
+        showCircleSwitchText('你目前在 '+curLabel+' 圈，距離上次更換還需 '+tier.daysLeft+' 天才可再申請；目前維持 '+curLabel+' 圈。', false, '', '了解');
+        circleSwitchResolved=true;
+        return;
+    }
+    if (tier.tier === 3) {
+        pendingCircleSwitch=null; pendingCircleTier=0;
+        showCircleSwitchText('你目前在 '+curLabel+' 圈，圈層更換需 NT$300 審核；目前維持 '+curLabel+' 圈。', false, '', '了解');
+        circleSwitchResolved=true;
+        return;
+    }
+    pendingCircleSwitch=routedCircle; pendingCircleTier=1;
+    showCircleSwitchText('你目前在 '+curLabel+' 圈，是否切換到 '+newLabel+' 圈？', true, '切換到 '+newLabel, '保留目前');
+    circleSwitchResolved=true;
+}
+function hideCircleSwitchBanner(){
+    var b=document.getElementById('circleSwitchBanner');
+    if(b) { b.classList.add('hidden'); }
+}
+function clearCircleRouteIntent(){
+    clearUrlParams();
+    try { sessionStorage.removeItem('circleRoute'); } catch(e) {}
+}
+function keepCircleSwitch(){
+    pendingCircleSwitch=null; pendingCircleTier=0;
+    hideCircleSwitchBanner();
+    clearCircleRouteIntent();
+}
+async function switchCircleFromBanner(){
+    if(!pendingCircleSwitch || pendingCircleTier !== 1) { return; }
+    var target=pendingCircleSwitch;
+    pendingCircleSwitch=null; pendingCircleTier=0;
+    var updates={home_circle:target, circle_change_count:1, last_circle_change_at:new Date().toISOString()};
+    try {
+        var r=await sbClient.from('users_profile').update(updates).eq('id',currentUser.id);
+        if(r && r.error && (/42703|does not exist/i.test(r.error.message)) && /circle_change_count|last_circle_change_at/.test(r.error.message)){
+            updates={home_circle:target};
+            r=await sbClient.from('users_profile').update(updates).eq('id',currentUser.id);
+        }
+        if(r && r.error) throw r.error;
+        if(currentProfile){ currentProfile.home_circle=target; currentProfile.circle_change_count=1; currentProfile.last_circle_change_at=updates.last_circle_change_at; }
+        if(document.getElementById('memberCircle')) document.getElementById('memberCircle').textContent=circleLabel(target);
+        clearCircleRouteIntent();
+        showCircleSwitchText('✅ 已切換到 '+circleLabel(target)+'。', false, '', '關閉');
+        try { if (typeof loadSwipeDeck === 'function') await loadSwipeDeck(); } catch(e) { console.warn('[circleSwitch] 重新載入配對失敗:', e && e.message); }
+    } catch(err) {
+        console.error('[circleSwitch] 切換失敗:', err);
+        showCircleSwitchText('切換失敗，請稍後再試。', false, '', '了解');
     }
 }
 async function initUserSession(){
@@ -751,7 +906,13 @@ async function initUserSession(){
     if(!profile){
         if(routedCircle){ const c=ALL_CIRCLES.find(x=>x.code===routedCircle); const od=document.getElementById('oauthDomainSelect'); if(c&&od){ od.value=c.domain; od.disabled=true; onDomainChange('oauthCircleSelect'); const oc=document.getElementById('oauthCircleSelect'); oc.value=c.code; oc.disabled=true; } document.getElementById('oauthCircleLockNote').classList.remove('hidden'); }
         document.getElementById('circleSelectModal').classList.remove('hidden');
-    } else { currentProfile=profile; await showDashboard(); }
+    } else {
+        currentProfile=profile;
+        if (routedCircle && routedCircle !== profile.home_circle && !circleSwitchResolved) {
+            showCircleSwitchPrompt(profile);
+        }
+        await showDashboard();
+    }
 }
 async function confirmOAuthCircle(){
     const circle=routedCircleValue(document.getElementById('oauthCircleSelect').value); if(!circle) return alert('請先選擇圈層');
@@ -1435,8 +1596,7 @@ if ('serviceWorker' in navigator) {
 }
 </script>
   <script src="./settings_hub.js?v=20261216_1"></script>
-  <script src="phase1_fix.js?v=20261207_1"></script>
-  <script src="onboarding_v2.js?v=20261206_1"></script>
+    <script src="onboarding_v2.js?v=20261206_1"></script>
   <script src="settings_guard_v2.js?v=20261205_1"></script>
   <script src="moments_wall_v2.js?v=20261215_2"></script>
   <script src="vnext_v2.js?v=20261219_clean"></script>

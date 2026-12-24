@@ -35,7 +35,7 @@ jobs:
         run: |
           fail=0
           for f in index.html manifest.json sw.js \
-                   phase1_fix.js onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js; do
+                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js; do
             if [ -f "$f" ]; then
               echo "  ✅ $f（$(stat -c%s "$f") bytes）"
             else
@@ -60,7 +60,7 @@ jobs:
         run: |
           set -e
           fail=0
-          for f in phase1_fix.js onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js sw.js; do
+          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js sw.js; do
             if node --check "$f" 2> /tmp/err.txt; then
               echo "  ✅ node --check OK   $f"
             else
@@ -71,7 +71,7 @@ jobs:
           echo "---- 掃描其餘 .js（若有）----"
           while IFS= read -r f; do
             case "$f" in
-              ./phase1_fix.js|./onboarding_v2.js|./settings_guard_v2.js|./moments_wall_v2.js|./vnext_v2.js|./sw.js) continue ;;
+              ./onboarding_v2.js|./settings_guard_v2.js|./moments_wall_v2.js|./vnext_v2.js|./sw.js) continue ;;
             esac
             if node --check "$f" 2> /tmp/err2.txt; then
               echo "  ✅ $f"
@@ -103,7 +103,7 @@ jobs:
       - name: ⑤ index.html 關鍵外掛載入檢查（版本號格式）
         run: |
           fail=0
-          for f in phase1_fix.js onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js; do
+          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js; do
             if grep -q "$f" index.html; then
               echo "  ✅ index.html 有載入 $f → $(grep -o "$f?v=[0-9A-Za-z_]*" index.html | head -1)"
             else
@@ -129,11 +129,11 @@ jobs:
 
           echo "---- (2) 嚴禁把「我自己」的頭像寫進聊天室標題列 ----"
           if grep -nE "getElementById\('roomAvatar'\)[^)]*\.src *= *(currentProfile|p\.avatar_url)" \
-               index.html phase1_fix.js; then
+               index.html; then
             echo "::error::偵測到把 currentProfile 頭像寫入 #roomAvatar —— 會造成聊天室標題列顯示自己"
             fail=1
           else
-            echo "  ✅ index.html / phase1_fix.js 皆無誤寫 roomAvatar"
+            echo "  ✅ index.html 皆無誤寫 roomAvatar"
           fi
 
           echo "---- (3) 唯一真相寫入器必須存在 ----"
