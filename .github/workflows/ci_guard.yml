@@ -208,8 +208,8 @@ jobs:
       - name: ⑦ 已配對檔案頁 × 相簿 × 聊天室頭像 × 滑卡去重 靜態防呆
         run: |
           fail=0
-          g() { if grep -qF "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
-          ng() { if grep -qF "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+          g() { if grep -qF -- "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if grep -qF -- "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
 
           echo "---- (1) 已配對檔案頁動作列必須動態化且提供「傳送訊息」 ----"
           g index.html 'id="drawerActions"' "檔案頁動作列為動態容器"
@@ -257,8 +257,8 @@ jobs:
       - name: ⑧ 沙盒滿載體檢修復 靜態防呆（D-1 滑卡空狀態死鈕 ／ D-2 新配對精準分流）
         run: |
           fail=0
-          g() { if grep -qF "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
-          ng() { if grep -qF "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+          g() { if grep -qF -- "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if grep -qF -- "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
 
           echo "---- (1) D-1：滑卡池耗盡時，必須隱藏 ❌/⭐/💚 三大操作鈕（空狀態下為死鈕） ----"
           g index.html "const actRow=document.querySelector('#screenSwipe .act-row')" "renderSwipeCard 取得動作列"
@@ -278,8 +278,8 @@ jobs:
       - name: ⑨ CircleMatch vNext 設計規格 靜態防呆（防呆鐵律／6 切片／拖曳貼紙／Match 頁／安全區）
         run: |
           fail=0
-          g() { if grep -qF "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
-          ng() { if grep -qF "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+          g() { if grep -qF -- "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if grep -qF -- "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
           gre() { if tr '\n' ' ' < "$1" | grep -qE "$2"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 未匹配 regex: $2"; fail=1; fi; }
 
           echo "---- (1) ★ 防呆鐵律：操作按鈕列必須「預設常駐可見」（嚴禁只有拖曳才出現） ----"
@@ -353,8 +353,8 @@ jobs:
       - name: ⑩ 單發畢業施工 靜態防呆（熱區分家／300ms 窗／祝賀頁不誤跳／誰喜歡我／雲端風控）
         run: |
           fail=0
-          g() { if grep -qF "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
-          ng() { if grep -qF "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+          g() { if grep -qF -- "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if grep -qF -- "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
 
           echo "---- (1) 熱區物理分家：照片 80% ／ 資訊 20% ----"
           g index.html ".tapzone{position:absolute;top:0;height:80%" "tapzone 限高 80%"
@@ -440,8 +440,8 @@ jobs:
       - name: ⑫ 本次熱修回歸（meetup 內嵌／skeleton 穿透／cold modal／底部高度）
         run: |
           fail=0
-          g() { if grep -qF "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
-          ng() { if grep -qF "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+          g() { if grep -qF -- "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if grep -qF -- "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
 
           echo "---- (1) meetup capsule 只嵌入聊天室輸入框上方 ----"
           g meetup_pulse_realtime.js 'host.parentNode.insertBefore(b, host)' "capsule 嵌入到聊天室 input row 上方"
