@@ -1,5 +1,5 @@
 /* ============================================================================
-   cold_start_icebreaker.js — v20261225_3
+   cold_start_icebreaker.js — v20261225_5
    CircleMatch / Dating_MVP 獨立水密隔艙外掛
 
    範圍：
@@ -19,7 +19,7 @@
   if (window.__cmColdStartLoaded) return;
   window.__cmColdStartLoaded = true;
 
-  var VERSION = '20261225_3';
+  var VERSION = '20261225_5';
   var LS_FILTERS = 'cm_vn_filters';
   var LABEL_WAIT = '💌 等待對方點頭';
   var LABEL_INVITE = '💌 新的破冰邀請';
@@ -577,13 +577,55 @@
 
   /* ---------------------------- 冷啟動 / 備援 ---------------------------- */
 
+  /* 冷啟動/備援也使用同一套 cm_vn_filters：18–35、40km、gender/expand 規則。 */
+  var CM_DEFAULTS = { ageMin:18, ageMax:35, expandAge:false, maxDistKm:40, expandDist:false, lookingFor:'all' };
+  var CM_CITIES = {
+    '台北':[25.0330,121.5654], '新北':[25.0045,121.5360], '桃園':[24.9934,121.3009],
+    '新竹':[24.8063,120.9716], '苗栗':[24.5590,120.8340], '台中':[24.1477,120.6736],
+    '彰化':[24.0708,120.5286], '南投':[23.8700,120.8717], '雲林':[23.7800,120.4130],
+    '嘉義':[23.4790,120.9630], '台南':[22.9900,120.2260], '高雄':[22.6273,120.3014],
+    '屏東':[22.6719,120.4750], '宜蘭':[24.7494,121.7517], '花蓮':[23.9844,121.6015],
+    '台東':[22.7587,120.3937], '澎湖':[23.5717,119.5700], '金門':[24.4167,118.3167],
+    '連江':[26.1530,119.9150]
+  };
+  function cmNum(v, d) { if (v === undefined || v === null || v === '') return d; var n = Number(v); return isFinite(n) ? n : d; }
+  function cmBool(v, d) { if (v === true || v === 1 || v === '1' || v === 'true') return true; if (v === false || v === 0 || v === '0' || v === 'false' || v === '') return false; return d; }
+  function cmNorm(f) {
+    f = f || {};
+    var o = { ageMin:cmNum(f.ageMin,CM_DEFAULTS.ageMin), ageMax:cmNum(f.ageMax,CM_DEFAULTS.ageMax), expandAge:cmBool(f.expandAge,CM_DEFAULTS.expandAge), maxDistKm:cmNum(f.maxDistKm,CM_DEFAULTS.maxDistKm), expandDist:cmBool(f.expandDist,CM_DEFAULTS.expandDist), lookingFor:(f.lookingFor==='female'||f.lookingFor==='male')?f.lookingFor:'all' };
+    if (o.ageMin > o.ageMax) { var t=o.ageMin; o.ageMin=o.ageMax; o.ageMax=t; }
+    return o;
+  }
+  function cmGet() {
+    var raw=null, f={}; try { raw=localStorage.getItem(LS_FILTERS); if(raw) f=JSON.parse(raw)||{}; } catch(e){}
+    if(!f||typeof f!=='object') f={};
+    if (f.ageMin===undefined && f.ageMax===undefined) { var lm=parseInt(localStorage.getItem('hubAgeMin'),10), lx=parseInt(localStorage.getItem('hubAgeMax'),10); if(isFinite(lm)) f.ageMin=lm; if(isFinite(lx)) f.ageMax=lx; }
+    if (f.maxDistKm===undefined) { var ld=parseInt(localStorage.getItem('hubMaxDist'),10); if(isFinite(ld)) f.maxDistKm=ld; }
+    if (f.expandAge===undefined) { var le=localStorage.getItem('hubAutoExpandAge'); if(le==='true'||le==='1') f.expandAge=true; }
+    if (f.expandDist===undefined) { var ld2=localStorage.getItem('hubAutoExpandDist'); if(ld2==='true'||ld2==='1') f.expandDist=true; }
+    if (f.lookingFor===undefined) { var llf=localStorage.getItem('hubLookingFor'); if(llf) f.lookingFor=llf; }
+    return cmNorm(f);
+  }
+  function cmSet(f) { var n=cmNorm(Object.assign({},cmGet(),f||{})); try { localStorage.setItem(LS_FILTERS,JSON.stringify(n)); } catch(e){} return n; }
+  function cmAge(u) { if(!u) return null; if(u.age!==undefined && u.age!==null && u.age!=='') return Number(u.age); if(u.birth_year!==undefined && u.birth_year!==null && u.birth_year!=='') return new Date().getFullYear()-Number(u.birth_year); return null; }
+  function cmCenter(name) { var s=String(name||'').trim(); if(!s) return null; var ks=Object.keys(CM_CITIES); for(var i=0;i<ks.length;i++) if(s.indexOf(ks[i])!==-1) return CM_CITIES[ks[i]]; return null; }
+  function cmHav(a,b) { var R=6371, rad=function(d){return d*Math.PI/180;}, dLat=rad(b[0]-a[0]), dLon=rad(b[1]-a[1]), lat1=rad(a[0]), lat2=rad(b[0]); var h=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)*Math.sin(dLon/2); return 2*R*Math.asin(Math.min(1,Math.sqrt(h))); }
+  function cmDist(a,b) { var x=cmCenter(a), y=cmCenter(b); return x&&y ? cmHav(x,y) : null; }
+  function cmApply(list, f, userCity) {
+    var r=cmNorm(f||{}), from=userCity || (profile() && profile().city) || '';
+    var inR=[], exp=[];
+    (list||[]).forEach(function(u){ if(!u||!u.id) return; var age=cmAge(u), ageOk=(age===null)||(age>=r.ageMin&&age<=r.ageMax), genderOk=(r.lookingFor==='all'||!u.gender||u.gender===r.lookingFor), d=cmDist(from,u.city), distOk=(d===null)||(d<=r.maxDistKm);
+      if(genderOk&&ageOk&&distOk){inR.push(u);return;} var ageBad=(age!==null)&&!(age>=r.ageMin&&age<=r.ageMax), distBad=(d!==null)&&(d>r.maxDistKm); var okAge=ageOk||(r.expandAge&&ageBad), okDist=distOk||(r.expandDist&&distBad); if(genderOk&&okAge&&okDist) exp.push(u); });
+    /* inRange 尚有時不得提前混入範圍外；僅當 inRange 全部排完且 expand 開啟才接尾。 */
+    return (inR.length === 0 && (r.expandAge || r.expandDist)) ? inR.concat(exp) : inR;
+  }
+
   function getFilters() {
-    try { return JSON.parse(localStorage.getItem(LS_FILTERS) || '{}') || {}; }
-    catch (e) { return {}; }
+    return cmGet();
   }
 
   function setFilters(f) {
-    try { localStorage.setItem(LS_FILTERS, JSON.stringify(f || {})); } catch (e) { /* ignore */ }
+    return cmSet(f);
   }
 
   function isDeckEmpty() {
@@ -611,10 +653,8 @@
   }
 
   function reloadAllCircles() {
-    var f = getFilters();
-    f.circle = '';
-    f.city = '';
-    setFilters(f);
+    /* 只重算卡池/回全圈層；不得清空 cm_vn_filters 的 age/distance/lookingFor。 */
+    activeCircle = 'ALL';
     var p = (typeof window.loadSwipeDeck === 'function') ? window.loadSwipeDeck() : Promise.resolve();
     Promise.resolve(p).then(function () { clickChip('ALL'); });
   }
@@ -702,7 +742,7 @@
     if (mode === 'crossCity' && !circle) { toast('尚未填寫圈層，無法跨城備援'); return; }
     var c = db();
     if (!c) return;
-    var q = c.from('users_profile').select('*').neq('id', u.id).limit(120);
+    var q = c.from('users_profile').select('*').neq('id', u.id).limit(1000);
     if (mode === 'sameCity') q = q.eq('city', city).neq('home_circle', circle);
     else q = q.eq('home_circle', circle);
     var r = await q;
@@ -712,8 +752,9 @@
       return;
     }
     var excluded = await getExcludedIds();
-    var list = (r.data || []).filter(function (x) { return x && x.id && !excluded.has(x.id); });
-    setFallbackDeck(list, mode);
+    var filtered = (r.data || []).filter(function (x) { return x && x.id && !excluded.has(x.id); });
+    filtered = cmApply(filtered, getFilters(), city);
+    setFallbackDeck(filtered, mode);
   }
 
   function openEmptySettings() {

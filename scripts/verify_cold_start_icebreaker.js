@@ -420,11 +420,11 @@ function testStatic() {
   const sqlExists = fs.existsSync(SQL);
   const sql = sqlExists ? fs.readFileSync(SQL, 'utf8') : '';
 
-  includes(index, 'cold_start_icebreaker.js?v=20261225_3', 'index 載入外掛且版號 20261225_3');
-  includes(index, 'vnext_v2.js?v=20261225_4', 'index 仍載入 vnext_v2');
+  includes(index, 'cold_start_icebreaker.js?v=20261225_5', 'index 載入外掛且版號 20261225_5');
+  includes(index, 'vnext_v2.js?v=20261225_5', 'index 仍載入 vnext_v2');
   includes(index, 'pwa_install.js?v=20261224_1', 'index 仍載入 pwa_install');
-  ok(index.indexOf('cold_start_icebreaker.js?v=20261225_3') > index.indexOf('vnext_v2.js?v=20261225_4'), '掛載位置在 vnext 之後');
-  ok(index.indexOf('cold_start_icebreaker.js?v=20261225_3') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
+  ok(index.indexOf('cold_start_icebreaker.js?v=20261225_5') > index.indexOf('vnext_v2.js?v=20261225_5'), '掛載位置在 vnext 之後');
+  ok(index.indexOf('cold_start_icebreaker.js?v=20261225_5') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
   notIncludes(index, '已滑完所有候選', 'index 無舊空卡文案');
   notIncludes(index, 'onclick="loadSwipeDeck()"', 'index 無舊重新載入 onclick');
 
@@ -463,8 +463,8 @@ function testStatic() {
   }
 
   includes(ci, 'cold_start_icebreaker.js', 'CI 檔案清單含外掛');
-  includes(ci, 'cold_start_icebreaker.js?v=20261225_3', 'CI 含外掛版號');
-  includes(ci, 'circle-match-v10', 'CI 含 sw v10');
+  includes(ci, 'cold_start_icebreaker.js?v=20261225_5', 'CI 含外掛版號');
+  includes(ci, 'circle-match-v11', 'CI 含 sw v10');
   includes(ci, '⑭ 空牌堆單一居中卡', 'CI 含空牌堆靜態檢查');
   includes(ci, '🔄 重新整理推薦名單', 'CI 含新重新整理文案');
   includes(ci, 'ng cold_start_icebreaker.js \'🔄 重新載入\'', 'CI 禁止舊重新載入');
@@ -503,7 +503,7 @@ function testPure() {
   const { ctx } = makeSandbox();
   const T = ctx.__cmColdStartTest;
   assert(T, 'plugin boot 並暴露測試 hook');
-  assert(T.version === '20261225_3', '版本號 20261225_3');
+  assert(T.version === '20261225_5', '版本號 20261225_5');
   const keys = Object.keys(T.CIRCLE_ICEBREAKERS);
   assert(keys.length === 36, '36 圈 key');
   assert(keys.every((k) => T.CIRCLE_ICEBREAKERS[k].length === 3), '每圈 3 句');
@@ -718,11 +718,13 @@ function testFallback() {
     assert(T, 'fallback 沙箱 hook');
     ctx.matchedIds.clear();
     ctx.swipeDeck = [];
-    await T.loadFallback('sameCity');
-    assert(ctx.swipeDeck.length === 1 && ctx.swipeDeck[0].id === 'u-b',
-      '同城同 city 不同圈層只保留 B（C 跨城、D 黑名單）');
-    ctx.swipeDeck = [];
-    await T.loadFallback('crossCity');
+        await T.loadFallback('sameCity');
+        assert(ctx.swipeDeck.length === 1 && ctx.swipeDeck[0].id === 'u-b',
+          '同城同 city 不同圈層只保留 B（C 跨城、D 黑名單）');
+        /* crossCity 只測圈層，不被 40km 距離門檻遮住；距離規則另有 Playwright 驗收。 */
+        localStorage.setItem('cm_vn_filters', JSON.stringify({ ageMin:18, ageMax:110, expandAge:false, maxDistKm:999, expandDist:false, lookingFor:'all' }));
+        ctx.swipeDeck = [];
+        await T.loadFallback('crossCity');
     assert(ctx.swipeDeck.length === 1 && ctx.swipeDeck[0].id === 'u-c',
       '跨城同 home_circle 只保留 C（B 不同圈層、D 黑名單）');
   })();

@@ -1194,12 +1194,63 @@ function setupGlobalMessageListener(){
 }
 
 /* ---------- 滑卡 ---------- */
+if (!window.CMFilter) {
+  window.CMFilter = (function () {
+    var D = { ageMin:18, ageMax:35, expandAge:false, maxDistKm:40, expandDist:false, lookingFor:'all' };
+    var C = {
+      '台北':[25.0330,121.5654], '新北':[25.0045,121.5360], '桃園':[24.9934,121.3009],
+      '新竹':[24.8063,120.9716], '苗栗':[24.5590,120.8340], '台中':[24.1477,120.6736],
+      '彰化':[24.0708,120.5286], '南投':[23.8700,120.8717], '雲林':[23.7800,120.4130],
+      '嘉義':[23.4790,120.9630], '台南':[22.9900,120.2260], '高雄':[22.6273,120.3014],
+      '屏東':[22.6719,120.4750], '宜蘭':[24.7494,121.7517], '花蓮':[23.9844,121.6015],
+      '台東':[22.7587,120.3937], '澎湖':[23.5717,119.5700], '金門':[24.4167,118.3167],
+      '連江':[26.1530,119.9150]
+    };
+    function num(v, d) { if (v === undefined || v === null || v === '') return d; var n = Number(v); return isFinite(n) ? n : d; }
+    function bool(v, d) { if (v === true || v === 1 || v === '1' || v === 'true') return true; if (v === false || v === 0 || v === '0' || v === 'false' || v === '') return false; return d; }
+    function norm(f) {
+      f = f || {};
+      var o = { ageMin:num(f.ageMin,D.ageMin), ageMax:num(f.ageMax,D.ageMax), expandAge:bool(f.expandAge,D.expandAge), maxDistKm:num(f.maxDistKm,D.maxDistKm), expandDist:bool(f.expandDist,D.expandDist), lookingFor:(f.lookingFor==='female'||f.lookingFor==='male')?f.lookingFor:'all' };
+      if (o.ageMin > o.ageMax) { var t=o.ageMin; o.ageMin=o.ageMax; o.ageMax=t; }
+      return o;
+    }
+    function get() { var raw=null, f={}; try { raw=localStorage.getItem('cm_vn_filters'); if(raw) f=JSON.parse(raw)||{}; } catch(e){} if(!f||typeof f!=='object') f={};
+      if (f.ageMin===undefined && f.ageMax===undefined) { var lm=parseInt(localStorage.getItem('hubAgeMin'),10), lx=parseInt(localStorage.getItem('hubAgeMax'),10); if(isFinite(lm)) f.ageMin=lm; if(isFinite(lx)) f.ageMax=lx; }
+      if (f.maxDistKm===undefined) { var ld=parseInt(localStorage.getItem('hubMaxDist'),10); if(isFinite(ld)) f.maxDistKm=ld; }
+      if (f.expandAge===undefined) { var le=localStorage.getItem('hubAutoExpandAge'); if(le==='true'||le==='1') f.expandAge=true; }
+      if (f.expandDist===undefined) { var ld2=localStorage.getItem('hubAutoExpandDist'); if(ld2==='true'||ld2==='1') f.expandDist=true; }
+      if (f.lookingFor===undefined) { var llf=localStorage.getItem('hubLookingFor'); if(llf) f.lookingFor=llf; }
+      return norm(f);
+    }
+    function set(o) { var n=norm(Object.assign({},get(),o||{})); try { localStorage.setItem('cm_vn_filters',JSON.stringify(n)); } catch(e){} return n; }
+    function ageOf(u) { if(!u) return null; if(u.age!==undefined && u.age!==null && u.age!=='') return Number(u.age); if(u.birth_year!==undefined && u.birth_year!==null && u.birth_year!=='') return new Date().getFullYear()-Number(u.birth_year); return null; }
+    function center(name) { var s=String(name||'').trim(); if(!s) return null; var ks=Object.keys(C); for(var i=0;i<ks.length;i++) if(s.indexOf(ks[i])!==-1) return C[ks[i]]; return null; }
+    function hav(a,b) { var R=6371, rad=function(d){return d*Math.PI/180;}, dLat=rad(b[0]-a[0]), dLon=rad(b[1]-a[1]), lat1=rad(a[0]), lat2=rad(b[0]); var h=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)*Math.sin(dLon/2); return 2*R*Math.asin(Math.min(1,Math.sqrt(h))); }
+    function dist(a,b) { var x=center(a), y=center(b); return x&&y ? hav(x,y) : null; }
+    function apply(list, f, userCity) {
+      var r=norm(f||{}), from=userCity || (currentProfile && currentProfile.city) || '';
+      var inR=[], exp=[];
+      (list||[]).forEach(function(u){ if(!u||!u.id) return; var age=ageOf(u), ageOk=(age===null)||(age>=r.ageMin&&age<=r.ageMax), genderOk=(r.lookingFor==='all'||!u.gender||u.gender===r.lookingFor), d=dist(from,u.city), distOk=(d===null)||(d<=r.maxDistKm);
+        if(genderOk&&ageOk&&distOk){inR.push(u);return;} var ageBad=(age!==null)&&!(age>=r.ageMin&&age<=r.ageMax), distBad=(d!==null)&&(d>r.maxDistKm); var okAge=ageOk||(r.expandAge&&ageBad), okDist=distOk||(r.expandDist&&distBad); if(genderOk&&okAge&&okDist) exp.push(u); });
+      /* inRange 尚有時不得提前混入範圍外；僅當 inRange 全部排完且 expand 開啟才接尾。 */
+      return (inR.length === 0 && (r.expandAge || r.expandDist)) ? inR.concat(exp) : inR;
+    }
+    return { get:get, set:set, apply:apply, age:ageOf, distance:dist, city:center, defaults:D };
+  })();
+}
 async function loadSwipeDeck(){
     swipeIndex=0; carouselIndex=0;
     if(!currentUser||!currentProfile) return;
-    let {data}=await sbClient.from('users_profile').select('*').neq('id',currentUser.id).eq('home_circle',currentProfile.home_circle).limit(30);
-    if(!data||!data.length){ const r=await sbClient.from('users_profile').select('*').neq('id',currentUser.id).limit(30); data=r.data; }
-    swipeDeck=dedupeDeck(data); renderSwipeCard();
+    try {
+          var f = window.CMFilter.get();
+          let data = (await sbClient.from('users_profile').select('*').neq('id',currentUser.id).limit(1000)).data || [];
+          data = window.CMFilter.apply(data, f, currentProfile.city);
+          swipeDeck=dedupeDeck(data);
+          renderSwipeCard();
+        } catch (e) {
+          swipeDeck = [];
+          renderSwipeCard();
+        }
 }
 /* ★ 修復：滑卡候選池嚴格去重 —— 排除自己、排除已配對（matchedIds）、並以 id 去重，
    避免任何來源造成的重複卡片。 */
@@ -1708,12 +1759,12 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
-  <script src="./settings_hub.js?v=20261216_1"></script>
+  <script src="./settings_hub.js?v=20261225_5"></script>
     <script src="onboarding_v2.js?v=20261206_1"></script>
   <script src="settings_guard_v2.js?v=20261205_1"></script>
   <script src="moments_wall_v2.js?v=20261215_2"></script>
-  <script src="vnext_v2.js?v=20261225_4"></script>
-  <script src="cold_start_icebreaker.js?v=20261225_3"></script>
+  <script src="vnext_v2.js?v=20261225_5"></script>
+    <script src="cold_start_icebreaker.js?v=20261225_5"></script>
   <script src="./pwa_install.js?v=20261224_1"></script>
     <script defer src="./ux_polish_badge.js?v=20261225_2"></script>
     <script defer src="./meetup_pulse_realtime.js?v=20261225_2"></script>

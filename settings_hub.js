@@ -79,7 +79,149 @@
   ];
 
   // Global state for settings hub
-  window.SettingsHub = {
+    window.SettingsHub = {
+      FILTER_KEY: 'cm_vn_filters',
+      DEFAULT_FILTERS: { ageMin:18, ageMax:35, expandAge:false, maxDistKm:40, expandDist:false, lookingFor:'all' },
+      filterDirty: false,
+
+      cmNum: function (v, fallback) {
+        if (v === undefined || v === null || v === '') return fallback;
+        var n = Number(v);
+        return isFinite(n) ? n : fallback;
+      },
+      cmBool: function (v, fallback) {
+        if (v === true || v === 1 || v === '1' || v === 'true') return true;
+        if (v === false || v === 0 || v === '0' || v === 'false' || v === '') return false;
+        return fallback;
+      },
+      cmNormalize: function (f) {
+        f = f || {};
+        var out = {
+          ageMin: this.cmNum(f.ageMin, this.DEFAULT_FILTERS.ageMin),
+          ageMax: this.cmNum(f.ageMax, this.DEFAULT_FILTERS.ageMax),
+          expandAge: this.cmBool(f.expandAge, this.DEFAULT_FILTERS.expandAge),
+          maxDistKm: this.cmNum(f.maxDistKm, this.DEFAULT_FILTERS.maxDistKm),
+          expandDist: this.cmBool(f.expandDist, this.DEFAULT_FILTERS.expandDist),
+          lookingFor: (f.lookingFor === 'female' || f.lookingFor === 'male') ? f.lookingFor : 'all'
+        };
+        if (out.ageMin > out.ageMax) { var t = out.ageMin; out.ageMin = out.ageMax; out.ageMax = t; }
+        return out;
+      },
+      getFilters: function () {
+        var raw = null, f = {};
+        try { raw = localStorage.getItem(this.FILTER_KEY); if (raw) f = JSON.parse(raw) || {}; } catch (e) { f = {}; }
+        if (!f || typeof f !== 'object') f = {};
+        if (f.ageMin === undefined && f.ageMax === undefined) {
+          var lm = parseInt(localStorage.getItem('hubAgeMin'), 10);
+          var lx = parseInt(localStorage.getItem('hubAgeMax'), 10);
+          if (isFinite(lm)) f.ageMin = lm;
+          if (isFinite(lx)) f.ageMax = lx;
+        }
+        if (f.maxDistKm === undefined) {
+          var ld = parseInt(localStorage.getItem('hubMaxDist'), 10);
+          if (isFinite(ld)) f.maxDistKm = ld;
+        }
+        if (f.expandAge === undefined) {
+          var le = localStorage.getItem('hubAutoExpandAge');
+          if (le === 'true' || le === '1') f.expandAge = true;
+        }
+        if (f.expandDist === undefined) {
+          var ld2 = localStorage.getItem('hubAutoExpandDist');
+          if (ld2 === 'true' || ld2 === '1') f.expandDist = true;
+        }
+        if (f.lookingFor === undefined) {
+          var llf = localStorage.getItem('hubLookingFor');
+          if (llf) f.lookingFor = llf;
+        }
+        return this.cmNormalize(f);
+      },
+      setFilters: function (o) {
+        var next = this.cmNormalize(Object.assign({}, this.getFilters(), o || {}));
+        try { localStorage.setItem(this.FILTER_KEY, JSON.stringify(next)); } catch (e) {}
+        return next;
+      },
+      applyFiltersToUI: function () {
+        var f = this.getFilters();
+        var minEl = document.getElementById('hubAgeMin');
+        var maxEl = document.getElementById('hubAgeMax');
+        var valRange = document.getElementById('valAgeRange');
+        var valMin = document.getElementById('valAgeMin');
+        var valMax = document.getElementById('valAgeMax');
+        if (minEl) minEl.value = f.ageMin;
+        if (maxEl) maxEl.value = f.ageMax;
+        if (valMin) valMin.innerText = f.ageMin;
+        if (valMax) valMax.innerText = f.ageMax;
+        if (valRange) valRange.innerText = f.ageMin + ' - ' + f.ageMax;
+        var dist = document.getElementById('hubMaxDist');
+        if (dist) dist.value = f.maxDistKm;
+        var valDist = document.getElementById('valMaxDist');
+        if (valDist) valDist.innerText = f.maxDistKm;
+        var looking = document.getElementById('hubLookingFor');
+        if (looking) looking.value = f.lookingFor;
+        var expandAge = document.getElementById('hubAutoExpandAge');
+        if (expandAge) expandAge.checked = !!f.expandAge;
+        var expandDist = document.getElementById('hubAutoExpandDist');
+        if (expandDist) expandDist.checked = !!f.expandDist;
+        this.filterDirty = false;
+      },
+      syncFiltersFromUI: function () {
+        var min = parseInt(document.getElementById('hubAgeMin').value, 10);
+        var max = parseInt(document.getElementById('hubAgeMax').value, 10);
+        if (!isFinite(min)) min = this.DEFAULT_FILTERS.ageMin;
+        if (!isFinite(max)) max = this.DEFAULT_FILTERS.ageMax;
+        if (min > max) { var t = min; min = max; max = t; }
+        var dist = parseInt(document.getElementById('hubMaxDist').value, 10);
+        if (!isFinite(dist) || dist <= 0) dist = this.DEFAULT_FILTERS.maxDistKm;
+        var looking = document.getElementById('hubLookingFor').value || 'all';
+        if (looking !== 'female' && looking !== 'male') looking = 'all';
+        var next = this.setFilters({
+          ageMin: min, ageMax: max,
+          expandAge: !!document.getElementById('hubAutoExpandAge').checked,
+          maxDistKm: dist,
+          expandDist: !!document.getElementById('hubAutoExpandDist').checked,
+          lookingFor: looking
+        });
+        this.filterDirty = true;
+        return next;
+      },
+      onAgeSliderChange: function () {
+        var minEl = document.getElementById('hubAgeMin');
+        var maxEl = document.getElementById('hubAgeMax');
+        var valRange = document.getElementById('valAgeRange');
+        var valMin = document.getElementById('valAgeMin');
+        var valMax = document.getElementById('valAgeMax');
+        if (!minEl || !maxEl || !valRange) return;
+        var minVal = parseInt(minEl.value, 10);
+        var maxVal = parseInt(maxEl.value, 10);
+        if (minVal > maxVal) { minEl.value = maxVal; minVal = maxVal; }
+        if (valMin) valMin.innerText = minVal;
+        if (valMax) valMax.innerText = maxVal;
+        valRange.innerText = minVal + ' - ' + maxVal;
+        this.syncFiltersFromUI();
+      },
+      onMaxDistInput: function () {
+        var el = document.getElementById('hubMaxDist');
+        var out = document.getElementById('valMaxDist');
+        if (el && out) out.innerText = el.value;
+        this.syncFiltersFromUI();
+      },
+      onLookingForChange: function () { this.syncFiltersFromUI(); },
+      onExpandDistChange: function () { this.syncFiltersFromUI(); },
+      onExpandAgeChange: function () { this.syncFiltersFromUI(); },
+      rebuildDeck: function () {
+        if (typeof window.loadSwipeDeck === 'function') {
+          try { var p = window.loadSwipeDeck(); if (p && p.catch) p.catch(function () {}); }
+          catch (e) {}
+        }
+      },
+      closeModal: function () {
+        if (this.filterDirty) {
+          this.syncFiltersFromUI();
+          this.rebuildDeck();
+        }
+        var m = document.getElementById('settingsHubModal');
+        if (m) m.remove();
+      },
     openModal: function() {
       let existing = document.getElementById('settingsHubModal');
       if (existing) existing.remove();
@@ -90,8 +232,9 @@
       modal.innerHTML = `
         <div class="settings-card">
           <div class="settings-header">
-            <h2>⚙ 設定全能面板</h2>
-          </div>
+                      <h2>⚙ 設定全能面板</h2>
+                      <button type="button" class="settings-close-btn" id="hubCloseBtn" onclick="window.SettingsHub.closeModal()" aria-label="關閉設定">✕</button>
+                    </div>
           
           <div style="margin-bottom: 20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; font-size:14px; font-weight:bold; margin-bottom:6px;">
@@ -107,21 +250,21 @@
           <div class="settings-section-title">🔍 尋找設定（免費基礎雷達）</div>
           <div class="settings-field">
             <label>最大探索距離: <span id="valMaxDist">40</span> 公里</label>
-            <input type="range" id="hubMaxDist" min="1" max="161" value="40" oninput="document.getElementById('valMaxDist').innerText=this.value">
-          </div>
+            <input type="range" id="hubMaxDist" min="1" max="161" value="40" oninput="window.SettingsHub.onMaxDistInput()">
+                      </div>
+                      <div class="settings-field">
+                        <label><input type="checkbox" id="hubAutoExpandDist" onchange="window.SettingsHub.onExpandDistChange()"> 滑完自動顯示遠一點的對象</label>
+                      </div>
+                      <div class="settings-field">
+                        <label>想認識的對象</label>
+                        <select id="hubLookingFor" onchange="window.SettingsHub.onLookingForChange()">
+                          <option value="all">不拘 / 所有人</option>
+                          <option value="female">尋找女性</option>
+                          <option value="male">尋找男性</option>
+                        </select>
+                      </div>
           <div class="settings-field">
-            <label><input type="checkbox" id="hubAutoExpandDist" checked> 滑完自動顯示遠一點的對象</label>
-          </div>
-          <div class="settings-field">
-            <label>想認識的對象</label>
-            <select id="hubLookingFor">
-              <option value="all">不拘 / 所有人</option>
-              <option value="female">尋找女性</option>
-              <option value="male">尋找男性</option>
-            </select>
-          </div>
-          <div class="settings-field">
-            <label>年齡範圍: <span id="valAgeRange">18 - 45</span> 歲</label>
+            <label>年齡範圍: <span id="valAgeRange">18 - 35</span> 歲</label>
             <div style="display:flex; flex-direction:column; gap:6px;">
               <div style="display:flex; align-items:center; gap:8px;">
                 <span style="font-size:12px; color:#9ca3af; min-width:40px;">最小</span>
@@ -130,13 +273,13 @@
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
                 <span style="font-size:12px; color:#9ca3af; min-width:40px;">最大</span>
-                <input type="range" id="hubAgeMax" min="18" max="110" value="45" style="flex:1;" oninput="window.SettingsHub.onAgeSliderChange()">
-                <span id="valAgeMax" style="font-size:12px; color:#fff; min-width:28px; text-align:right;">45</span>
+                <input type="range" id="hubAgeMax" min="18" max="110" value="35" style="flex:1;" oninput="window.SettingsHub.onAgeSliderChange()">
+                <span id="valAgeMax" style="font-size:12px; color:#fff; min-width:28px; text-align:right;">35</span>
               </div>
             </div>
           </div>
           <div class="settings-field">
-            <label><input type="checkbox" id="hubAutoExpandAge" checked> 滑完顯示偏好範圍外部分對象</label>
+            <label><input type="checkbox" id="hubAutoExpandAge" onchange="window.SettingsHub.onExpandAgeChange()"> 滑完顯示偏好範圍外部分對象</label>
           </div>
 
           <div class="settings-section-title">✨ VIP 進階偏好篩選 <span class="vip-gold-badge">VIP 尊榮</span></div>
@@ -210,7 +353,8 @@
         </div>
       `;
       document.body.appendChild(modal);
-      window.SettingsHub.loadData();
+            modal.addEventListener('click', function (e) { if (e.target === modal) window.SettingsHub.closeModal(); });
+            window.SettingsHub.loadData();
     },
 
     loadData: async function() {
@@ -245,14 +389,9 @@
       } catch (e) {
         console.error("Error loading profile in settings hub:", e);
       }
-      // Initialize age range sliders from localStorage (filter preferences)
-      const savedMin = localStorage.getItem('hubAgeMin');
-      const savedMax = localStorage.getItem('hubAgeMax');
-      if (savedMin) document.getElementById('hubAgeMin').value = savedMin;
-      if (savedMax) document.getElementById('hubAgeMax').value = savedMax;
-      // Trigger initial sync of displayed values
-      window.SettingsHub.onAgeSliderChange();
-    },
+      // 唯一真相：cm_vn_filters（含舊鍵遷移）→ 同步到面板
+            window.SettingsHub.applyFiltersToUI();
+          },
 
     calculateCompletion: function() {
       const fields = [
@@ -280,33 +419,32 @@
     },
 
     onAgeSliderChange: function() {
-      const minEl = document.getElementById('hubAgeMin');
-      const maxEl = document.getElementById('hubAgeMax');
-      const valRange = document.getElementById('valAgeRange');
-      const valMin = document.getElementById('valAgeMin');
-      const valMax = document.getElementById('valAgeMax');
-      if (!minEl || !maxEl || !valRange) return;
-      let minVal = parseInt(minEl.value);
-      let maxVal = parseInt(maxEl.value);
-      if (minVal > maxVal) {
-        // Prevent inversion: adjust min to max
-        minEl.value = maxVal;
-        minVal = maxVal;
-      }
-      if (valMin) valMin.innerText = minVal;
-      if (valMax) valMax.innerText = maxVal;
-      valRange.innerText = `${minVal} - ${maxVal}`;
-      // Persist filter preferences
-      localStorage.setItem('hubAgeMin', minVal);
-      localStorage.setItem('hubAgeMax', maxVal);
-    },
+          var minEl = document.getElementById('hubAgeMin');
+          var maxEl = document.getElementById('hubAgeMax');
+          var valRange = document.getElementById('valAgeRange');
+          var valMin = document.getElementById('valAgeMin');
+          var valMax = document.getElementById('valAgeMax');
+          if (!minEl || !maxEl || !valRange) return;
+          var minVal = parseInt(minEl.value, 10);
+          var maxVal = parseInt(maxEl.value, 10);
+          if (minVal > maxVal) { minEl.value = maxVal; minVal = maxVal; }
+          if (valMin) valMin.innerText = minVal;
+          if (valMax) valMax.innerText = maxVal;
+          valRange.innerText = minVal + ' - ' + maxVal;
+          this.syncFiltersFromUI();
+        },
 
     saveData: async function() {
       if (!window.sbClient || !window.currentUser) {
-        alert("請先登入帳號！");
-        return;
-      }
-      const pct = window.SettingsHub.calculateCompletion();
+              alert("請先登入帳號！");
+              return;
+            }
+            if (this.filterDirty) {
+              this.syncFiltersFromUI();
+              this.filterDirty = false;
+              this.rebuildDeck();
+            }
+            const pct = window.SettingsHub.calculateCompletion();
       const payload = {
         id: window.currentUser.id,
         gender: document.getElementById('pGender').value,
@@ -346,10 +484,12 @@
           // Check 20% barrier for mandatory fields
           const g = payload.gender, l = payload.looking_for, b = payload.birth_year, c = payload.home_circle;
           if (g && l && b && c) {
-            const barrier = document.getElementById('mandatoryBarrierOverlay');
-            if (barrier) barrier.remove();
-          }
-          document.getElementById('settingsHubModal').remove();
+                      const barrier = document.getElementById('mandatoryBarrierOverlay');
+                      if (barrier) barrier.remove();
+                    }
+                    this.filterDirty = false;
+                    this.rebuildDeck();
+                    document.getElementById('settingsHubModal').remove();
         }
       } catch (e) {
         alert("儲存異常: " + e.message);

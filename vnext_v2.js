@@ -38,6 +38,136 @@
     clearTimeout(t.__h); t.__h = setTimeout(function () { t.classList.remove('on'); }, 2600);
   }
 
+  /* ======================= 0.5 唯一篩選狀態：localStorage.cm_vn_filters ======================= */
+  var FILTER_KEY = 'cm_vn_filters';
+  var FILTER_DEFAULTS = { ageMin:18, ageMax:35, expandAge:false, maxDistKm:40, expandDist:false, lookingFor:'all' };
+  /* 19 個台灣縣市中心（純資料，零 API）。城市字串可含「市/縣/區」。 */
+  var TAIWAN_CITY_CENTERS = {
+    '台北':[25.0330,121.5654], '新北':[25.0045,121.5360], '桃園':[24.9934,121.3009],
+    '新竹':[24.8063,120.9716], '苗栗':[24.5590,120.8340], '台中':[24.1477,120.6736],
+    '彰化':[24.0708,120.5286], '南投':[23.8700,120.8717], '雲林':[23.7800,120.4130],
+    '嘉義':[23.4790,120.9630], '台南':[22.9900,120.2260], '高雄':[22.6273,120.3014],
+    '屏東':[22.6719,120.4750], '宜蘭':[24.7494,121.7517], '花蓮':[23.9844,121.6015],
+    '台東':[22.7587,120.3937], '澎湖':[23.5717,119.5700], '金門':[24.4167,118.3167],
+    '連江':[26.1530,119.9150]
+  };
+  function cmNum(v, fallback) {
+    if (v === undefined || v === null || v === '') return fallback;
+    var n = Number(v);
+    return isFinite(n) ? n : fallback;
+  }
+  function cmBool(v, fallback) {
+    if (v === true || v === 1 || v === '1' || v === 'true') return true;
+    if (v === false || v === 0 || v === '0' || v === 'false' || v === '') return false;
+    return fallback;
+  }
+  function cmNormalizeFilters(f) {
+    f = f || {};
+    var out = {
+      ageMin: cmNum(f.ageMin, FILTER_DEFAULTS.ageMin),
+      ageMax: cmNum(f.ageMax, FILTER_DEFAULTS.ageMax),
+      expandAge: cmBool(f.expandAge, FILTER_DEFAULTS.expandAge),
+      maxDistKm: cmNum(f.maxDistKm, FILTER_DEFAULTS.maxDistKm),
+      expandDist: cmBool(f.expandDist, FILTER_DEFAULTS.expandDist),
+      lookingFor: (f.lookingFor === 'female' || f.lookingFor === 'male') ? f.lookingFor : 'all'
+    };
+    if (out.ageMin > out.ageMax) { var t = out.ageMin; out.ageMin = out.ageMax; out.ageMax = t; }
+    return out;
+  }
+  function cmReadLegacyNumber(key) {
+    try { var v = localStorage.getItem(key); return v === null ? null : Number(v); }
+    catch (e) { return null; }
+  }
+  function cmReadLegacyBool(key) {
+    try { var v = localStorage.getItem(key); return v === null ? null : (v === 'true' || v === '1'); }
+    catch (e) { return null; }
+  }
+  function getFilters() {
+    var raw = null, f = {};
+    try { raw = localStorage.getItem(FILTER_KEY); if (raw) f = JSON.parse(raw) || {}; } catch (e) { f = {}; }
+    if (!f || typeof f !== 'object') f = {};
+    /* 舊鍵遷移：只補齊 cm_vn_filters 未出現的欄位；舊有值優先。 */
+    if (f.ageMin === undefined && f.ageMax === undefined) {
+      var lm = cmReadLegacyNumber('hubAgeMin'), lx = cmReadLegacyNumber('hubAgeMax');
+      if (lm !== null) f.ageMin = lm;
+      if (lx !== null) f.ageMax = lx;
+    }
+    if (f.maxDistKm === undefined) { var ld = cmReadLegacyNumber('hubMaxDist'); if (ld !== null) f.maxDistKm = ld; }
+    if (f.expandAge === undefined) { var le = cmReadLegacyBool('hubAutoExpandAge'); if (le !== null) f.expandAge = le; }
+    if (f.expandDist === undefined) { var ld2 = cmReadLegacyBool('hubAutoExpandDist'); if (ld2 !== null) f.expandDist = ld2; }
+    if (f.lookingFor === undefined) {
+      try { var llf = localStorage.getItem('hubLookingFor'); if (llf) f.lookingFor = llf; } catch (e) {}
+    }
+    return cmNormalizeFilters(f);
+  }
+  function setFilters(o) {
+    var next = cmNormalizeFilters(Object.assign({}, getFilters(), o || {}));
+    try { localStorage.setItem(FILTER_KEY, JSON.stringify(next)); } catch (e) {}
+    return next;
+  }
+  function cmAgeOf(u) {
+    if (!u) return null;
+    if (u.age !== undefined && u.age !== null && u.age !== '') return Number(u.age);
+    if (u.birth_year !== undefined && u.birth_year !== null && u.birth_year !== '') {
+      return new Date().getFullYear() - Number(u.birth_year);
+    }
+    return null;
+  }
+  function cmCityCenter(name) {
+    var s = String(name || '').trim();
+    if (!s) return null;
+    var keys = Object.keys(TAIWAN_CITY_CENTERS);
+    for (var i = 0; i < keys.length; i++) {
+      if (s.indexOf(keys[i]) !== -1) return TAIWAN_CITY_CENTERS[keys[i]];
+    }
+    return null;
+  }
+  function cmHaversineKm(a, b) {
+    var R = 6371, toRad = function (d) { return d * Math.PI / 180; };
+    var dLat = toRad(b[0] - a[0]), dLon = toRad(b[1] - a[1]);
+    var lat1 = toRad(a[0]), lat2 = toRad(b[0]);
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+  function cmDistanceKm(fromCity, toCity) {
+    var a = cmCityCenter(fromCity), b = cmCityCenter(toCity);
+    if (!a || !b) return null;
+    return cmHaversineKm(a, b);
+  }
+  function cmCurrentCity() {
+    try { if (myProfile() && myProfile().city) return myProfile().city; } catch (e) {}
+    try { var v = localStorage.getItem('cm_vn_city') || localStorage.getItem('cm_city'); if (v) return v; } catch (e) {}
+    return '';
+  }
+  /* inRange 先列；expandAge/expandDist 只在對應條件被打開時，把超出條件者接到尾端。 */
+  function applyFilterRules(list, f, userCity) {
+    var rules = cmNormalizeFilters(f || {});
+    var from = userCity || cmCurrentCity();
+    var inRange = [], expanded = [];
+    (list || []).forEach(function (u) {
+      if (!u || !u.id) return;
+      var age = cmAgeOf(u);
+      var ageOk = age === null || (age >= rules.ageMin && age <= rules.ageMax);
+      var genderOk = rules.lookingFor === 'all' || !u.gender || u.gender === rules.lookingFor;
+      var d = cmDistanceKm(from, u.city);
+      var distOk = d === null || d <= rules.maxDistKm;
+      if (genderOk && ageOk && distOk) { inRange.push(u); return; }
+      var ageBad = age !== null && !(age >= rules.ageMin && age <= rules.ageMax);
+      var distBad = d !== null && d > rules.maxDistKm;
+      var okAge = ageOk || (rules.expandAge && ageBad);
+      var okDist = distOk || (rules.expandDist && distBad);
+      if (genderOk && okAge && okDist) expanded.push(u);
+    });
+    /* 僅在「範圍內全部」已排完時才把超範圍者接到尾端；若 inRange 尚有，
+       預設/開啟 expand 都不得提前把範圍外對象混進隊列。 */
+    return (inRange.length === 0 && (rules.expandAge || rules.expandDist)) ? inRange.concat(expanded) : inRange;
+  }
+  window.CMFilter = {
+    get: getFilters, set: setFilters, apply: applyFilterRules,
+    age: cmAgeOf, distance: cmDistanceKm, city: cmCityCenter, defaults: FILTER_DEFAULTS
+  };
+
   /* ======================= 1. 樣式 ======================= */
   var CSS = [
     /* 篩選條 */
@@ -260,18 +390,14 @@
     var c = await sb(); var u = me();
     if (!c || !u) { poolAll = []; return; }
     try {
-      /* ★ 套用個人中心的配對篩選器（性別／年齡區間／偏好圈層） */
+      /* ★ 唯一真相：cm_vn_filters；全量抓取後由 applyFilterRules 做 age/distance/gender/expand。 */
       var f = getFilters();
-      var q = c.from('users_profile').select('*').neq('id', u.id);
-      if (f.gender) q = q.eq('gender', f.gender);
-      if (f.circle) q = q.eq('home_circle', f.circle);
-      var y = new Date().getFullYear();
-      if (f.ageMin) q = q.lte('birth_year', y - Number(f.ageMin));
-      if (f.ageMax) q = q.gte('birth_year', y - Number(f.ageMax));
-      var r = await q.limit(120);
-      poolAll = dedupeDeckNoBlock(r.data || []);
+      var q = c.from('users_profile').select('*').neq('id', u.id).limit(1000);
+      var r = await q;
+      poolAll = applyFilterRules(r.data || [], f, myProfile() && myProfile().city);
     } catch (e) { poolAll = []; }
     buildFilter();
+    applyFilter(activeCircle);
   }
   /* 去重 + 排除黑名單（不依賴 app 的 dedupeDeck，避免黑名單被繞過） */
   function dedupeDeckNoBlock(list) {
@@ -288,11 +414,10 @@
     return out;
   }
 
-  /* 包裝 loadSwipeDeck：先建池（含全圈層）→ 依當前篩選套用 */
+  /* 包裝 loadSwipeDeck：先建池（含全圈層＋expand 尾端）→ 套用當前圈層。 */
   var _loadSwipeDeck = window.loadSwipeDeck;
   window.loadSwipeDeck = async function () {
     await loadPool();
-    if (!poolAll.length) { return _loadSwipeDeck ? _loadSwipeDeck.apply(this, arguments) : undefined; }
     applyFilter(activeCircle);
   };
 
@@ -1079,9 +1204,9 @@
   }
 
   /* ======================= 10. 👤 個人中心：相簿管理 ＋ 篩選器 ======================= */
+  /* 單一真相已在 0.5 定義；此處保留舊名稱對應，避免舊卡片/外部呼叫斷。 */
   var FILTER_KEY = 'cm_vn_filters';
-  function getFilters() { try { return JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'); } catch (e) { return {}; } }
-  function setFilters(o) { try { localStorage.setItem(FILTER_KEY, JSON.stringify(o)); } catch (e) {} }
+  /* 版本／舊介面：getFilters/setFilters 已在上方定義，避免覆蓋造成遞迴。 */
 
   /* 相簿管理：已停用（由 index.html 原生 1+5 網格 + 全屏預覽 + 底部抽屜取代）。
    注意：舊版本此處用 return 早於 IIFE 結束，會讓 boot() 永遠不執行、拖曳根本未綁定；
