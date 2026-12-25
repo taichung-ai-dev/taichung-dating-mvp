@@ -423,7 +423,27 @@
     if (e.target && e.target.closest && e.target.closest('.expand-btn')) return;
     drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false, pid: e.pointerId, cur: cur };
     cur.classList.add('grab');
-    try { cur.setPointerCapture(e.pointerId); } catch (err) {}
+    try {
+      cur.setPointerCapture(e.pointerId);
+    } catch (err) {
+      /* 合成 PointerEvent / 部分手機瀏覽器可能擋捕獲失敗：改由 window 層補接，
+         讓手指滑出卡片邊界仍能繼續 onMove/onUp。 */
+      var winMove = function (ev) {
+        if (ev.pointerId !== e.pointerId) return;
+        onMove(ev);
+      };
+      var winUp = function (ev) {
+        if (ev.pointerId !== e.pointerId) return;
+        window.removeEventListener('pointermove', winMove);
+        window.removeEventListener('pointerup', winUp);
+        window.removeEventListener('pointercancel', winUp);
+        onUp(ev);
+      };
+      window.addEventListener('pointermove', winMove, { passive: true });
+      window.addEventListener('pointerup', winUp, { passive: true });
+      window.addEventListener('pointercancel', winUp, { passive: true });
+      console.warn('[vnext] setPointerCapture failed; using window fallback', err);
+    }
   }
   function onMove(e) {
     if (!drag) return;
@@ -1035,39 +1055,9 @@
   function getFilters() { try { return JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'); } catch (e) { return {}; } }
   function setFilters(o) { try { localStorage.setItem(FILTER_KEY, JSON.stringify(o)); } catch (e) {} }
 
-  /* 相簿管理：包裝 renderGallery，於每張照片加上「⭐ 設為主圖 / 🗑️ 刪除」 — 已停用，由 index.html 原生 1+5 網格 + 全屏預覽 + 底部抽屜取代 */
-  var _renderGallery = window.renderGallery;
-  if (_renderGallery) {
-    // Disabled: legacy button injection conflicts with new 1+5 grid UX
-    return;
-    window.renderGallery = function () {
-      var r = _renderGallery.apply(this, arguments);
-      try {
-        var grid = document.getElementById('myPhotoGrid');
-        if (!grid) return r;
-        var photos = (typeof galleryPhotos !== 'undefined' && Array.isArray(galleryPhotos)) ? galleryPhotos : [];
-        Array.prototype.forEach.call(grid.children, function (cell, i) {
-          if (!cell || cell.querySelector('.vn-photo-acts')) return;
-          cell.classList.add('vn-photo-cell');
-          var bar = document.createElement('div');
-          bar.className = 'vn-photo-acts';
-          bar.innerHTML = (i === 0 ? '<button class="main" disabled>⭐ 主頭像</button>' : '<button class="main" data-a="main">⭐ 設為主圖</button>')
-            + '<button data-a="del">🗑️ 刪除</button>';
-          cell.appendChild(bar);
-          Array.prototype.forEach.call(bar.querySelectorAll('button[data-a]'), function (b) {
-            b.onclick = function (ev) {
-              ev.stopPropagation();
-              var act = b.getAttribute('data-a');
-              if (act === 'main') vnSetMainPhoto(i);
-              else vnDeletePhoto(i);
-            };
-          });
-        });
-        void photos;
-      } catch (e) {}
-      return r;
-    };
-  }
+  /* 相簿管理：已停用（由 index.html 原生 1+5 網格 + 全屏預覽 + 底部抽屜取代）。
+   注意：舊版本此處用 return 早於 IIFE 結束，會讓 boot() 永遠不執行、拖曳根本未綁定；
+   故整段 disabled wrapper 移除，不再提前 return。 */
 
   async function vnPatchGallery(next) {
     var c = await sb(), m = me();
@@ -1145,7 +1135,20 @@
 
   /* ======================= 11. 啟動 ======================= */
   function boot() {
+    if (window.__vnBooted) return;
+    window.__vnBooted = true;
     try { bindDrag(); ensureActRow(); buildFilter(); } catch (e) {}
+    /* ★ vnext 可能晚於 app 首次 render 載入：若 #swipeCard 已有內容但尚無 .vn-cur，
+       補呼一次 decorateCard，避免 onDown 因找不到 .vn-cur 而直接 return。 */
+    try {
+      var bootBox = document.getElementById('swipeCard');
+      if (bootBox && bootBox.firstChild && !bootBox.querySelector('.vn-cur')) {
+        decorateCard();
+      }
+    } catch (e) {
+      window.__vnDecorateError = e;
+      console.error('[vnext] boot decorateCard failed', e);
+    }
     /* 登入後 / 換分頁時重建。
        ★ 2026-12-10 真機回報：原設計 60 秒後就停止保險，若使用者的登入/session 還原發生在
          保險視窗之後（或 loadSwipeDeck 走的不是本外掛的包裝），圈層篩選條就永遠不會被建立。
@@ -1170,7 +1173,8 @@
       if (tries > 240) clearInterval(iv);   /* 6 分鐘硬上限，避免永久輪詢 */
     }, 1500);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  if (document.getElementById('swipeCard')) boot();
+  else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, {once:true});
   else boot();
 
 })();

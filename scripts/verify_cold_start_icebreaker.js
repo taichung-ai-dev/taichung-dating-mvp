@@ -410,9 +410,9 @@ function testStatic() {
   const sql = sqlExists ? fs.readFileSync(SQL, 'utf8') : '';
 
   includes(index, 'cold_start_icebreaker.js?v=20261225_2', 'index 載入外掛且版號 20261225_2');
-  includes(index, 'vnext_v2.js?v=20261219_clean', 'index 仍載入 vnext_v2');
+  includes(index, 'vnext_v2.js?v=20261225_3', 'index 仍載入 vnext_v2');
   includes(index, 'pwa_install.js?v=20261224_1', 'index 仍載入 pwa_install');
-  ok(index.indexOf('cold_start_icebreaker.js?v=20261225_2') > index.indexOf('vnext_v2.js?v=20261219_clean'), '掛載位置在 vnext 之後');
+  ok(index.indexOf('cold_start_icebreaker.js?v=20261225_2') > index.indexOf('vnext_v2.js?v=20261225_3'), '掛載位置在 vnext 之後');
   ok(index.indexOf('cold_start_icebreaker.js?v=20261225_2') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
 
   includes(plugin, 'CIRCLE_ICEBREAKERS', '外掛含 CIRCLE_ICEBREAKERS');

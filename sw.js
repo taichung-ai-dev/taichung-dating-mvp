@@ -8,7 +8,7 @@
    3) HTML 導航與 .js/.html/.mjs → 網路優先（Network-First），每次推送秒速生效；離線時回退快取。
    4) 其餘「同源靜態資源」（圖片、圖示、manifest、字型）才用快取優先，維持離線可用。
 */
-const CACHE = 'circle-match-v7';
+const CACHE = 'circle-match-v8';
 const API_RE = /\/(?:rest|auth|storage|realtime)\//;
 
 self.addEventListener('install', event => {
@@ -46,7 +46,7 @@ self.addEventListener('fetch', event => {
   const isCode = /\.(?:js|mjs|html?)$/i.test(url.pathname);
   if (isDoc || isCode) {
     event.respondWith(
-      fetch(req).then(res => {
+      fetch(req, { cache: 'no-store' }).then(res => {
         if (res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
