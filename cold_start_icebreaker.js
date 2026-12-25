@@ -1,5 +1,5 @@
 /* ============================================================================
-   cold_start_icebreaker.js — v20261225_2
+   cold_start_icebreaker.js — v20261225_3
    CircleMatch / Dating_MVP 獨立水密隔艙外掛
 
    範圍：
@@ -19,7 +19,7 @@
   if (window.__cmColdStartLoaded) return;
   window.__cmColdStartLoaded = true;
 
-  var VERSION = '20261225_2';
+  var VERSION = '20261225_3';
   var LS_FILTERS = 'cm_vn_filters';
   var LABEL_WAIT = '💌 等待對方點頭';
   var LABEL_INVITE = '💌 新的破冰邀請';
@@ -648,8 +648,9 @@
       bar.className = 'cm-fallback-bar';
       document.body.appendChild(bar);
     }
+    if (isDeckEmpty()) { bar.style.display = 'none'; return; }
     bar.innerHTML = '<button type="button" data-fallback="back">↩ 回到通常池</button>'
-      + '<button type="button" class="primary" data-fallback="reload">🔄 重新載入</button>';
+      + '<button type="button" class="primary" data-fallback="reload">↻ 重新整理推薦名單</button>';
     bar.style.display = 'flex';
     bar.onclick = function (e) {
       var b = e.target.closest ? e.target.closest('[data-fallback]') : null;
@@ -715,54 +716,85 @@
     setFallbackDeck(list, mode);
   }
 
-  function paintEmptyGuidance() {
-    if (!isDeckEmpty()) {
-      var g0 = document.getElementById('vnEmptyGuidance');
-      if (g0 && g0.dataset.cmLed) g0.remove();
-      return;
+  function openEmptySettings() {
+      if (typeof window.openSettingsHub === 'function') { window.openSettingsHub('edit'); return; }
+      toast('請先到個人資料設定，填寫所在城市與生活圈層');
     }
-    var g = document.getElementById('vnEmptyGuidance');
-    if (!g) return;
-    var active = activeCircleFromUI() || 'ALL';
-    var f = getFilters();
-    var circle = f.circle || (active && active !== 'ALL' ? active : '');
-    var city = f.city || (profile() && profile().city) || '';
-    var sig = active + '|' + circle + '|' + city;
-    if (g.dataset.cmLed && g.dataset.cmSig === sig) return;
-    var isFiltered = !(active === 'ALL' || !active);
-    var html = '<div class="cm-cold-empty">'
-      + '<div class="cm-cold-orbit" aria-hidden="true"><i></i><i></i><i></i><span>🧭</span></div>'
-      + '<h3>🔥 冷啟動防空：目前篩選 0 筆</h3>'
-      + '<p>依序擴散：同城相近 → 跨城同頻 → 全部圈層。不会硬推無關推薦；備援只在這裡出現。</p>'
-      + '<div class="cm-cold-actions col">'
-      + '<button type="button" data-cold="reload">🔄 重新載入</button>'
-      + '<button type="button" data-cold="all">🌐 展開全部圈層（清 f.circle）</button>'
-      + '<button type="button" data-cold="sameCity"' + (city ? '' : ' disabled') + '>🏙️ 同城相近生活圈（同 city 不同圈層）</button>'
-      + '<button type="button" data-cold="crossCity"' + (circle ? '' : ' disabled') + '>🌍 跨城同頻圈層（同 home_circle 其他城市）</button>'
-      + '</div>'
-      + '<p style="margin-top:14px;font-size:.74rem;color:#6b7280;">目前圈層：' + esc(circle || '未設定') + ' · 城市：' + esc(city || '未設定') + '</p>'
-      + '</div>';
-    g.innerHTML = html;
-    g.dataset.cmLed = '1';
-    g.dataset.cmSig = sig;
-    var btns = g.querySelectorAll('[data-cold]');
-    Array.prototype.forEach.call(btns, function (b) {
-      b.onclick = function () {
-        var a = b.getAttribute('data-cold');
-        if (a === 'reload') {
-          var p = (typeof window.loadSwipeDeck === 'function') ? window.loadSwipeDeck() : Promise.resolve();
-          Promise.resolve(p).then(function () { clickChip('ALL'); });
-        } else if (a === 'all') {
-          reloadAllCircles();
-        } else if (a === 'sameCity') {
-          loadFallback('sameCity');
-        } else if (a === 'crossCity') {
-          loadFallback('crossCity');
-        }
-      };
-    });
-    void isFiltered;
-  }
+
+    function emptyHintHtml(city, circle) {
+      if (!city || !circle) {
+        return '<button type="button" class="cm-empty-hint-btn" data-cold="settings">💡 還沒設定生活圈或城市嗎？點此設定，推薦會更懂你</button>';
+      }
+      var label = (typeof window.circleLabel === 'function') ? window.circleLabel(circle) : circle;
+      return '<div class="cm-empty-status">☀️ 目前生活圈：' + esc(label) + ' · 城市：' + esc(city) + '</div>';
+    }
+
+    function paintEmptyGuidance() {
+      if (!isDeckEmpty()) {
+        var g0 = document.getElementById('vnEmptyGuidance');
+        if (g0) g0.remove();
+        var c0 = document.getElementById('vnEmptyCard');
+        if (c0 && c0.parentNode) c0.parentNode.removeChild(c0);
+        return;
+      }
+      var box = document.getElementById('swipeCard');
+      if (!box) return;
+      var active = activeCircleFromUI() || 'ALL';
+          var f = getFilters();
+          var p = profile() || {};
+          var circle = f.circle || p.home_circle || (active && active !== 'ALL' ? active : '');
+          var city = f.city || p.city || '';
+          var sig = active + '|' + circle + '|' + city;
+      var card = document.getElementById('vnEmptyCard');
+      if (card && card.dataset.cmSig === sig) {
+        var row0 = document.querySelector('#screenSwipe .act-row');
+        if (row0) row0.classList.add('hidden');
+        var bar0 = document.getElementById('cmFallbackBar');
+        if (bar0) bar0.style.display = 'none';
+        return;
+      }
+      var oldG = document.getElementById('vnEmptyGuidance');
+      if (oldG) oldG.remove();
+      var oldCard = document.getElementById('vnEmptyCard');
+      if (oldCard) oldCard.remove();
+      var row = document.querySelector('#screenSwipe .act-row');
+      if (row) row.classList.add('hidden');
+      var bar = document.getElementById('cmFallbackBar');
+      if (bar) bar.style.display = 'none';
+      card = document.createElement('div');
+      card.id = 'vnEmptyCard';
+      card.className = 'cm-empty-card';
+      card.dataset.cmEmpty = '1';
+      card.dataset.cmSig = sig;
+      card.innerHTML = '<div class="cm-empty-orbit" aria-hidden="true"><i></i><i></i><i></i><span>🧭</span></div>'
+        + '<div class="cm-empty-copy">'
+        + '<h3>✨ 暫時滑完這一輪的同頻夥伴了</h3>'
+        + '<p>別擔心，我們幫你從「同城相近氣質」到「全台同頻生活圈」繼續尋找有緣人</p>'
+        + '</div>'
+        + '<div class="cm-empty-actions">'
+        + '<button type="button" class="cm-empty-btn cm-empty-primary" data-cold="all">🌐 探索全部生活圈</button>'
+        + '<button type="button" class="cm-empty-btn cm-empty-soft" data-cold="sameCity">🏙️ 看看同城市的其他生活圈</button>'
+        + '<button type="button" class="cm-empty-btn cm-empty-soft" data-cold="crossCity">🧭 尋找其他城市的同頻夥伴</button>'
+        + '<button type="button" class="cm-empty-link" data-cold="reload">🔄 重新整理推薦名單</button>'
+              + '</div>'
+              + '<div class="cm-empty-hint">' + emptyHintHtml(city, circle) + '</div>';
+      box.innerHTML = '';
+      box.appendChild(card);
+      var btns = card.querySelectorAll('[data-cold]');
+      Array.prototype.forEach.call(btns, function (b) {
+        b.onclick = function () {
+          var a = b.getAttribute('data-cold');
+          if (a === 'all' || a === 'reload') reloadAllCircles();
+          else if (a === 'sameCity') {
+            if (!city) { toast('先設定你的所在城市，就能探索同城夥伴'); openEmptySettings(); return; }
+            loadFallback('sameCity');
+          } else if (a === 'crossCity') {
+            if (!circle) { toast('先選擇你的生活圈層，就能尋找其他城市的同頻夥伴'); openEmptySettings(); return; }
+            loadFallback('crossCity');
+          } else if (a === 'settings') openEmptySettings();
+        };
+      });
+    }
 
   function observeUI() {
     if (!window.MutationObserver) return;

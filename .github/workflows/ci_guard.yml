@@ -111,10 +111,10 @@ jobs:
               fail=1
             fi
           done
-          if grep -q "cold_start_icebreaker.js?v=20261225_2" index.html; then
-            echo "  ✅ cold_start_icebreaker.js?v=20261225_2 版本號正確"
+          if grep -q "cold_start_icebreaker.js?v=20261225_3" index.html; then
+            echo "  ✅ cold_start_icebreaker.js?v=20261225_3 版本號正確"
           else
-            echo "::error::index.html 缺少 cold_start_icebreaker.js?v=20261225_2"; fail=1
+            echo "::error::index.html 缺少 cold_start_icebreaker.js?v=20261225_3"; fail=1
           fi
           if grep -q "ux_polish_badge.js?v=20261225_2" index.html; then
             echo "  ✅ ux_polish_badge.js?v=20261225_2 版本號正確"
@@ -335,7 +335,7 @@ jobs:
           g vnext_v2.js "#profileDrawer .drawer-actions{position:static!important" "操作列靜態置底"
 
           echo "---- (10) sw.js 快取版本必須 >= v4（vNext 上線破快取） ----"
-          if grep -q "circle-match-v4\|circle-match-v5\|circle-match-v6\|circle-match-v7\|circle-match-v8\|circle-match-v9" sw.js; then
+          if grep -q "circle-match-v4\|circle-match-v5\|circle-match-v6\|circle-match-v7\|circle-match-v8\|circle-match-v9\|circle-match-v10" sw.js; then
             echo "  ✅ sw.js 快取版本已遞增（$(grep -o "circle-match-v[0-9]*" sw.js | head -1)）"
           else
             echo "::error::sw.js 快取版本未遞增（仍為 v3 或更舊）— 手機 PWA 將咬住舊檔"; fail=1
@@ -412,14 +412,14 @@ jobs:
           fi
 
           echo "---- (9) 版本遞增 ----"
-          if grep -q "circle-match-v6\|circle-match-v7\|circle-match-v8\|circle-match-v9" sw.js; then
+          if grep -q "circle-match-v6\|circle-match-v7\|circle-match-v8\|circle-match-v9\|circle-match-v10" sw.js; then
             echo "  ✅ sw.js = $(grep -o 'circle-match-v[0-9]*' sw.js | head -1)"
           else
             echo "::error::sw.js 未遞增至 v6+"; fail=1
           fi
           g index.html "vnext_v2.js?v=20261225_4" "外掛版號 20261225_4"
           g index.html "pwa_install.js?v=20261224_1" "PWA 安裝外掛版號 20261224_1"
-          g index.html "cold_start_icebreaker.js?v=20261225_2" "冷啟動/破冰外掛版號 20261225_2"
+          g index.html "cold_start_icebreaker.js?v=20261225_3" "冷啟動/破冰外掛版號 20261225_3"
           g index.html "ux_polish_badge.js?v=20261225_2" "UI polish 外掛版號 20261225_2"
           g index.html "meetup_pulse_realtime.js?v=20261225_2" "meetup 即時/安全確認外掛版號 20261225_2"
 
@@ -474,7 +474,7 @@ jobs:
 
           echo "---- (7) sw.js / 版本 ----"
           g sw.js "fetch(req, { cache: 'no-store' })" 'HTML/JS fetch no-store'
-          g sw.js "const CACHE = 'circle-match-v9'" 'sw.js CACHE v9'
+          g sw.js "const CACHE = 'circle-match-v10'" 'sw.js CACHE v10'
           g index.html 'vnext_v2.js?v=20261225_4' 'vnext 版號 20261225_4'
 
           echo "---- (8) vnext 啟動必須到達 boot（防 early return 斷線） ----"
@@ -506,6 +506,48 @@ jobs:
           g index.html "data-vn-photo=" "主卡記錄當前 photo"
           g index.html "referrerpolicy=\"no-referrer\"" "主卡 no-referrer"
           g index.html "vnPhotoReady(photo)?photo:avatarOf(u)" "未就緒先顯示頭像，不暴露破圖"
+
+          exit ${fail}
+
+      - name: ⑭ 空牌堆單一居中卡＋人類化文案（無重複/無變數名）
+        run: |
+          fail=0
+          has() { python3 - "$1" "$2" <<'PY'
+          import sys
+          try:
+              data = open(sys.argv[2], 'rb').read()
+          except OSError:
+              sys.exit(2)
+          sys.exit(0 if sys.argv[1].encode() in data else 1)
+          PY
+          }
+          g() { if has "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if has "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+
+          echo "---- (1) 冷啟動空狀態：單一卡、完整人類文案、三主按鈕＋唯一重新整理 ----"
+          g cold_start_icebreaker.js '✨ 暫時滑完這一輪的同頻夥伴了' '主標題'
+          g cold_start_icebreaker.js '別擔心，我們幫你從「同城相近氣質」到「全台同頻生活圈」繼續尋找有緣人' '副標題'
+          g cold_start_icebreaker.js '🌐 探索全部生活圈' '按鈕1'
+          g cold_start_icebreaker.js '🏙️ 看看同城市的其他生活圈' '按鈕2'
+          g cold_start_icebreaker.js '🧭 尋找其他城市的同頻夥伴' '按鈕3'
+          g cold_start_icebreaker.js '🔄 重新整理推薦名單' '次要重新整理連結'
+          g cold_start_icebreaker.js '💡 還沒設定生活圈或城市嗎？點此設定，推薦會更懂你' '溫暖設定膠囊'
+          g cold_start_icebreaker.js "card.dataset.cmEmpty = '1'" '空卡標記'
+          g cold_start_icebreaker.js 'card.dataset.cmSig = sig' '卡片簽名防重繪'
+          g cold_start_icebreaker.js 'openEmptySettings' '缺城市/圈層時開啟設定'
+
+          echo "---- (2) 舊版雙重/變數文案不得殘留 ----"
+          ng cold_start_icebreaker.js '已滑完所有候選' '舊空畫面文案'
+          ng cold_start_icebreaker.js '（清 f.circle）' '舊 f.circle 按鈕'
+          ng cold_start_icebreaker.js '（同 city 不同圈層）' '舊 city 變數按鈕'
+          ng cold_start_icebreaker.js '（同 home_circle 其他城市）' '舊 home_circle 變數按鈕'
+          ng cold_start_icebreaker.js '🔄 重新載入' '舊「重新載入」按鈕（僅允許一個重新整理連結）'
+          ng index.html '已滑完所有候選' 'index 舊空卡'
+          ng index.html 'onclick="loadSwipeDeck()"' 'index 舊重新載入 onclick'
+          g index.html '#swipeCard .cm-empty-card' 'index 空卡底版樣式'
+          g index.html 'data-cm-empty="1"' 'index 空卡標記'
+          g vnext_v2.js 'cold_start_icebreaker.js 是唯一負責畫面與按鈕的負責人' 'vnext 不再附加第二張空畫面'
+          g vnext_v2.js '不再 append 第二張 #vnEmptyGuidance' 'vnext 禁止重複 overlay'
 
           exit ${fail}
 

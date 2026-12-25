@@ -41,6 +41,9 @@ function assert(cond, msg) { ok(cond, msg); }
 function includes(hay, needle, msg) {
   ok(typeof hay === 'string' && hay.includes(needle), msg);
 }
+function notIncludes(hay, needle, msg) {
+  ok(typeof hay === 'string' && hay.indexOf(needle) < 0, msg);
+}
 
 /* ------------------------------------------------------------------ */
 /* 最小 DOM                                                          */
@@ -160,7 +163,7 @@ class El {
         b.classList.add('cm-ice-pill');
         this.appendChild(b);
       }
-    } else if (this.id === 'vnEmptyGuidance') {
+    } else if (this.id === 'vnEmptyGuidance' || this.id === 'swipeCard' || this.id === 'vnEmptyCard') {
       const re = /<button[^>]*data-cold="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g;
       let m;
       while ((m = re.exec(this._innerHTML))) {
@@ -184,7 +187,15 @@ const document = {
   all: allEls,
   createElement(tag) { const e = new El(tag); allEls.push(e); return e; },
   getElementById(id) {
-    return allEls.find((e) => e.id === id) || null;
+    const walk = (n) => {
+      if (n.id === id) return n;
+      for (const c of n.children) {
+        const r = walk(c);
+        if (r) return r;
+      }
+      return null;
+    };
+    return walk(this.body) || allEls.find((e) => e.id === id) || null;
   },
   querySelector(sel) {
     if (sel === '#vnFilter .vn-chip.on') return null;
@@ -409,11 +420,13 @@ function testStatic() {
   const sqlExists = fs.existsSync(SQL);
   const sql = sqlExists ? fs.readFileSync(SQL, 'utf8') : '';
 
-  includes(index, 'cold_start_icebreaker.js?v=20261225_2', 'index 載入外掛且版號 20261225_2');
+  includes(index, 'cold_start_icebreaker.js?v=20261225_3', 'index 載入外掛且版號 20261225_3');
   includes(index, 'vnext_v2.js?v=20261225_4', 'index 仍載入 vnext_v2');
   includes(index, 'pwa_install.js?v=20261224_1', 'index 仍載入 pwa_install');
-  ok(index.indexOf('cold_start_icebreaker.js?v=20261225_2') > index.indexOf('vnext_v2.js?v=20261225_4'), '掛載位置在 vnext 之後');
-  ok(index.indexOf('cold_start_icebreaker.js?v=20261225_2') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
+  ok(index.indexOf('cold_start_icebreaker.js?v=20261225_3') > index.indexOf('vnext_v2.js?v=20261225_4'), '掛載位置在 vnext 之後');
+  ok(index.indexOf('cold_start_icebreaker.js?v=20261225_3') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
+  notIncludes(index, '已滑完所有候選', 'index 無舊空卡文案');
+  notIncludes(index, 'onclick="loadSwipeDeck()"', 'index 無舊重新載入 onclick');
 
   includes(plugin, 'CIRCLE_ICEBREAKERS', '外掛含 CIRCLE_ICEBREAKERS');
   includes(plugin, '💌 等待對方點頭', 'pending 標示正確');
@@ -421,8 +434,20 @@ function testStatic() {
   includes(plugin, 'PGRST205', 'PGRST205 降級偵測');
   includes(plugin, 'request_chat_opt_in', 'request_chat_opt_in RPC');
   includes(plugin, 'respond_chat_opt_in', 'respond_chat_opt_in RPC');
-  includes(plugin, '同城相近生活圈', '同城備援文案');
-  includes(plugin, '跨城同頻圈層', '跨城備援文案');
+  includes(plugin, '✨ 暫時滑完這一輪的同頻夥伴了', '新主標題');
+  includes(plugin, '別擔心，我們幫你從「同城相近氣質」到「全台同頻生活圈」繼續尋找有緣人', '新副標題');
+  includes(plugin, '🌐 探索全部生活圈', '按鈕1 新文案');
+  includes(plugin, '🏙️ 看看同城市的其他生活圈', '按鈕2 新文案');
+  includes(plugin, '🧭 尋找其他城市的同頻夥伴', '按鈕3 新文案');
+  includes(plugin, '🔄 重新整理推薦名單', '次要重新整理連結');
+  includes(plugin, '💡 還沒設定生活圈或城市嗎？點此設定，推薦會更懂你', '溫暖設定膠囊');
+  includes(plugin, "card.dataset.cmEmpty = '1'", '空卡標記');
+  includes(plugin, 'openEmptySettings', '缺設定時開啟設定面板');
+  notIncludes(plugin, '已滑完所有候選', '外掛無舊空卡文案');
+  notIncludes(plugin, '（清 f.circle）', '外掛無舊 f.circle 按鈕');
+  notIncludes(plugin, '（同 city 不同圈層）', '外掛無舊 city 變數按鈕');
+  notIncludes(plugin, '（同 home_circle 其他城市）', '外掛無舊 home_circle 變數按鈕');
+  notIncludes(plugin, '🔄 重新載入', '外掛無舊重新載入按鈕');
 
   // 36 圈 × 3 句（只解析外掛內的 object 區塊）
   const start = plugin.indexOf('var CIRCLE_ICEBREAKERS = {');
@@ -438,7 +463,12 @@ function testStatic() {
   }
 
   includes(ci, 'cold_start_icebreaker.js', 'CI 檔案清單含外掛');
-  includes(ci, 'cold_start_icebreaker.js?v=20261225_2', 'CI 含外掛版號');
+  includes(ci, 'cold_start_icebreaker.js?v=20261225_3', 'CI 含外掛版號');
+  includes(ci, 'circle-match-v10', 'CI 含 sw v10');
+  includes(ci, '⑭ 空牌堆單一居中卡', 'CI 含空牌堆靜態檢查');
+  includes(ci, '🔄 重新整理推薦名單', 'CI 含新重新整理文案');
+  includes(ci, 'ng cold_start_icebreaker.js \'🔄 重新載入\'', 'CI 禁止舊重新載入');
+  includes(ci, 'ng index.html \'已滑完所有候選\'', 'CI 禁止舊 index 空卡');
   includes(ci, 'verify_cold_start_icebreaker.js', 'CI 含新驗證腳本');
   includes(ci, 'node --check', 'CI 保留 node --check');
 
@@ -473,7 +503,7 @@ function testPure() {
   const { ctx } = makeSandbox();
   const T = ctx.__cmColdStartTest;
   assert(T, 'plugin boot 並暴露測試 hook');
-  assert(T.version === '20261225_2', '版本號 20261225_2');
+  assert(T.version === '20261225_3', '版本號 20261225_3');
   const keys = Object.keys(T.CIRCLE_ICEBREAKERS);
   assert(keys.length === 36, '36 圈 key');
   assert(keys.every((k) => T.CIRCLE_ICEBREAKERS[k].length === 3), '每圈 3 句');
@@ -616,30 +646,55 @@ function testIce() {
 function testEmptyGuidance() {
   console.log('\n[F] empty guidance');
   const state = {
-    currentUser: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
-    profile: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
+    currentUser: { id: 'u-a', nickname: 'A', home_circle: '', city: '' },
+    profile: { id: 'u-a', nickname: 'A', home_circle: '', city: '' },
     matches: [], chatRows: [], blocks: [],
     profiles: [
-      { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' }
+      { id: 'u-a', nickname: 'A', home_circle: '', city: '' }
     ]
   };
   const { ctx } = makeSandbox({ state });
   const T = ctx.__cmColdStartTest;
   assert(T, 'empty 沙箱 hook');
-  const guidance = document.createElement('div');
-  guidance.id = 'vnEmptyGuidance';
-  document.body.appendChild(guidance);
+  const card = document.createElement('div');
+  card.id = 'swipeCard';
+  document.body.appendChild(card);
   ctx.swipeDeck = [];
   ctx.swipeIndex = 0;
   ctx.currentProfile = state.profile;
-  localStorage.setItem('cm_vn_filters', JSON.stringify({ circle: 'FOOD_COFFEE', city: '台中' }));
+  if (ctx.window) ctx.window.currentProfile = state.profile;
+  localStorage.setItem('cm_vn_filters', '{}');
   T.paintEmptyGuidance();
-  includes(guidance.innerHTML, '冷啟動防空', '空畫面有動態冷啟動文案');
-  includes(guidance.innerHTML, '同城相近生活圈', '同城備援按鈕');
-  includes(guidance.innerHTML, '跨城同頻圈層', '跨城備援按鈕');
-  includes(guidance.innerHTML, '展開全部圈層', '全部圈層按鈕');
-  assert(guidance.dataset.cmLed === '1', '已標記 plugin 接管，舊文案被取代');
-  assert(guidance.dataset.cmSig, '有 signature 防止重繪迴圈');
+  const empty = document.getElementById('vnEmptyCard');
+  assert(empty, '單一空卡 #vnEmptyCard');
+  assert(empty && /cm-empty-card/.test(empty.className), '空卡在 #swipeCard 內且帶 cm-empty-card');
+  includes(empty.innerHTML, '✨ 暫時滑完這一輪的同頻夥伴了', '主標題');
+  includes(empty.innerHTML, '別擔心，我們幫你從「同城相近氣質」到「全台同頻生活圈」繼續尋找有緣人', '副標題');
+  includes(empty.innerHTML, '🌐 探索全部生活圈', '按鈕1');
+  includes(empty.innerHTML, '🏙️ 看看同城市的其他生活圈', '按鈕2');
+  includes(empty.innerHTML, '🧭 尋找其他城市的同頻夥伴', '按鈕3');
+  includes(empty.innerHTML, '🔄 重新整理推薦名單', '次要重新整理連結');
+  includes(empty.innerHTML, '💡 還沒設定生活圈或城市嗎？點此設定，推薦會更懂你', '溫暖設定膠囊');
+  const labels = Array.from(empty.querySelectorAll('[data-cold]')).map((b) => b.textContent);
+  includes(labels.join('|'), '🌐 探索全部生活圈', '可查到按鈕1');
+  includes(labels.join('|'), '🏙️ 看看同城市的其他生活圈', '可查到按鈕2');
+  includes(labels.join('|'), '🧭 尋找其他城市的同頻夥伴', '可查到按鈕3');
+  ok(labels.filter((t) => t.includes('重新整理')).length === 1, '僅一顆重新整理鈕');
+  ok(labels.filter((t) => t.includes('重新載入')).length === 0, '無舊重新載入按鈕');
+  ok(empty.innerHTML.indexOf('已滑完所有候選') < 0, '無舊空畫面文案');
+  ok(empty.innerHTML.indexOf('f.circle') < 0, '無 f.circle 變數文案');
+  ok(empty.innerHTML.indexOf('home_circle') < 0, '無 home_circle 變數文案');
+  ok(empty.innerHTML.indexOf('city') < 0, '無 city 變數文案');
+
+  /* 有設定時改為溫暖狀態，不再顯示未設定膠囊 */
+  state.profile.home_circle = 'FOOD_COFFEE';
+  state.profile.city = '台中';
+  localStorage.setItem('cm_vn_filters', '{}');
+  T.paintEmptyGuidance();
+  const empty2 = document.getElementById('vnEmptyCard');
+  assert(empty2, '雙設定後仍有單一空卡');
+  includes(empty2.innerHTML, '☀️ 目前生活圈：', '雙設定狀態');
+  ok(empty2.innerHTML.indexOf('還沒設定') < 0, '雙設定不顯示未設定膠囊');
 }
 
 function testFallback() {

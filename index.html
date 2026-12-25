@@ -40,6 +40,30 @@ body{display:flex;justify-content:center;}
 .swipe-wrap{display:flex;flex-direction:column;align-items:center;}
 .swipe-card{position:relative;width:100%;height:72vh;max-height:620px;min-height:440px;border-radius:20px;overflow:hidden;background:#1a1c24;box-shadow:0 16px 40px rgba(0,0,0,.5);}
 #swipeCard{height:calc(100dvh - 250px);max-height:580px;min-height:340px;}
+/* ★ 空牌堆單一居中狀態卡（cold_start_icebreaker.js 接管；index 提供底版樣式）
+   - 絕不出現舊版空卡；只保留一張卡、一組按鈕、僅一個「重新整理」小連結。 */
+#swipeCard .cm-empty-card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px;text-align:center;overflow:hidden;background:radial-gradient(120% 90% at 18% 8%,rgba(56,189,248,.20),transparent 62%),linear-gradient(145deg,#11141f,#07080d);}
+#swipeCard .cm-empty-orbit{position:relative;width:112px;height:112px;margin:0 0 2px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;}
+#swipeCard .cm-empty-orbit i{position:absolute;inset:0;border:2px solid rgba(249,115,22,.50);border-radius:50%;}
+#swipeCard .cm-empty-orbit i:nth-child(2){inset:18px;border-color:rgba(236,72,153,.46);}
+#swipeCard .cm-empty-orbit i:nth-child(3){inset:36px;border-color:rgba(56,189,248,.42);}
+#swipeCard .cm-empty-orbit i:nth-child(1){animation:cmEmptyPulse 2.4s ease-out infinite;}
+#swipeCard .cm-empty-orbit i:nth-child(2){animation:cmEmptyPulse 2.4s .45s ease-out infinite;}
+#swipeCard .cm-empty-orbit i:nth-child(3){animation:cmEmptyPulse 2.4s .9s ease-out infinite;}
+#swipeCard .cm-empty-orbit span{position:relative;z-index:2;font-size:2.3rem;filter:drop-shadow(0 8px 20px rgba(0,0,0,.5));}
+@keyframes cmEmptyPulse{0%{transform:scale(.72);opacity:0}35%{opacity:.9}100%{transform:scale(1.12);opacity:0}}
+#swipeCard .cm-empty-copy h3{margin:0;font-size:1.12rem;font-weight:900;line-height:1.4;color:#f8fafc;}
+#swipeCard .cm-empty-copy p{margin:4px 0 0;font-size:.82rem;line-height:1.6;color:#9ca3af;}
+#swipeCard .cm-empty-actions{display:flex;flex-direction:column;gap:7px;width:100%;max-width:320px;margin-top:4px;flex:0 0 auto;}
+#swipeCard .cm-empty-actions button{width:100%;padding:11px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#e8edf5;font-size:.82rem;font-weight:800;line-height:1.35;cursor:pointer;font-family:inherit;transition:transform .12s,background .15s;}
+#swipeCard .cm-empty-actions button:hover{background:rgba(255,255,255,.12);}
+#swipeCard .cm-empty-actions button:active{transform:scale(.97);}
+#swipeCard .cm-empty-primary{background:linear-gradient(135deg,#f97316,#ec4899)!important;border:none!important;color:#fff!important;box-shadow:0 10px 26px rgba(249,115,22,.30);}
+#swipeCard .cm-empty-soft{background:rgba(255,255,255,.08)!important;}
+#swipeCard .cm-empty-link{background:transparent!important;border:none!important;color:#93a1b5!important;font-size:.74rem!important;font-weight:700!important;padding:6px 4px!important;}
+#swipeCard .cm-empty-hint{width:100%;max-width:320px;margin-top:2px;flex:0 0 auto;}
+#swipeCard .cm-empty-hint-btn{display:block;width:100%;padding:10px 12px;border-radius:999px;border:1px solid rgba(251,191,36,.35);background:rgba(251,191,36,.10);color:#fde68a;font-size:.76rem;font-weight:800;line-height:1.45;cursor:pointer;font-family:inherit;text-align:center;}
+#swipeCard .cm-empty-status{font-size:.72rem;line-height:1.5;color:#9ca3af;}
 .swipe-photo{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;}
 .swipe-card{touch-action:pan-y;}
 .progress{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:4px;z-index:6;}
@@ -1189,10 +1213,11 @@ function renderSwipeCard(){
     const box=document.getElementById('swipeCard');
     const actRow=document.querySelector('#screenSwipe .act-row');
     if(!swipeDeck.length||swipeIndex>=swipeDeck.length){
-        /* ★ D-1 修復（2026-12-09）：滑卡池耗盡時，隱藏 ❌/⭐/💚 三大操作鈕（空狀態下它們完全無反應＝死鈕），
-           僅留空狀態卡內的「🔄 重新載入」。卡片恢復後再顯示三鈕。 */
-        if(actRow) actRow.classList.add('hidden');
-        box.innerHTML='<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;"><div style="font-size:4rem;">🎉</div><h2 style="font-size:1.2rem;">已滑完所有候選</h2><button class="btn-ghost" style="padding:9px 16px;margin-top:12px;" onclick="loadSwipeDeck()">🔄 重新載入</button></div>'; return; }
+            /* ★ 2026-12-25：舊版空卡已由 cold_start_icebreaker.js 接管。
+                           這裡只留最小載入占位，避免重複空畫面；冷啟動會立即覆成單一卡。 */
+            if(actRow) actRow.classList.add('hidden');
+            if(document.getElementById('vnEmptyCard')) return;
+            box.innerHTML='<div id="vnEmptyCard" class="cm-empty-card" data-cm-empty="1"><div class="cm-empty-orbit" aria-hidden="true"><i></i><i></i><i></i><span>🧭</span></div><div class="cm-empty-copy"><h3>正在準備下一輪推薦…</h3><p>別擔心，我們正在為你重新整理同頻夥伴。</p></div><div class="cm-empty-actions"><button type="button" class="cm-empty-btn cm-empty-primary" onclick="reloadAllCircles()">🔄 重新整理推薦名單</button></div><div class="cm-empty-hint"><div class="cm-empty-status">載入中…</div></div></div>'; return; }
     if(actRow) actRow.classList.remove('hidden');
     const u=swipeDeck[swipeIndex], photos=photosOf(u);
     if(carouselIndex>=photos.length) carouselIndex=0; if(carouselIndex<0) carouselIndex=photos.length-1;
@@ -1688,7 +1713,7 @@ if ('serviceWorker' in navigator) {
   <script src="settings_guard_v2.js?v=20261205_1"></script>
   <script src="moments_wall_v2.js?v=20261215_2"></script>
   <script src="vnext_v2.js?v=20261225_4"></script>
-  <script src="cold_start_icebreaker.js?v=20261225_2"></script>
+  <script src="cold_start_icebreaker.js?v=20261225_3"></script>
   <script src="./pwa_install.js?v=20261224_1"></script>
     <script defer src="./ux_polish_badge.js?v=20261225_2"></script>
     <script defer src="./meetup_pulse_realtime.js?v=20261225_2"></script>

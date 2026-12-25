@@ -602,28 +602,11 @@
     });
   }
 
-  /* 空牌堆彈性引導卡片 */
+  /* 空牌堆彈性引導卡片。
+     * ★ 2026-12-25：cold_start_icebreaker.js 是唯一負責畫面與按鈕的負責人，
+     *   此處只保留掛鉤，不再 append 第二張 #vnEmptyGuidance，避免上下重複空畫面。 */
   function renderEmptyDeckGuidance() {
-    var box = document.getElementById('swipeCard');
-    if (!box) return;
-    var existing = document.getElementById('vnEmptyGuidance');
-    if (existing) return;
-    var filterCircle = activeCircle !== 'ALL' ? activeCircle : null;
-    var circleLabelText = filterCircle ? cName(filterCircle) : '全部圈層';
-    var isFiltered = filterCircle !== null;
-    var guidance = document.createElement('div');
-    guidance.id = 'vnEmptyGuidance';
-    guidance.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;background:linear-gradient(180deg,rgba(11,12,16,0) 0%,rgba(11,12,16,1) 100%);';
-    guidance.innerHTML =
-      '<div style="font-size:4rem;margin-bottom:16px;">🎯</div>' +
-      '<h2 style="font-size:1.2rem;font-weight:900;margin:0 0 8px;background:linear-gradient(135deg,#f97316,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent;">目前篩選條件下的夥伴已全部瀏覽完畢</h2>' +
-      '<p style="font-size:.85rem;color:#9ca3af;margin:0 0 24px;">您已看完「' + circleLabelText + '」的所有可滑對象</p>' +
-      '<div style="display:flex;flex-direction:column;gap:12px;width:100%;max-width:300px;">' +
-        '<button class="vn-btn" style="width:100%;padding:14px;font-size:.95rem;font-weight:800;background:linear-gradient(135deg,#f97316,#ec4899);color:#fff;border-radius:999px;box-shadow:0 8px 24px rgba(249,115,22,.4);" onclick="applyFilter(\'ALL\')">🔄 展開全部圈層看看夥伴</button>' +
-        (isFiltered ? '<button class="vn-btn" style="width:100%;padding:14px;font-size:.95rem;font-weight:800;background:rgba(255,255,255,.08);color:#f1f5f9;border:1px solid rgba(255,255,255,.12);border-radius:999px;" onclick="clearRegionFilter()">🌏 放寬地區看看同頻夥伴</button>' : '') +
-      '</div>';
-    var screen = document.getElementById('screenSwipe');
-    if (screen) screen.appendChild(guidance);
+    return;
   }
 
   function clearRegionFilter() {
