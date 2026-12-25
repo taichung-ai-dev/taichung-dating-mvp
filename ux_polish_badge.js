@@ -1,11 +1,11 @@
-/* ux_polish_badge.js v20261225_1 */
+/* ux_polish_badge.js v20261225_2 */
 (function () {
   'use strict';
   try {
     if (window.__uxPolishBadgeInstalled) return;
     window.__uxPolishBadgeInstalled = true;
 
-    var VERSION = '20261225_1';
+    var VERSION = '20261225_2';
     var STYLE_ID = 'uxPolishStyles';
     var SKELETON_CLASS = 'ux-skeleton-root';
     var SKELETON_CARD = 'ux-skeleton-card';
@@ -27,7 +27,7 @@
     var badgeTimer = 0;
 
     var CSS = [
-      '.ux-skeleton-root{display:grid;gap:12px;padding:4px 0;}',
+      '.ux-skeleton-root{display:grid;gap:12px;padding:4px 0;pointer-events:none!important;}',
       '.ux-skeleton-card{position:relative;overflow:hidden;border-radius:18px;background:linear-gradient(145deg,rgba(22,24,31,.96),rgba(15,17,24,.96));border:1px solid rgba(148,163,184,.16);box-shadow:0 12px 30px rgba(0,0,0,.28);padding:16px;min-height:96px;}',
       '.ux-skeleton-shimmer{position:relative;overflow:hidden;border-radius:12px;background:rgba(148,163,184,.12);}',
       '.ux-skeleton-shimmer::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.10),transparent);animation:cbShimmer 1.6s cubic-bezier(.4,0,.6,1) infinite;}',

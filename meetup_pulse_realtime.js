@@ -1,4 +1,4 @@
-/* meetup_pulse_realtime.js v20261225_1 — CircleMatch 第 5B 步（53/54/55 講）
+/* meetup_pulse_realtime.js v20261225_2 — CircleMatch 第 5B 步（53/54/55 講）
  * 1) Realtime broadcast 打字呼吸點（1.5s 節流／收到後 3s 淡出）
  * 2) 已解锁聊天室的出发前安全确认卡（broadcast + localStorage；不新表、不 Google Maps、不家属通知）
  * 3) window.CM_FEATURE_FLAGS 统一开关（familyGuardianShare 默认 false）
@@ -8,7 +8,7 @@
   'use strict';
   if (window.__cmMeetupPulseLoaded) return;
   window.__cmMeetupPulseLoaded = true;
-  var VERSION = '20261225_1';
+  var VERSION = '20261225_2';
 
   window.CM_FEATURE_FLAGS = Object.assign({
     preMeetupPulse: true,
@@ -59,7 +59,9 @@
     var matched = !!(partner && set && typeof set.has === 'function' && set.has(partner));
     var roomEl = qs('#screenChatRoom');
     var chatOpen = !!(roomEl && !roomEl.classList.contains('hidden'));
-    return { room: room, my: my, partner: partner, matched: matched, chatOpen: chatOpen };
+    var swipeEl = qs('#screenSwipe');
+    var swipeOpen = !!(swipeEl && !swipeEl.classList.contains('hidden'));
+    return { room: room, my: my, partner: partner, matched: matched, chatOpen: chatOpen, swipeOpen: swipeOpen };
   }
 
   function getSupabase() {
@@ -83,12 +85,11 @@
       + '#' + TYPING_ID + ' .cm-typing-dots span:nth-child(2){animation-delay:.12s}'
       + '#' + TYPING_ID + ' .cm-typing-dots span:nth-child(3){animation-delay:.24s}'
       + '@keyframes cmTypingBreathe{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}'
-      + '#' + CAPSULE_ID + '{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));'
-      + 'z-index:2147483001;display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border:0;border-radius:999px;'
+      + '#' + CAPSULE_ID + '{position:relative;left:auto;right:auto;top:auto;bottom:auto;transform:none;display:flex;align-items:center;gap:8px;width:calc(100% - 24px);margin:8px 12px 0;padding:11px 16px;border:0;border-radius:999px;'
       + 'background:linear-gradient(140deg,rgba(249,115,22,.96),rgba(236,72,153,.96));color:#fff;'
       + 'font-size:.82rem;font-weight:900;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;'
-      + 'box-shadow:0 18px 50px rgba(0,0,0,.55);cursor:pointer;white-space:nowrap}'
-      + '#' + CAPSULE_ID + ':active{transform:translateX(-50%) scale(.97)}'
+      + 'box-shadow:0 18px 50px rgba(0,0,0,.55);cursor:pointer;white-space:nowrap;box-sizing:border-box}'
+      + '#' + CAPSULE_ID + ':active{transform:scale(.97)}'
       + '#' + CARD_ID + '{position:fixed;inset:0;z-index:2147483002;display:grid;place-items:center;padding:20px;'
       + 'background:rgba(0,0,0,.62);backdrop-filter:blur(6px);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}'
       + '#' + CARD_ID + '[hidden]{display:none}'
@@ -148,21 +149,33 @@
   }
 
   function ensureCapsule() {
+    var host = qs('#screenChatRoom .chat-input-row');
     var b = qs('#' + CAPSULE_ID);
-    if (b) return b;
-    b = document.createElement('button');
-    b.id = CAPSULE_ID;
-    b.type = 'button';
-    b.textContent = '🤝 發起出發前安全確認';
-    b.addEventListener('click', function () { openPulseCard(); });
-    document.body.appendChild(b);
+    if (!host) {
+      if (b && b.parentElement === document.body) b.remove();
+      return null;
+    }
+    if (!b) {
+      b = document.createElement('button');
+      b.id = CAPSULE_ID;
+      b.type = 'button';
+      b.textContent = '🤝 發起出發前安全確認';
+      b.addEventListener('click', function () { openPulseCard(); });
+    }
+    if (b.parentElement !== host) host.parentNode.insertBefore(b, host);
     return b;
   }
 
   function updateCapsule() {
     var ctx = getCtx();
     var b = ensureCapsule();
-    var show = !!(ctx.chatOpen && ctx.matched && FLAGS.preMeetupPulse);
+    if (!b) {
+      if (state.typingHideTimer) { clearTimeout(state.typingHideTimer); state.typingHideTimer = null; }
+      var p = qs('#' + TYPING_ID);
+      if (p) { p.hidden = true; p.classList.remove('is-open'); }
+      return;
+    }
+    var show = !!(ctx.chatOpen && ctx.matched && !ctx.swipeOpen && FLAGS.preMeetupPulse);
     b.hidden = !show;
     if (!show) {
       if (state.typingHideTimer) { clearTimeout(state.typingHideTimer); state.typingHideTimer = null; }

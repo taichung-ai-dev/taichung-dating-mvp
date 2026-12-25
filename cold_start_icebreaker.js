@@ -1,5 +1,5 @@
 /* ============================================================================
-   cold_start_icebreaker.js — v20261224_2
+   cold_start_icebreaker.js — v20261225_2
    CircleMatch / Dating_MVP 獨立水密隔艙外掛
 
    範圍：
@@ -19,7 +19,7 @@
   if (window.__cmColdStartLoaded) return;
   window.__cmColdStartLoaded = true;
 
-  var VERSION = '20261224_2';
+  var VERSION = '20261225_2';
   var LS_FILTERS = 'cm_vn_filters';
   var LABEL_WAIT = '💌 等待對方點頭';
   var LABEL_INVITE = '💌 新的破冰邀請';
@@ -418,9 +418,9 @@
       '  box-shadow:0 12px 34px rgba(0,0,0,.55);font-size:.85rem;font-weight:800;text-align:center;',
       '  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;}',
       '#cmColdToast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto;}',
-      '.cm-cold-modal{position:fixed;inset:0;z-index:100300;display:none;align-items:center;justify-content:center;padding:18px;',
+      '.cm-cold-modal{position:fixed;inset:0;z-index:100300;display:none;align-items:center;justify-content:center;padding:18px;pointer-events:none;',
       '  background:rgba(4,6,10,.74);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);}',
-      '.cm-cold-modal.on{display:flex;}',
+      '.cm-cold-modal.on{display:flex;pointer-events:auto;}',
       '.cm-cold-card{width:100%;max-width:420px;max-height:88vh;overflow:auto;border-radius:22px;padding:20px;',
       '  background:linear-gradient(160deg,#171a23,#0d1017);border:1px solid rgba(255,255,255,.14);',
       '  box-shadow:0 24px 80px rgba(0,0,0,.65);color:#e8edf5;}',

@@ -111,20 +111,20 @@ jobs:
               fail=1
             fi
           done
-          if grep -q "cold_start_icebreaker.js?v=20261224_2" index.html; then
-            echo "  ✅ cold_start_icebreaker.js?v=20261224_2 版本號正確"
+          if grep -q "cold_start_icebreaker.js?v=20261225_2" index.html; then
+            echo "  ✅ cold_start_icebreaker.js?v=20261225_2 版本號正確"
           else
-            echo "::error::index.html 缺少 cold_start_icebreaker.js?v=20261224_2"; fail=1
+            echo "::error::index.html 缺少 cold_start_icebreaker.js?v=20261225_2"; fail=1
           fi
-          if grep -q "ux_polish_badge.js?v=20261225_1" index.html; then
-            echo "  ✅ ux_polish_badge.js?v=20261225_1 版本號正確"
+          if grep -q "ux_polish_badge.js?v=20261225_2" index.html; then
+            echo "  ✅ ux_polish_badge.js?v=20261225_2 版本號正確"
           else
-            echo "::error::index.html 缺少 ux_polish_badge.js?v=20261225_1"; fail=1
+            echo "::error::index.html 缺少 ux_polish_badge.js?v=20261225_2"; fail=1
           fi
-          if grep -q "meetup_pulse_realtime.js?v=20261225_1" index.html; then
-            echo "  ✅ meetup_pulse_realtime.js?v=20261225_1 版本號正確"
+          if grep -q "meetup_pulse_realtime.js?v=20261225_2" index.html; then
+            echo "  ✅ meetup_pulse_realtime.js?v=20261225_2 版本號正確"
           else
-            echo "::error::index.html 缺少 meetup_pulse_realtime.js?v=20261225_1"; fail=1
+            echo "::error::index.html 缺少 meetup_pulse_realtime.js?v=20261225_2"; fail=1
           fi
           exit ${fail}
 
@@ -416,7 +416,9 @@ jobs:
           fi
           g index.html "vnext_v2.js?v=20261219_clean" "外掛版號 20261219_clean"
           g index.html "pwa_install.js?v=20261224_1" "PWA 安裝外掛版號 20261224_1"
-          g index.html "cold_start_icebreaker.js?v=20261224_2" "冷啟動/破冰外掛版號 20261224_2"
+          g index.html "cold_start_icebreaker.js?v=20261225_2" "冷啟動/破冰外掛版號 20261225_2"
+          g index.html "ux_polish_badge.js?v=20261225_2" "UI polish 外掛版號 20261225_2"
+          g index.html "meetup_pulse_realtime.js?v=20261225_2" "meetup 即時/安全確認外掛版號 20261225_2"
 
           exit ${fail}
 
@@ -431,6 +433,31 @@ jobs:
           node scripts/verify_cold_start_icebreaker.js
 
           exit 0
+
+      - name: ⑫ 本次熱修回歸（meetup 內嵌／skeleton 穿透／cold modal／底部高度）
+        run: |
+          fail=0
+          g() { if grep -qF "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if grep -qF "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+
+          echo "---- (1) meetup capsule 只嵌入聊天室輸入框上方 ----"
+          g meetup_pulse_realtime.js 'host.parentNode.insertBefore(b, host)' "capsule 嵌入到聊天室 input row 上方"
+          g meetup_pulse_realtime.js 'ctx.swipeOpen' "capsule 條件讀取 #screenSwipe 狀態"
+          g meetup_pulse_realtime.js '!ctx.swipeOpen' "capsule 切回首頁強制隱藏"
+          ng meetup_pulse_realtime.js 'document.body.appendChild(b)' "capsule 不再 append 到 body"
+
+          echo "---- (2) ux skeleton 不阻擋卡片手勢 ----"
+          g ux_polish_badge.js '.ux-skeleton-root{display:grid;gap:12px;padding:4px 0;pointer-events:none!important;}' "skeleton root pointer-events none"
+
+          echo "---- (3) cold modal 關閉時不阻擋 ----"
+          g cold_start_icebreaker.js 'padding:18px;pointer-events:none;' "cold modal base pointer-events none"
+          g cold_start_icebreaker.js '.cm-cold-modal.on{display:flex;pointer-events:auto;}' "cold modal open pointer-events auto"
+
+          echo "---- (4) index 底部操作列高度 ----"
+          g index.html '#swipeCard{height:calc(100dvh - 250px);max-height:580px;min-height:340px;}' "swipe card 使用 100dvh - 250px"
+          g index.html 'gap:24px;margin-top:10px' "act row margin-top 10px"
+
+          exit ${fail}
 
       - name: 產出檢查摘要
         if: always()
