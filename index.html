@@ -597,6 +597,65 @@ function circleLabel(code){
 function avatarOf(u){ return (u&&u.avatar_url) || ('https://api.dicebear.com/7.x/notionists/svg?seed='+encodeURIComponent((u&&u.id)||(u&&u.nickname)||'User')); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 function photosOf(u){ const a=Array.isArray(u&&u.photo_gallery)?u.photo_gallery.filter(x=>typeof x==='string'&&x):[]; return a.length?a.slice(0,6):[avatarOf(u)]; }
+
+  /* ===== 圖片預載/破圖防退：.swipe-photo 與 .vn-next 都不允許瀏覽器破圖 icon ===== */
+  const vnPhotoState = new Map();       // url -> 'loading' | 'loaded' | 'failed'
+  const vnPhotoWaiters = new Map();     // url -> Promise<boolean>
+  let vnPhotoNavSeq = 0;
+
+  function vnPhotoReady(url) {
+    return !!url && vnPhotoState.get(url) === 'loaded';
+  }
+
+  function vnPreloadPhoto(url) {
+    if (!url) return Promise.resolve(false);
+    const st = vnPhotoState.get(url);
+    if (st === 'loaded') return Promise.resolve(true);
+    if (st === 'failed') return Promise.resolve(false);
+    if (st === 'loading') return vnPhotoWaiters.get(url) || Promise.resolve(false);
+    const p = new Promise(function (resolve) {
+      const im = new Image();
+      try { im.referrerPolicy = 'no-referrer'; } catch (e) {}
+      im.decoding = 'async';
+      im.onload = function () { vnPhotoState.set(url, 'loaded'); resolve(true); };
+      im.onerror = function () { vnPhotoState.set(url, 'failed'); resolve(false); };
+      im.src = url;
+    });
+    vnPhotoState.set(url, 'loading');
+    vnPhotoWaiters.set(url, p);
+    return p;
+  }
+
+  function vnPreloadUserPhotos(u, max) {
+    const list = photosOf(u);
+    const n = Math.min(list.length, max || 3);
+    for (let i = 0; i < n; i++) vnPreloadPhoto(list[i]);
+  }
+
+  function vnWireSwipePhoto(u, photo) {
+    const img = document.querySelector('#swipeCard .swipe-photo');
+    if (!img) return;
+    const same = img.dataset.vnPhoto === photo;
+    img.dataset.vnPhoto = photo;
+    img.dataset.vnFallback = '0';
+    img.onerror = function () {
+      if (img.dataset.vnFallback === 'avatar') {
+        img.removeAttribute('src');
+        img.style.opacity = '0';
+        return;
+      }
+      img.dataset.vnFallback = 'avatar';
+      img.src = avatarOf(u);
+    };
+    if (vnPhotoReady(photo)) { img.src = photo; return; }
+    if (!same || !img.getAttribute('src')) img.src = avatarOf(u);
+    vnPreloadPhoto(photo).then(function (ok) {
+      if (!img.isConnected || img.dataset.vnPhoto !== photo) return;
+      if (ok) { img.src = photo; img.dataset.vnFallback = '0'; }
+      else { img.src = avatarOf(u); img.dataset.vnFallback = 'avatar'; }
+    });
+  }
+
 function isDanger(t){ const s=String(t||'').toLowerCase(); return DANGER_WORDS.filter(w=>s.includes(w.toLowerCase())); }
 
 /* ---------- URL 分身術 ---------- */
@@ -1139,15 +1198,33 @@ function renderSwipeCard(){
     if(carouselIndex>=photos.length) carouselIndex=0; if(carouselIndex<0) carouselIndex=photos.length-1;
     const segs=photos.map((_,i)=>`<div class="seg ${i===carouselIndex?'on':''}"></div>`).join('');
     const intro=u.bio||u.self_intro||u.introduction||'這個會員還沒寫自我介紹，來主動打招呼吧！';
-    box.innerHTML=`<img src="${photos[carouselIndex]}" class="swipe-photo" alt="${esc(u.nickname||'')}" onerror="this.src='${avatarOf(u)}'">
-        <div class="progress">${segs}</div>
-        <div class="tapzone left" onclick="swipePhotoNav(-1)"></div><div class="tapzone right" onclick="swipePhotoNav(1)"></div>
-        <div class="infozone" onclick="openProfileDrawerById('${u.id}')"></div>
-        <div class="overlay"><h2>${esc(u.nickname||'')}</h2><span class="chip chip-circle">${circleLabel(u.home_circle)}</span>
-        <div class="intro-pv">${esc(intro)}</div></div>
-        <button class="expand-btn" onclick="openProfileDrawerById('${u.id}')">⬆️</button>`;
-}
-function swipePhotoNav(dir){ const u=swipeDeck[swipeIndex]; if(!u) return; const n=photosOf(u).length; if(n<=1) return; carouselIndex=(carouselIndex+dir+n)%n; renderSwipeCard(); }
+        const photo=photos[carouselIndex]||avatarOf(u);
+        vnPreloadUserPhotos(u,3);
+        box.innerHTML=`<img src="${esc(vnPhotoReady(photo)?photo:avatarOf(u))}" class="swipe-photo" alt="${esc(u.nickname||'')}" referrerpolicy="no-referrer" decoding="async" data-vn-photo="${esc(photo)}">
+            <div class="progress">${segs}</div>
+            <div class="tapzone left" onclick="swipePhotoNav(-1)"></div><div class="tapzone right" onclick="swipePhotoNav(1)"></div>
+            <div class="infozone" onclick="openProfileDrawerById('${u.id}')"></div>
+            <div class="overlay"><h2>${esc(u.nickname||'')}</h2><span class="chip chip-circle">${circleLabel(u.home_circle)}</span>
+            <div class="intro-pv">${esc(intro)}</div></div>
+            <button class="expand-btn" onclick="openProfileDrawerById('${u.id}')">⬆️</button>`;
+        vnWireSwipePhoto(u,photo);
+    }
+    function swipePhotoNav(dir){
+        const u=swipeDeck[swipeIndex];
+        if(!u) return;
+        const photos=photosOf(u), n=photos.length;
+        if(n<=1) return;
+        const next=(carouselIndex+dir+n)%n;
+        const url=photos[next];
+        if(!url) return;
+        const seq=++vnPhotoNavSeq;
+        /* 目標圖未載入就先預載；載入完成（或失敗安全降級）再換 src，避免閃黑/破圖 */
+        vnPreloadPhoto(url).then(function(ok){
+          if(seq!==vnPhotoNavSeq) return;
+          carouselIndex=next;
+          renderSwipeCard();
+        });
+    }
 function skipCard(){ if(swipeIndex<swipeDeck.length){ swipeIndex++; carouselIndex=0; renderSwipeCard(); } }
 async function likeCard(){
     if(!swipeDeck.length||swipeIndex>=swipeDeck.length) return;
@@ -1610,7 +1687,7 @@ if ('serviceWorker' in navigator) {
     <script src="onboarding_v2.js?v=20261206_1"></script>
   <script src="settings_guard_v2.js?v=20261205_1"></script>
   <script src="moments_wall_v2.js?v=20261215_2"></script>
-  <script src="vnext_v2.js?v=20261225_3"></script>
+  <script src="vnext_v2.js?v=20261225_4"></script>
   <script src="cold_start_icebreaker.js?v=20261225_2"></script>
   <script src="./pwa_install.js?v=20261224_1"></script>
     <script defer src="./ux_polish_badge.js?v=20261225_2"></script>

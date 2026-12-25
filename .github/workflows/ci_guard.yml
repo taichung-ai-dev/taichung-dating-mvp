@@ -335,7 +335,7 @@ jobs:
           g vnext_v2.js "#profileDrawer .drawer-actions{position:static!important" "操作列靜態置底"
 
           echo "---- (10) sw.js 快取版本必須 >= v4（vNext 上線破快取） ----"
-          if grep -q "circle-match-v4\|circle-match-v5\|circle-match-v6\|circle-match-v7\|circle-match-v8" sw.js; then
+          if grep -q "circle-match-v4\|circle-match-v5\|circle-match-v6\|circle-match-v7\|circle-match-v8\|circle-match-v9" sw.js; then
             echo "  ✅ sw.js 快取版本已遞增（$(grep -o "circle-match-v[0-9]*" sw.js | head -1)）"
           else
             echo "::error::sw.js 快取版本未遞增（仍為 v3 或更舊）— 手機 PWA 將咬住舊檔"; fail=1
@@ -412,12 +412,12 @@ jobs:
           fi
 
           echo "---- (9) 版本遞增 ----"
-          if grep -q "circle-match-v6\|circle-match-v7\|circle-match-v8" sw.js; then
+          if grep -q "circle-match-v6\|circle-match-v7\|circle-match-v8\|circle-match-v9" sw.js; then
             echo "  ✅ sw.js = $(grep -o 'circle-match-v[0-9]*' sw.js | head -1)"
           else
             echo "::error::sw.js 未遞增至 v6+"; fail=1
           fi
-          g index.html "vnext_v2.js?v=20261225_3" "外掛版號 20261225_3"
+          g index.html "vnext_v2.js?v=20261225_4" "外掛版號 20261225_4"
           g index.html "pwa_install.js?v=20261224_1" "PWA 安裝外掛版號 20261224_1"
           g index.html "cold_start_icebreaker.js?v=20261225_2" "冷啟動/破冰外掛版號 20261225_2"
           g index.html "ux_polish_badge.js?v=20261225_2" "UI polish 外掛版號 20261225_2"
@@ -474,13 +474,38 @@ jobs:
 
           echo "---- (7) sw.js / 版本 ----"
           g sw.js "fetch(req, { cache: 'no-store' })" 'HTML/JS fetch no-store'
-          g sw.js "const CACHE = 'circle-match-v8'" 'sw.js CACHE v8'
-          g index.html 'vnext_v2.js?v=20261225_3' 'vnext 版號 20261225_3'
+          g sw.js "const CACHE = 'circle-match-v9'" 'sw.js CACHE v9'
+          g index.html 'vnext_v2.js?v=20261225_4' 'vnext 版號 20261225_4'
 
           echo "---- (8) vnext 啟動必須到達 boot（防 early return 斷線） ----"
           g vnext_v2.js "if (window.__vnBooted) return;" 'boot 具冪等防重入'
           g vnext_v2.js "if (document.getElementById('swipeCard')) boot();" 'script 載入時立即 boot'
           ng vnext_v2.js "Disabled: legacy button injection conflicts with new 1+5 grid UX" '舊 disabled 相簿 wrapper（含 early return）已移除'
+
+          exit ${fail}
+
+      - name: ⑬ 圖片破圖防退（預載/no-referrer/onerror/降級）靜態防呆
+        run: |
+          fail=0
+          g() { if grep -qF -- "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if grep -qF -- "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+
+          echo "---- (1) .vn-next 底牌圖：no-referrer / 預載 / 載入後顯示 / 失敗降級 ----"
+          g vnext_v2.js "function vnSetNextPhoto" "底牌圖 setter 存在"
+          g vnext_v2.js "referrerpolicy = 'no-referrer'" "底牌圖 no-referrer"
+          g vnext_v2.js "vnPreloadPhoto(url)" "底牌圖預載"
+          g vnext_v2.js "img.classList.add('is-ready')" "底牌圖載入後顯示"
+          g vnext_v2.js "img.dataset.vnFallback === 'avatar'" "底牌圖失敗頭像降級"
+          g vnext_v2.js "img.removeAttribute('src')" "底牌圖避免空 src 破圖"
+
+          echo "---- (2) 主卡第 2/3 張：首次渲染預載 + 切換前等待/換 src + onerror 降級 ----"
+          g index.html "vnPreloadUserPhotos(u,3)" "首次渲染預載前 3 張"
+          g index.html "vnWireSwipePhoto(u,photo)" "切換時安全寫入 img.src"
+          g index.html "img.onerror = function" "主卡 onerror 降級"
+          g index.html "vnPhotoNavSeq" "快速連續切換以序列戳防覆寫"
+          g index.html "data-vn-photo=" "主卡記錄當前 photo"
+          g index.html "referrerpolicy=\"no-referrer\"" "主卡 no-referrer"
+          g index.html "vnPhotoReady(photo)?photo:avatarOf(u)" "未就緒先顯示頭像，不暴露破圖"
 
           exit ${fail}
 

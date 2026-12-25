@@ -49,8 +49,9 @@
     '.vn-chip.on{background:var(--vnc,#f97316);border-color:transparent;color:#0b0c10;}',
     /* 卡片：外層透明化，內部改雙層堆疊以露出後卡 */
     '#swipeCard.swipe-card{overflow:hidden!important;background:#0b0c13!important;box-shadow:0 16px 40px rgba(0,0,0,.5)!important;}',
-    '.vn-next{position:absolute;inset:0;z-index:0;transform:scale(.93) translateY(9px);filter:brightness(.5) saturate(.6);}',
-    '.vn-next img{width:100%;height:100%;object-fit:cover;display:block;}',
+    '.vn-next{position:absolute;inset:0;z-index:0;transform:scale(.93) translateY(9px);filter:brightness(.5) saturate(.6);overflow:hidden;background:radial-gradient(120% 90% at 18% 8%, rgba(56,189,248,.22), transparent 62%), linear-gradient(145deg,#11141f,#07080d);}',
+    '.vn-next img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .18s ease;}',
+    '.vn-next img.is-ready{opacity:1;}',
     '.vn-cur{position:absolute;inset:0;z-index:3;will-change:transform;transform-origin:50% 92%;touch-action:none;cursor:grab;}',
     '.vn-cur.grab{cursor:grabbing;}',
     '.vn-cur>*{position:absolute;}',
@@ -356,6 +357,50 @@
   /* ======================= 5. 卡片裝飾 + 拖曳 ======================= */
   var _renderSwipeCard = window.renderSwipeCard;
 
+  /* .vn-next 底牌圖：預載後才顯示；失敗退頭像/隱藏，不留瀏覽器破圖 icon */
+  function vnSetNextPhoto(img, u) {
+    if (!img || !u) return;
+    const np = photosOf(u);
+    const url = np[0];
+    if (!url) {
+      img.removeAttribute('src');
+      img.classList.remove('is-ready');
+      img.style.opacity = '0';
+      return;
+    }
+    if (img.dataset.vnPhoto === url && (img.classList.contains('is-ready') || img.dataset.vnFallback === 'avatar')) return;
+    img.referrerpolicy = 'no-referrer';
+    img.decoding = 'async';
+    img.alt = '';
+    img.dataset.vnPhoto = url;
+    img.dataset.vnFallback = '0';
+    img.classList.remove('is-ready', 'is-fallback');
+    img.style.opacity = '0';
+    img.removeAttribute('src');
+    img.onerror = function () {
+      if (img.dataset.vnFallback === 'avatar') {
+        img.removeAttribute('src');
+        img.style.opacity = '0';
+        return;
+      }
+      img.dataset.vnFallback = 'avatar';
+      img.src = avatarOf(u);
+    };
+    vnPreloadPhoto(url).then(function (ok) {
+      if (img.dataset.vnPhoto !== url) return;
+      if (ok) {
+        img.src = url;
+        img.classList.add('is-ready');
+        img.style.opacity = '1';
+      } else {
+        img.dataset.vnFallback = 'avatar';
+        img.src = avatarOf(u);
+        img.classList.add('is-ready');
+        img.style.opacity = '1';
+      }
+    });
+  }
+
   function decorateCard() {
     var box = document.getElementById('swipeCard');
     if (!box || !deck().length || curIdx() >= deck().length) return;
@@ -371,7 +416,7 @@
       cur = document.createElement('div'); cur.className = 'vn-cur';
       while (box.firstChild) cur.appendChild(box.firstChild);
       var next = document.createElement('div'); next.className = 'vn-next';
-      next.innerHTML = '<img alt="" src="">';
+      next.innerHTML = '<img alt="" referrerpolicy="no-referrer" decoding="async">';
       box.appendChild(next);
       box.appendChild(cur);
       var band = document.createElement('div'); band.className = 'vn-band'; cur.appendChild(band);
@@ -390,8 +435,8 @@
     var nx = deck()[curIdx() + 1];
     var nxImg = box.querySelector('.vn-next img');
     if (nxImg) {
-      if (nx) { var np = photosOf(nx); nxImg.src = np[0]; }
-      else { nxImg.removeAttribute('src'); }
+      if (nx) { vnSetNextPhoto(nxImg, nx); }
+      else { nxImg.removeAttribute('src'); nxImg.classList.remove('is-ready'); nxImg.style.opacity = '0'; }
     }
 
     /* 人格切片 */
