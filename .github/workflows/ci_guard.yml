@@ -35,7 +35,7 @@ jobs:
         run: |
           fail=0
           for f in index.html manifest.json sw.js pwa_install.js assets/pwa-icon-192.png assets/pwa-icon-512.png \
-                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js; do
+                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js meetup_pulse_realtime.js; do
             if [ -f "$f" ]; then
               echo "  ✅ $f（$(stat -c%s "$f") bytes）"
             else
@@ -60,7 +60,7 @@ jobs:
         run: |
           set -e
           fail=0
-          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js sw.js pwa_install.js; do
+          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js meetup_pulse_realtime.js sw.js pwa_install.js; do
             if node --check "$f" 2> /tmp/err.txt; then
               echo "  ✅ node --check OK   $f"
             else
@@ -71,7 +71,7 @@ jobs:
           echo "---- 掃描其餘 .js（若有）----"
           while IFS= read -r f; do
             case "$f" in
-              ./onboarding_v2.js|./settings_guard_v2.js|./moments_wall_v2.js|./vnext_v2.js|./cold_start_icebreaker.js|./ux_polish_badge.js|./sw.js|./pwa_install.js) continue ;;
+              ./onboarding_v2.js|./settings_guard_v2.js|./moments_wall_v2.js|./vnext_v2.js|./cold_start_icebreaker.js|./ux_polish_badge.js|./meetup_pulse_realtime.js|./sw.js|./pwa_install.js) continue ;;
             esac
             if node --check "$f" 2> /tmp/err2.txt; then
               echo "  ✅ $f"
@@ -103,7 +103,7 @@ jobs:
       - name: ⑤ index.html 關鍵外掛載入檢查（版本號格式）
         run: |
           fail=0
-          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js pwa_install.js; do
+          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js meetup_pulse_realtime.js pwa_install.js; do
             if grep -q "$f" index.html; then
               echo "  ✅ index.html 有載入 $f → $(grep -o "$f?v=[0-9A-Za-z_]*" index.html | head -1)"
             else
@@ -120,6 +120,11 @@ jobs:
             echo "  ✅ ux_polish_badge.js?v=20261225_1 版本號正確"
           else
             echo "::error::index.html 缺少 ux_polish_badge.js?v=20261225_1"; fail=1
+          fi
+          if grep -q "meetup_pulse_realtime.js?v=20261225_1" index.html; then
+            echo "  ✅ meetup_pulse_realtime.js?v=20261225_1 版本號正確"
+          else
+            echo "::error::index.html 缺少 meetup_pulse_realtime.js?v=20261225_1"; fail=1
           fi
           exit ${fail}
 
@@ -436,7 +441,7 @@ jobs:
             echo "| 檢查項 | 說明 |"
             echo "| --- | --- |"
             echo "| index.html 大小 | > 10KB |"
-            echo "| 外掛語法 | node --check × 6 |"
+            echo "| 外掛語法 | node --check × 9 |"
             echo "| 內嵌 script | 語法檢驗 |"
             echo "| 檔案存在性 | 誤刪即攔截 |"
             echo ""
