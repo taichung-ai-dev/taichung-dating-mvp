@@ -39,7 +39,31 @@ body{display:flex;justify-content:center;}
 .tab-dot{position:absolute;top:-4px;right:8px;background:#ef4444;color:#fff;font-size:.6rem;font-weight:800;border-radius:999px;min-width:17px;height:17px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
 .swipe-wrap{display:flex;flex-direction:column;align-items:center;}
 .swipe-card{position:relative;width:100%;height:72vh;max-height:620px;min-height:440px;border-radius:20px;overflow:hidden;background:#1a1c24;box-shadow:0 16px 40px rgba(0,0,0,.5);}
-#swipeCard{height:calc(100dvh - 310px);max-height:540px;min-height:300px;}
+#swipeCard{
+  --swipe-topbar: calc(59px + env(safe-area-inset-top, 0px));
+  --swipe-capsule-gap: 7px;
+  --swipe-capsule-h: 28px;
+  --swipe-screen-pad-top: 12px;
+  --swipe-filter: 46.2px;
+  --swipe-tabbar: calc(56.9px + env(safe-area-inset-bottom, 0px));
+  --swipe-act-h: 64px;
+  --swipe-act-margin: 10px;
+  --swipe-gap: 10px;
+  height: calc(
+    100dvh
+    - var(--swipe-topbar)
+    - var(--swipe-capsule-gap)
+    - var(--swipe-capsule-h)
+    - var(--swipe-screen-pad-top)
+    - var(--swipe-filter)
+    - var(--swipe-tabbar)
+    - var(--swipe-act-h)
+    - var(--swipe-act-margin)
+    - var(--swipe-gap)
+  );
+  max-height:540px;
+  min-height:300px;
+}
 /* ★ 空牌堆單一居中狀態卡（cold_start_icebreaker.js 接管；index 提供底版樣式）
    - 絕不出現舊版空卡；只保留一張卡、一組按鈕、僅一個「重新整理」小連結。 */
 #swipeCard .cm-empty-card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px;text-align:center;overflow:hidden;background:radial-gradient(120% 90% at 18% 8%,rgba(56,189,248,.20),transparent 62%),linear-gradient(145deg,#11141f,#07080d);}
@@ -89,7 +113,7 @@ body{display:flex;justify-content:center;}
   user-select:none;
   -webkit-user-select:none;
 }
-.act-row{display:flex;justify-content:center;gap:24px;margin-top:10px;}
+.act-row{display:flex;justify-content:center;gap:24px;margin-top:10px;align-items:center;}
 .circbtn{width:62px;height:62px;border-radius:50%;border:none;cursor:pointer;font-size:1.6rem;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px rgba(0,0,0,.45);transition:transform .12s;}
 .circbtn:active{transform:scale(.9);}
 .circbtn.skip{background:linear-gradient(135deg,#fb7185,#e11d48);color:#fff;}
@@ -229,6 +253,7 @@ body{display:flex;justify-content:center;}
 #photoActionSheet .sheet-btn.danger{background:linear-gradient(135deg,#fb7185,#e11d48);color:#fff;}
 #photoActionSheet .sheet-btn.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);}
 #photoActionSheet .sheet-btn .ico{font-size:1.1rem;}
+#settingsHubModal .settings-card .settings-header{display:none !important;}
 </style>
 <style>@supports (-webkit-touch-callout:none){input,textarea,select{font-size:16px;}}</style>
 </head>
