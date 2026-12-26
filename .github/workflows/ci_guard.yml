@@ -422,7 +422,7 @@ jobs:
           else
             echo "::error::sw.js 未遞增至 v6+"; fail=1
           fi
-          g index.html "vnext_v2.js?v=20261226_1" "外掛版號 20261225_5"
+          g index.html "vnext_v2.js?v=20261226_1" "外掛版號 20261226_1"
           g index.html "pwa_install.js?v=20261224_1" "PWA 安裝外掛版號 20261224_1"
           g index.html "cold_start_icebreaker.js?v=20261225_5" "冷啟動/破冰外掛版號 20261225_5"
           g index.html "ux_polish_badge.js?v=20261225_2" "UI polish 外掛版號 20261225_2"
@@ -484,7 +484,7 @@ jobs:
           g vnext_v2.js 'function vnDistanceText' 'vnext 真實距離函式'
           g vnext_v2.js 'cmDistanceKm' 'vnext 使用 Haversine'
           g vnext_v2.js '同城約 5 公里內' 'vnext 同城文案'
-          ng vnext_v2.js 'function vnDist' 'vnext 移除假 vnDist'
+          ng vnext_v2.js 'function vnDist(u)' 'vnext 移除假 vnDist'
           ng vnext_v2.js 'Math.random()*18' 'vnext 移除隨機假距離'
           g index.html 'function vnDistanceTag' 'index 真實距離函式'
           g index.html '同城約 5 公里內' 'index 同城文案'
