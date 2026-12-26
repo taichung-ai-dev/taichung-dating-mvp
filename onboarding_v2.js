@@ -1,6 +1,6 @@
 /* ==========================================================================
    onboarding_v2.js  —  階段二：四階段漸進式新用戶引導（5% → 20%）
-   v20261206_1   （數發部長）
+   v20261226_1   （數發部長）
    --------------------------------------------------------------------------
    1) 未登入首頁：高質感深色毛玻璃「半透明聚光燈 Coach Mark」
       → 6 大精選熱門生活圈層大卡片 + 「展開全部 36 個生活圈層 ▾」下拉
@@ -652,7 +652,7 @@
       + 'padding:18px 14px 40px;overflow:auto;'
       + 'background:radial-gradient(circle at 50% 26%,rgba(249,115,22,.20),rgba(3,4,8,.86) 62%);'
       + '-webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px);transition:opacity .26s ease;}'
-      + '.cm-spot-bg.cm-out{opacity:0;}'
+      + '.cm-spot-bg.cm-out{opacity:0;pointer-events:none !important;}'
       + '.cm-spot-card{margin:auto;max-width:432px;width:100%;border-radius:22px;padding:22px 18px 20px;'
       + 'background:linear-gradient(160deg,rgba(28,30,40,.94),rgba(16,17,24,.96));'
       + 'border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 60px rgba(0,0,0,.6);color:#e8eaf0;}'

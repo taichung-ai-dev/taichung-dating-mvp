@@ -421,10 +421,10 @@ function testStatic() {
   const sql = sqlExists ? fs.readFileSync(SQL, 'utf8') : '';
 
   includes(index, 'cold_start_icebreaker.js?v=20261225_5', 'index 載入外掛且版號 20261225_5');
-  includes(index, 'vnext_v2.js?v=20261226_4', 'index 載入 vnext_v2 20261226_4');
+  includes(index, 'vnext_v2.js?v=20261226_5', 'index 載入 vnext_v2 20261226_5');
   includes(index, 'pwa_install.js?v=20261224_1', 'index 仍載入 pwa_install');
     includes(index, 'sensory_context.js?v=20261226_2', 'index 載入感官/時鐘外掛且版號 20261226_2');
-        ok(index.indexOf('cold_start_icebreaker.js?v=20261225_5') > index.indexOf('vnext_v2.js?v=20261226_4'), '掛載位置在 vnext 之後');
+        ok(index.indexOf('cold_start_icebreaker.js?v=20261225_5') > index.indexOf('vnext_v2.js?v=20261226_5'), '掛載位置在 vnext 之後');
         ok(index.indexOf('cold_start_icebreaker.js?v=20261225_5') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
         ok(index.indexOf('sensory_context.js?v=20261226_2') > index.indexOf('meetup_pulse_realtime.js?v=20261225_2'), '掛載位置在 meetup 之後');
   notIncludes(index, '已滑完所有候選', 'index 無舊空卡文案');

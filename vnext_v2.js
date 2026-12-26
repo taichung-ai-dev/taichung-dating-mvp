@@ -34,10 +34,10 @@
   }
   function vnDistanceText(u) {
     var target = String((u && u.city) || '').trim();
-    if (!target) return '📍 同圈同城';
+    if (!target) return '📍 城市未設定';
     var label = vnCityLabel(target);
     var from = '';
-    try { from = (myProfile() && myProfile().city) || ''; } catch (e) {}
+    try { from = (myProfile() && myProfile().city) || cmCurrentCity() || ''; } catch (e) {}
     if (!from) return '📍 ' + label;
     var d = null;
     try { d = cmDistanceKm(from, target); } catch (e) {}
@@ -456,6 +456,7 @@
     switch (i % 6) {
       case 0:
         return '<span class="vn-tags" style="margin:0 0 8px"><span>⚡ 最近活躍</span></span>' + head
+          + '<div class="ln">' + vnDistanceText(u) + '</div>'
           + '<div class="ln">' + X(bio || '還沒寫自我介紹，先從打招呼開始吧！') + '</div>';
       case 1:
         return head

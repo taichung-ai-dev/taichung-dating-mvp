@@ -18,13 +18,13 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;background:#050608;color:var(--text);font-family:'PingFang TC','Microsoft JhengHei',sans-serif;}
 body{display:flex;justify-content:center;}
-#frame{width:100%;max-width:430px;min-height:100vh;background:var(--bg);position:relative;overflow-x:hidden;box-shadow:0 0 60px rgba(0,0,0,.6);}
+#frame{width:100%;max-width:430px;min-height:100vh;background:var(--bg);position:relative;overflow-x:clip;overflow-y:visible;box-shadow:0 0 60px rgba(0,0,0,.6);}
 .hidden{display:none !important;}
-.topbar{position:sticky;top:0;z-index:30;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:rgba(11,12,16,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);}
+.topbar{position:sticky;top:0;z-index:60;display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;background:rgba(11,12,16,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);}
 .brand{font-size:1.05rem;font-weight:800;background:linear-gradient(135deg,#f97316,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent;}
 .top-right{display:flex;align-items:center;gap:8px;}
 
-.icon-btn{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.icon-btn{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:manipulation;}
 .screen{padding:12px 14px 96px;}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;}
 .grad-text{background:linear-gradient(135deg,#f97316,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;}
@@ -627,7 +627,7 @@ function avatarOf(u){ return (u&&u.avatar_url) || ('https://api.dicebear.com/7.x
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 function vnCityLabel(city){ var s=String(city||'').trim(); if(!s) return ''; if(/[市縣區]/.test(s)) return s; return s+'市'; }
 function vnDistanceTag(userCity, targetCity){
-  var target=String(targetCity||'').trim(); if(!target) return '📍 同圈同城';
+  var target=String(targetCity||'').trim(); if(!target) return '📍 城市未設定';
   var label=vnCityLabel(target); var from=String(userCity||'').trim();
   if(!from) return '📍 '+label;
   var d=null;
@@ -1777,10 +1777,10 @@ if ('serviceWorker' in navigator) {
 }
 </script>
   <script src="./settings_hub.js?v=20261225_5"></script>
-    <script src="onboarding_v2.js?v=20261206_1"></script>
+    <script src="onboarding_v2.js?v=20261226_1"></script>
   <script src="settings_guard_v2.js?v=20261205_1"></script>
   <script src="moments_wall_v2.js?v=20261215_2"></script>
-  <script src="vnext_v2.js?v=20261226_4"></script>
+  <script src="vnext_v2.js?v=20261226_5"></script>
     <script src="cold_start_icebreaker.js?v=20261225_5"></script>
   <script src="./pwa_install.js?v=20261224_1"></script>
     <script defer src="./ux_polish_badge.js?v=20261225_2"></script>
