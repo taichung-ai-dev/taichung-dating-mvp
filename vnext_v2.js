@@ -25,12 +25,31 @@
   function cColor(code) { return 'hsl(' + hueOf(code) + ',70%,60%)'; }
   function cName(code) { try { return circleLabel(code); } catch (e) { return code || '未指定圈層'; } }
   function X(s) { try { return esc(s); } catch (e) { return String(s == null ? '' : s); } }
+
+  function vnCityLabel(city) {
+    var s = String(city || '').trim();
+    if (!s) return '';
+    if (/[市縣區]/.test(s)) return s;
+    return s + '市';
+  }
+  function vnDistanceText(u) {
+    var target = String((u && u.city) || '').trim();
+    if (!target) return '📍 同圈同城';
+    var label = vnCityLabel(target);
+    var from = '';
+    try { from = (myProfile() && myProfile().city) || ''; } catch (e) {}
+    if (!from) return '📍 ' + label;
+    var d = null;
+    try { d = cmDistanceKm(from, target); } catch (e) {}
+    if (d === null || d === undefined || !isFinite(d)) return '📍 ' + label;
+    if (d < 1) return '📍 ' + label + ' · 同城約 5 公里內';
+    return '📍 ' + label + ' · 約 ' + Math.round(d) + ' 公里遠';
+  }
   function me() { try { return currentUser || null; } catch (e) { return null; } }
   function myProfile() { try { return currentProfile || null; } catch (e) { return null; } }
   function deck() { try { return swipeDeck; } catch (e) { return []; } }
   function curIdx() { try { return swipeIndex; } catch (e) { return 0; } }
   function hashN(str, mod) { var h = 0, s = String(str || 'x'); for (var i = 0; i < s.length; i++) { h = (h * 33 + s.charCodeAt(i)) >>> 0; } return h % mod; }
-  function vnDist(u) { return 1 + hashN((u && u.id) || 'x', 18); }
   function toast(msg) {
     var t = document.getElementById('cmVnToast');
     if (!t) { t = document.createElement('div'); t.id = 'cmVnToast'; document.body.appendChild(t); }
@@ -435,7 +454,7 @@
           + '<div class="ln">' + X(bio || '還沒寫自我介紹，先從打招呼開始吧！') + '</div>';
       case 1:
         return head
-          + '<div class="ln">📍 ' + X(u.city || '台中') + ' · 約 ' + vnDist(u) + ' 公里遠</div>'
+          + '<div class="ln">' + vnDistanceText(u) + '</div>'
           + '<div class="ln">💞 ' + X(u.looking_for || u.dating_expect || '認識新朋友') + '</div>'
           + (u.profession ? '<div class="ln">💼 ' + X(u.profession) + '</div>' : '');
       case 2: {
@@ -955,7 +974,7 @@
     html += '<div class="vn-mod"><h3>❝ 關於我<span class="more">…</span></h3><p>' + X(bio) + '</p>'
       + '<button class="vn-reply" data-topic="' + X('你的自我介紹讓我印象深刻，想多認識你一點！') + '">↩ 回覆</button></div>';
     html += '<div class="vn-mod"><h3>ℹ️ 基本資料<span class="more">…</span></h3>'
-      + '<div class="vn-row">📍 ' + X(u.city || '台中') + ' · 約 ' + vnDist(u) + ' 公里遠</div>'
+      + '<div class="vn-row">' + vnDistanceText(u) + '</div>'
       + (u.profession ? '<div class="vn-row">💼 ' + X(u.profession) + '</div>' : '')
       + (u.birth_year ? '<div class="vn-row">🎂 ' + X(new Date().getFullYear() - Number(u.birth_year)) + ' 歲</div>' : '')
       + '<div class="vn-row">🛡️ ' + (u.verified ? '✅ 已通過前鏡頭手勢自拍藍勾勾' : '⚠️ 尚未完成藍勾勾認證') + '</div>' +

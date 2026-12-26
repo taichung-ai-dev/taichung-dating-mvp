@@ -620,6 +620,18 @@ function circleLabel(code){
 }
 function avatarOf(u){ return (u&&u.avatar_url) || ('https://api.dicebear.com/7.x/notionists/svg?seed='+encodeURIComponent((u&&u.id)||(u&&u.nickname)||'User')); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function vnCityLabel(city){ var s=String(city||'').trim(); if(!s) return ''; if(/[市縣區]/.test(s)) return s; return s+'市'; }
+function vnDistanceTag(userCity, targetCity){
+  var target=String(targetCity||'').trim(); if(!target) return '📍 同圈同城';
+  var label=vnCityLabel(target); var from=String(userCity||'').trim();
+  if(!from) return '📍 '+label;
+  var d=null;
+  try{ if(window.CMFilter && window.CMFilter.distance) d=window.CMFilter.distance(from,target); }catch(e){}
+  if(d===null||d===undefined||!isFinite(d)) return '📍 '+label;
+  if(d<1) return '📍 '+label+' · 同城約 5 公里內';
+  return '📍 '+label+' · 約 '+Math.round(d)+' 公里遠';
+}
+
 function photosOf(u){ const a=Array.isArray(u&&u.photo_gallery)?u.photo_gallery.filter(x=>typeof x==='string'&&x):[]; return a.length?a.slice(0,6):[avatarOf(u)]; }
 
   /* ===== 圖片預載/破圖防退：.swipe-photo 與 .vn-next 都不允許瀏覽器破圖 icon ===== */
@@ -1421,10 +1433,9 @@ function renderDrawer(){
     document.getElementById('drawerBio').textContent=u.bio||u.self_intro||u.introduction||'這個會員還沒寫自我介紹，來主動打招呼吧！';
     /* 基本資訊：膠囊標籤流 */
     const verifiedText=u.verified?'✅ 已通過真人驗證':'⚠️ 尚未完成真人驗證';
-    const distKm=3+Math.floor(Math.random()*18);
+    const meCity=(window.currentProfile&&window.currentProfile.city)||'';
     const tags=[
-        {ico:'📍',text:u.city||'同圈同城'},
-        {ico:'📏',text:'約 '+distKm+' km（模糊顯示）'},
+        {ico:'📍',text:vnDistanceTag(meCity,u.city)},
         {ico:'🛡️',text:verifiedText},
         {ico:'🎂',text:u.birth_year?(2026-u.birth_year)+' 歲':''},
         {ico:'⚥',text:u.gender||''},
@@ -1763,7 +1774,7 @@ if ('serviceWorker' in navigator) {
     <script src="onboarding_v2.js?v=20261206_1"></script>
   <script src="settings_guard_v2.js?v=20261205_1"></script>
   <script src="moments_wall_v2.js?v=20261215_2"></script>
-  <script src="vnext_v2.js?v=20261225_5"></script>
+  <script src="vnext_v2.js?v=20261226_1"></script>
     <script src="cold_start_icebreaker.js?v=20261225_5"></script>
   <script src="./pwa_install.js?v=20261224_1"></script>
     <script defer src="./ux_polish_badge.js?v=20261225_2"></script>
