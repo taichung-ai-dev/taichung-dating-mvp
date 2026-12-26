@@ -423,8 +423,10 @@ function testStatic() {
   includes(index, 'cold_start_icebreaker.js?v=20261225_5', 'index 載入外掛且版號 20261225_5');
   includes(index, 'vnext_v2.js?v=20261226_4', 'index 載入 vnext_v2 20261226_4');
   includes(index, 'pwa_install.js?v=20261224_1', 'index 仍載入 pwa_install');
-  ok(index.indexOf('cold_start_icebreaker.js?v=20261225_5') > index.indexOf('vnext_v2.js?v=20261226_4'), '掛載位置在 vnext 之後');
-  ok(index.indexOf('cold_start_icebreaker.js?v=20261225_5') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
+    includes(index, 'sensory_context.js?v=20261226_1', 'index 載入感官/時鐘外掛且版號 20261226_1');
+    ok(index.indexOf('cold_start_icebreaker.js?v=20261225_5') > index.indexOf('vnext_v2.js?v=20261226_4'), '掛載位置在 vnext 之後');
+    ok(index.indexOf('cold_start_icebreaker.js?v=20261225_5') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
+    ok(index.indexOf('sensory_context.js?v=20261226_1') > index.indexOf('meetup_pulse_realtime.js?v=20261225_2'), '掛載位置在 meetup 之後');
   notIncludes(index, '已滑完所有候選', 'index 無舊空卡文案');
   notIncludes(index, 'onclick="loadSwipeDeck()"', 'index 無舊重新載入 onclick');
 
@@ -464,7 +466,9 @@ function testStatic() {
 
   includes(ci, 'cold_start_icebreaker.js', 'CI 檔案清單含外掛');
   includes(ci, 'cold_start_icebreaker.js?v=20261225_5', 'CI 含外掛版號');
-  includes(ci, 'circle-match-v16', 'CI 含 sw v16');
+  includes(ci, 'sensory_context.js', 'CI 檔案清單含感官/時鐘外掛');
+  includes(ci, 'sensory_context.js?v=20261226_1', 'CI 含感官/時鐘外掛版號');
+  includes(ci, 'circle-match-v17', 'CI 含 sw v17');
   includes(ci, '⑭ 空牌堆單一居中卡', 'CI 含空牌堆靜態檢查');
   includes(ci, '🔄 重新整理推薦名單', 'CI 含新重新整理文案');
   includes(ci, 'ng cold_start_icebreaker.js \'🔄 重新載入\'', 'CI 禁止舊重新載入');

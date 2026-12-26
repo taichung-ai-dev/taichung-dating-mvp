@@ -35,7 +35,7 @@ jobs:
         run: |
           fail=0
           for f in index.html manifest.json sw.js pwa_install.js assets/pwa-icon-192.png assets/pwa-icon-512.png \
-                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js meetup_pulse_realtime.js; do
+                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js; do
             if [ -f "$f" ]; then
               echo "  ✅ $f（$(stat -c%s "$f") bytes）"
             else
@@ -60,7 +60,7 @@ jobs:
         run: |
           set -e
           fail=0
-          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js meetup_pulse_realtime.js sw.js pwa_install.js; do
+          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js sw.js pwa_install.js; do
             if node --check "$f" 2> /tmp/err.txt; then
               echo "  ✅ node --check OK   $f"
             else
@@ -71,7 +71,7 @@ jobs:
           echo "---- 掃描其餘 .js（若有）----"
           while IFS= read -r f; do
             case "$f" in
-              ./onboarding_v2.js|./settings_guard_v2.js|./moments_wall_v2.js|./vnext_v2.js|./cold_start_icebreaker.js|./ux_polish_badge.js|./meetup_pulse_realtime.js|./sw.js|./pwa_install.js) continue ;;
+              ./onboarding_v2.js|./settings_guard_v2.js|./moments_wall_v2.js|./vnext_v2.js|./cold_start_icebreaker.js|./ux_polish_badge.js|./meetup_pulse_realtime.js|./sensory_context.js|./sw.js|./pwa_install.js) continue ;;
             esac
             if node --check "$f" 2> /tmp/err2.txt; then
               echo "  ✅ $f"
@@ -103,7 +103,7 @@ jobs:
       - name: ⑤ index.html 關鍵外掛載入檢查（版本號格式）
         run: |
           fail=0
-          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js meetup_pulse_realtime.js pwa_install.js; do
+          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js pwa_install.js; do
             if grep -q "$f" index.html; then
               echo "  ✅ index.html 有載入 $f → $(grep -o "$f?v=[0-9A-Za-z_]*" index.html | head -1)"
             else
@@ -130,6 +130,11 @@ jobs:
             echo "  ✅ meetup_pulse_realtime.js?v=20261225_2 版本號正確"
           else
             echo "::error::index.html 缺少 meetup_pulse_realtime.js?v=20261225_2"; fail=1
+          fi
+          if grep -q "sensory_context.js?v=20261226_1" index.html; then
+            echo "  ✅ sensory_context.js?v=20261226_1 版本號正確"
+          else
+            echo "::error::index.html 缺少 sensory_context.js?v=20261226_1"; fail=1
           fi
           exit ${fail}
 
@@ -340,7 +345,7 @@ jobs:
           g vnext_v2.js "#profileDrawer .drawer-actions{position:static!important" "操作列靜態置底"
 
           echo "---- (10) sw.js 快取版本必須 >= v4（vNext 上線破快取） ----"
-          if grep -q "circle-match-v16" sw.js; then
+          if grep -q "circle-match-v17" sw.js; then
             echo "  ✅ sw.js 快取版本已遞增（$(grep -o "circle-match-v[0-9]*" sw.js | head -1)）"
           else
             echo "::error::sw.js 快取版本未遞增（仍為 v3 或更舊）— 手機 PWA 將咬住舊檔"; fail=1
@@ -417,16 +422,24 @@ jobs:
           fi
 
           echo "---- (9) 版本遞增 ----"
-          if grep -q "circle-match-v16" sw.js; then
+          if grep -q "circle-match-v17" sw.js; then
             echo "  ✅ sw.js = $(grep -o 'circle-match-v[0-9]*' sw.js | head -1)"
           else
-            echo "::error::sw.js 未遞增至 v16+"; fail=1
+            echo "::error::sw.js 未遞增至 v17+"; fail=1
           fi
           g index.html "vnext_v2.js?v=20261226_4" "外掛版號 20261226_4"
           g index.html "pwa_install.js?v=20261224_1" "PWA 安裝外掛版號 20261224_1"
           g index.html "cold_start_icebreaker.js?v=20261225_5" "冷啟動/破冰外掛版號 20261225_5"
           g index.html "ux_polish_badge.js?v=20261225_2" "UI polish 外掛版號 20261225_2"
           g index.html "meetup_pulse_realtime.js?v=20261225_2" "meetup 即時/安全確認外掛版號 20261225_2"
+          g index.html "sensory_context.js?v=20261226_1" "感官/時鐘外掛版號 20261226_1"
+          g sensory_context.js "function cbHaptic" "cbHaptic 工具"
+          g sensory_context.js "'vibrate' in navigator" "vibrate 功能檢測"
+          g sensory_context.js "cbHaptic(12)" "12ms 輕觸"
+          g sensory_context.js "[14, 30, 18]" "確認雙脈衝"
+          g sensory_context.js "data-circadian" "日夜情境屬性"
+          g sensory_context.js "data-weekend" "週末情境屬性"
+          g sensory_context.js "cbSensoryCapsule" "情境膠囊"
 
           exit ${fail}
 
@@ -479,7 +492,7 @@ jobs:
 
           echo "---- (7) sw.js / 版本 ----"
           g sw.js "fetch(req, { cache: 'no-store' })" 'HTML/JS fetch no-store'
-          g sw.js "const CACHE = 'circle-match-v16'" 'sw.js CACHE v16'
+          g sw.js "const CACHE = 'circle-match-v17'" 'sw.js CACHE v17'
           g index.html 'vnext_v2.js?v=20261226_4' 'vnext 版號 20261226_4'
           g vnext_v2.js 'function vnDistanceText' 'vnext 真實距離函式'
           g vnext_v2.js 'cmDistanceKm' 'vnext 使用 Haversine'
