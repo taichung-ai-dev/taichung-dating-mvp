@@ -65,6 +65,7 @@ body{display:flex;justify-content:center;}
 #swipeCard .cm-empty-hint-btn{display:block;width:100%;padding:10px 12px;border-radius:999px;border:1px solid rgba(251,191,36,.35);background:rgba(251,191,36,.10);color:#fde68a;font-size:.76rem;font-weight:800;line-height:1.45;cursor:pointer;font-family:inherit;text-align:center;}
 #swipeCard .cm-empty-status{font-size:.72rem;line-height:1.5;color:#9ca3af;}
 .swipe-photo{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;}
+#swipeCard img{width:100%;height:100%;object-fit:cover;object-position:center 20% !important;}
 .swipe-card{touch-action:pan-y;}
 .progress{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:4px;z-index:6;}
 .seg{flex:1;height:4px;border-radius:3px;background:rgba(255,255,255,.35);}
@@ -106,7 +107,7 @@ body{display:flex;justify-content:center;}
 .drawer::-webkit-scrollbar{display:none;}
 .drawer-hero{position:relative;height:46vh;border-radius:18px;overflow:hidden;touch-action:pan-y;}
 .drawer-hero img{pointer-events:none;}
-.drawer-hero img{width:100%;height:100%;object-fit:cover;}
+.drawer-hero img{width:100%;height:100%;object-fit:cover;object-position:center 20% !important;}
 .drawer-back{position:absolute;top:12px;left:12px;z-index:12;display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(255,255,255,.3);background:rgba(11,12,16,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;border-radius:999px;padding:7px 13px;font-size:.8rem;font-weight:700;cursor:pointer;font-family:inherit;}
 .drawer-count{position:absolute;top:15px;right:12px;z-index:12;background:rgba(11,12,16,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.22);color:#e5e7eb;border-radius:999px;padding:5px 11px;font-size:.72rem;font-weight:700;font-variant-numeric:tabular-nums;}
 .mod{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;}
@@ -1432,11 +1433,9 @@ function renderDrawer(){
     document.getElementById('drawerSeek').textContent='希望遇見同圈層、作息相近、願意線下喝杯咖啡聊聊的對象。所屬圈層：'+circleLabel(u.home_circle)+'。';
     document.getElementById('drawerBio').textContent=u.bio||u.self_intro||u.introduction||'這個會員還沒寫自我介紹，來主動打招呼吧！';
     /* 基本資訊：膠囊標籤流 */
-    const verifiedText=u.verified?'✅ 已通過真人驗證':'⚠️ 尚未完成真人驗證';
     const meCity=(window.currentProfile&&window.currentProfile.city)||'';
     const tags=[
         {ico:'📍',text:vnDistanceTag(meCity,u.city)},
-        {ico:'🛡️',text:verifiedText},
         {ico:'🎂',text:u.birth_year?(2026-u.birth_year)+' 歲':''},
         {ico:'⚥',text:u.gender||''},
         {ico:'🎓',text:u.education||''},
@@ -1774,7 +1773,7 @@ if ('serviceWorker' in navigator) {
     <script src="onboarding_v2.js?v=20261206_1"></script>
   <script src="settings_guard_v2.js?v=20261205_1"></script>
   <script src="moments_wall_v2.js?v=20261215_2"></script>
-  <script src="vnext_v2.js?v=20261226_1"></script>
+  <script src="vnext_v2.js?v=20261226_2"></script>
     <script src="cold_start_icebreaker.js?v=20261225_5"></script>
   <script src="./pwa_install.js?v=20261224_1"></script>
     <script defer src="./ux_polish_badge.js?v=20261225_2"></script>

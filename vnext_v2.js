@@ -1033,32 +1033,31 @@
     if (u.smoking) life.push('🚬 ' + u.smoking);
     var q = '同在「' + cName(ci) + '」的你，最近一次讓你眼睛一亮的事是什麼？';
     var html = '';
-    html += '<div class="vn-mod hi"><h3>🧭 共同生活圈層<span class="more">…</span></h3>'
-      + '<div class="big">' + X(cName(ci)) + '</div>'
-      + '<p>' + (same ? '你們同在這個圈層 — 這是 Tinder／Bumble 沒有的破冰素材：作息相近、更容易聊得起來。'
-        : '對方在「' + X(cName(ci)) + '」，也是認識不同生活節奏的好機會。') + '</p>'
-      + '<button class="vn-reply" data-topic="' + X('我也在「' + cName(ci) + '」！想請教你平常同圈都在做些什麼？') + '">↩ 回覆圈層</button></div>';
     html += '<div class="vn-mod"><h3>❝ 關於我<span class="more">…</span></h3><p>' + X(bio) + '</p>'
       + '<button class="vn-reply" data-topic="' + X('你的自我介紹讓我印象深刻，想多認識你一點！') + '">↩ 回覆</button></div>';
     html += '<div class="vn-mod"><h3>ℹ️ 基本資料<span class="more">…</span></h3>'
       + '<div class="vn-row">' + vnDistanceText(u) + '</div>'
       + (u.profession ? '<div class="vn-row">💼 ' + X(u.profession) + '</div>' : '')
       + (u.birth_year ? '<div class="vn-row">🎂 ' + X(new Date().getFullYear() - Number(u.birth_year)) + ' 歲</div>' : '')
-      + '<div class="vn-row">🛡️ ' + (u.verified ? '✅ 已通過前鏡頭手勢自拍藍勾勾' : '⚠️ 尚未完成藍勾勾認證') + '</div>' +
-      '<button class="vn-reply" data-topic="' + X('想多了解你的日常～你都住在哪一區呢？') + '">↩ 回覆</button></div>';
+      + '<button class="vn-reply" data-topic="' + X('想多了解你的日常～你都住在哪一區呢？') + '">↩ 回覆</button></div>';
     html += '<div class="vn-mod"><h3>🎯 興趣標籤<span class="more">…</span></h3><div class="vn-tags" style="filter:none">'
       + (tags.length ? tags.map(function (t) { return '<span>' + X(t) + '</span>'; }).join('') : '<span>☕ 咖啡</span><span>🎧 音樂</span>')
       + '</div><button class="vn-reply" data-topic="' + X('看到你的興趣標籤，我們好像有共同喜好，想聊聊！') + '">↩ 回覆</button></div>';
     html += '<div class="vn-mod"><h3>📋 生活方式<span class="more">…</span></h3><div class="vn-tags" style="filter:none">'
       + (life.length ? life.map(function (t) { return '<span>' + X(t) + '</span>'; }).join('') : '<span>🌙 作息規律</span><span>🚶 喜歡散步</span>')
       + '</div><button class="vn-reply" data-topic="' + X('你們的作息好像很接近，想問你平常都幾點睡？') + '">↩ 回覆</button></div>';
+    html += '<div class="vn-mod hi"><h3>🧭 共同生活圈層<span class="more">…</span></h3>'
+      + '<div class="big">' + X(cName(ci)) + '</div>'
+      + '<p>' + (same ? '你們同在這個圈層 — 這是 Tinder／Bumble 沒有的破冰素材：作息相近、更容易聊得起來。'
+        : '對方在「' + X(cName(ci)) + '」，也是認識不同生活節奏的好機會。') + '</p>'
+      + '<button class="vn-reply" data-topic="' + X('我也在「' + cName(ci) + '」！想請教你平常同圈都在做些什麼？') + '">↩ 回覆圈層</button></div>';
     html += '<div class="vn-mod"><h3>💬 圈層破冰問答<span class="more">…</span></h3><div class="big">' + X(q) + '</div>'
       + '<button class="vn-reply" data-topic="' + X(q) + '">💬 小紙條</button></div>';
     html += '<div class="vn-safe">'
       + '<button id="vnReportBtn">🚩 檢舉不當行為</button>'
       + '<button id="vnBlockBtn" class="blk">🚫 封鎖此用戶</button></div>';
     html += '<div style="text-align:center;color:#6b7280;font-size:.7rem;margin-top:12px;line-height:1.6">'
-      + '純面交、零金流。任何要求先匯款、投資穩賺、假賣貨便的都是詐騙，請立即檢舉。</div>';
+      + '純面交、零金流。任何要求先匯款、投資穩賺、假賣貨便的都是詐騙，請立即檢舉。</div>'
     return html;
   }
 

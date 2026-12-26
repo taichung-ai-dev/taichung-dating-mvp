@@ -456,6 +456,38 @@ async function main() {
   check('⑬ ⭐（收藏）後對象立即移出滑卡池', starRemoved.before === 2 && starRemoved.after === 1 && starRemoved.ids.join() === 's2',
     JSON.stringify(starRemoved));
 
+  await evaluate(`openPartnerProfileFromChat()`); await sleep(700);
+  const profile = await J(`(function(){
+    var d=document.getElementById('profileDrawer');
+    var headings=[].map.call(d.querySelectorAll('.vn-sections .vn-mod h3'), function(h){
+      return h.textContent.trim().replace(/…$/,'');
+    });
+    var safe=d.querySelectorAll('.vn-safe button').length;
+    var hero=document.getElementById('drawerHeroImg');
+    var hs=getComputedStyle(hero);
+    var imgs=[].map.call(document.querySelectorAll('#swipeCard img'), function(img){
+      var cs=getComputedStyle(img);
+      return { tag:(img.className||img.tagName), of:cs.objectFit, op:cs.objectPosition };
+    });
+    return JSON.stringify({
+      headings: headings,
+      safe: safe,
+      heroOf: hs.objectFit,
+      heroPos: hs.objectPosition,
+      imgs: imgs,
+      blueTick: d.innerHTML.indexOf('藍勾勾')>-1 || d.innerHTML.indexOf('尚未完成')>-1 || d.innerHTML.indexOf('已通過')>-1
+    });
+  })()`);
+  const expected = ['❝ 關於我','ℹ️ 基本資料','🎯 興趣標籤','📋 生活方式','🧭 共同生活圈層','💬 圈層破冰問答'];
+  check('⑮ 檔案頁標準順序：關於我→基本資料→興趣→生活→共同圈層→破冰問答＋安全區',
+    JSON.stringify(profile.headings)===JSON.stringify(expected) && profile.safe===2, JSON.stringify(profile.headings));
+  check('⑮ 詳情大圖/首頁卡圖：object-fit cover + object-position center 20%',
+    profile.heroOf==='cover' && String(profile.heroPos).split(' ').join('')==='50%20%' &&
+    profile.imgs.length>0 && profile.imgs.every(x=>x.of==='cover' && String(x.op).split(' ').join('')==='50%20%'),
+    JSON.stringify({hero:[profile.heroOf,profile.heroPos], imgs:profile.imgs}));
+  check('⑮ 檔案頁無任何藍勾勾/真人認證提示', profile.blueTick===false, 'blueTick='+profile.blueTick);
+  await evaluate(`closeProfileDrawer()`); await sleep(300);
+
   /* ---------- ⑭ Console 錯誤 ---------- */
   const errs = await J(`(function(){
     var NOISE=/realtime|websocket|WebSocket|ERR_|Failed to fetch|NetworkError|net::|favicon|manifest|service ?worker|sw\\.js/i;

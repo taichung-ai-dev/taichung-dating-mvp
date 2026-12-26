@@ -340,7 +340,7 @@ jobs:
           g vnext_v2.js "#profileDrawer .drawer-actions{position:static!important" "操作列靜態置底"
 
           echo "---- (10) sw.js 快取版本必須 >= v4（vNext 上線破快取） ----"
-          if grep -q "circle-match-v13" sw.js; then
+          if grep -q "circle-match-v14" sw.js; then
             echo "  ✅ sw.js 快取版本已遞增（$(grep -o "circle-match-v[0-9]*" sw.js | head -1)）"
           else
             echo "::error::sw.js 快取版本未遞增（仍為 v3 或更舊）— 手機 PWA 將咬住舊檔"; fail=1
@@ -417,12 +417,12 @@ jobs:
           fi
 
           echo "---- (9) 版本遞增 ----"
-          if grep -q "circle-match-v13" sw.js; then
+          if grep -q "circle-match-v14" sw.js; then
             echo "  ✅ sw.js = $(grep -o 'circle-match-v[0-9]*' sw.js | head -1)"
           else
             echo "::error::sw.js 未遞增至 v6+"; fail=1
           fi
-          g index.html "vnext_v2.js?v=20261226_1" "外掛版號 20261226_1"
+          g index.html "vnext_v2.js?v=20261226_2" "外掛版號 20261226_2"
           g index.html "pwa_install.js?v=20261224_1" "PWA 安裝外掛版號 20261224_1"
           g index.html "cold_start_icebreaker.js?v=20261225_5" "冷啟動/破冰外掛版號 20261225_5"
           g index.html "ux_polish_badge.js?v=20261225_2" "UI polish 外掛版號 20261225_2"
@@ -479,8 +479,8 @@ jobs:
 
           echo "---- (7) sw.js / 版本 ----"
           g sw.js "fetch(req, { cache: 'no-store' })" 'HTML/JS fetch no-store'
-          g sw.js "const CACHE = 'circle-match-v13'" 'sw.js CACHE v13'
-          g index.html 'vnext_v2.js?v=20261226_1' 'vnext 版號 20261226_1'
+          g sw.js "const CACHE = 'circle-match-v14'" 'sw.js CACHE v14'
+          g index.html 'vnext_v2.js?v=20261226_2' 'vnext 版號 20261226_2'
           g vnext_v2.js 'function vnDistanceText' 'vnext 真實距離函式'
           g vnext_v2.js 'cmDistanceKm' 'vnext 使用 Haversine'
           g vnext_v2.js '同城約 5 公里內' 'vnext 同城文案'
@@ -489,6 +489,11 @@ jobs:
           g index.html 'function vnDistanceTag' 'index 真實距離函式'
           g index.html '同城約 5 公里內' 'index 同城文案'
           ng index.html 'const distKm=3+Math.floor(Math.random()*18)' 'index 移除假距離'
+          g index.html "#swipeCard img{width:100%;height:100%;object-fit:cover;object-position:center 20% !important;}" "swipe card 黃金構圖"
+          g index.html ".drawer-hero img{width:100%;height:100%;object-fit:cover;object-position:center 20% !important;}" "drawer hero 黃金構圖"
+          ng index.html "⚠️ 尚未完成真人驗證" "index 移除真人驗證提示"
+          ng vnext_v2.js "尚未完成藍勾勾認證" "vnext 移除藍勾勾認證"
+          ng vnext_v2.js "已通過前鏡頭手勢自拍藍勾勾" "vnext 移除藍勾勾徽章"
 
           echo "---- (8) vnext 啟動必須到達 boot（防 early return 斷線） ----"
           g vnext_v2.js "if (window.__vnBooted) return;" 'boot 具冪等防重入'
