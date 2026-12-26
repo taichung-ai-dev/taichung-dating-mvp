@@ -39,7 +39,7 @@ body{display:flex;justify-content:center;}
 .tab-dot{position:absolute;top:-4px;right:8px;background:#ef4444;color:#fff;font-size:.6rem;font-weight:800;border-radius:999px;min-width:17px;height:17px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
 .swipe-wrap{display:flex;flex-direction:column;align-items:center;}
 .swipe-card{position:relative;width:100%;height:72vh;max-height:620px;min-height:440px;border-radius:20px;overflow:hidden;background:#1a1c24;box-shadow:0 16px 40px rgba(0,0,0,.5);}
-#swipeCard{height:calc(100dvh - 250px);max-height:580px;min-height:340px;}
+#swipeCard{height:calc(100dvh - 310px);max-height:540px;min-height:300px;}
 /* ★ 空牌堆單一居中狀態卡（cold_start_icebreaker.js 接管；index 提供底版樣式）
    - 絕不出現舊版空卡；只保留一張卡、一組按鈕、僅一個「重新整理」小連結。 */
 #swipeCard .cm-empty-card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px;text-align:center;overflow:hidden;background:radial-gradient(120% 90% at 18% 8%,rgba(56,189,248,.20),transparent 62%),linear-gradient(145deg,#11141f,#07080d);}
@@ -1300,7 +1300,10 @@ function renderSwipeCard(){
             <div class="overlay"><h2>${esc(u.nickname||'')}</h2><span class="chip chip-circle">${circleLabel(u.home_circle)}</span>
             <div class="intro-pv">${esc(intro)}</div></div>
             <button class="expand-btn" onclick="openProfileDrawerById('${u.id}')">⬆️</button>`;
-        vnWireSwipePhoto(u,photo);
+                    /* 防呆：卡片右下只保留一顆開啟詳情的 ↑；若任何版本殘留第二顆，移除。 */
+                            var exps=box.querySelectorAll('.expand-btn');
+                            for(var ei=1;ei<exps.length;ei++) exps[ei].remove();
+                            vnWireSwipePhoto(u,photo);
     }
     function swipePhotoNav(dir){
         const u=swipeDeck[swipeIndex];
@@ -1782,6 +1785,6 @@ if ('serviceWorker' in navigator) {
   <script src="./pwa_install.js?v=20261224_1"></script>
     <script defer src="./ux_polish_badge.js?v=20261225_2"></script>
     <script defer src="./meetup_pulse_realtime.js?v=20261225_2"></script>
-    <script defer src="./sensory_context.js?v=20261226_1"></script>
+    <script defer src="./sensory_context.js?v=20261226_2"></script>
   </body>
 </html>

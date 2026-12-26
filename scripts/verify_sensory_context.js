@@ -157,12 +157,14 @@ async function main() {
       return {
         circadian: document.documentElement.getAttribute('data-circadian'),
         weekend: document.documentElement.getAttribute('data-weekend'),
-        main: el ? (el.querySelector('.cb-sensory-main') || {}).textContent : '',
-        spot: el ? (el.querySelector('.cb-sensory-spot') || {}).textContent : '',
+        text: el ? el.textContent : '',
+        main: el ? (el.querySelector('.cb-sensory-text') || {}).textContent : '',
         top: r ? Math.round(r.top) : null,
         left: r ? Math.round(r.left) : null,
         width: r ? Math.round(r.width) : null,
         height: r ? Math.round(r.height) : null,
+        cssHeight: cs ? cs.height : null,
+        children: el ? [...el.childNodes].map(n => n.nodeName + ':' + n.textContent.slice(0, 40)) : [],
         position: cs ? cs.position : '',
         capsuleCount: document.querySelectorAll('#cbSensoryCapsule').length
       };
@@ -170,21 +172,22 @@ async function main() {
     check('③ ' + label + '：data-circadian=' + expCtx + ' / data-weekend=' + expWeekend,
       s.circadian === expCtx && s.weekend === expWeekend,
       JSON.stringify({ circadian: s.circadian, weekend: s.weekend }));
-    check('④ ' + label + '：情境膠囊主文案', s.main === expMain,
-      JSON.stringify({ main: s.main }));
-    check('④ ' + label + '：今日靈感 + 版面/唯一性',
-      !!s.spot && s.capsuleCount === 1 && s.width > 0 && s.height > 0 && s.top !== null && s.position === 'sticky',
-      JSON.stringify({ spot: s.spot, top: s.top, width: s.width, height: s.height, position: s.position, count: s.capsuleCount }));
+    check('④ ' + label + '：情境膠囊主文案', s.text.indexOf(expMain) === 0,
+      JSON.stringify({ text: s.text.slice(0, 220) }));
+    check('④ ' + label + '：單行 28px、唯一子節點、今日靈感 + 版面/唯一性',
+      s.text.indexOf('今日靈感：') > 0 && s.children.length === 1 &&
+      s.height >= 28 && s.height <= 32 && s.capsuleCount === 1 && s.width > 0 && s.height > 0 && s.top !== null && s.position === 'sticky',
+      JSON.stringify({ text: s.text.slice(0, 220), height: s.height, cssHeight: s.cssHeight, children: s.children.length, count: s.capsuleCount, position: s.position }));
   }
 
   await scenario('週六 21:50 微醺夜色', 2026, 11, 26, 21, 50, 'evening', '1',
-    '✨ 週六微醺夜色 · 適合聊聊週末去處與夜貓靈感');
+    '✨ 週六微醺夜色 · 適合週末夜貓');
   await scenario('週日 23:30 深夜靜謐', 2026, 11, 27, 23, 30, 'night', '1',
-    '🌙 深夜靜謐時光 · 給還沒睡的同頻靈魂');
+    '🌙 深夜星夜 · 給還沒睡的同頻靈魂');
   await scenario('週一 09:15 晨光活力', 2026, 11, 28, 9, 15, 'morning', '0',
-    '☀️ 晨光活力 · 適合一日之初的探索與任務');
+    '☀️ 晨光活力 · 適合一日之初探索');
   await scenario('週五 18:30 週末微暖', 2026, 11, 25, 18, 30, 'evening', '1',
-    '✨ 週五微醺夜色 · 適合聊聊週末去處與夜貓靈感');
+    '✨ 週五微醺夜色 · 適合週末夜貓');
 
   /* restore real clock */
   await evaluate(`(function(){ if (window.__RealDate) window.Date = window.__RealDate; window.cbSensoryRefresh && window.cbSensoryRefresh(); })()`);
@@ -291,6 +294,75 @@ async function main() {
   check('⑥ 單一膠囊/單一 style 且無殘留錯誤',
     dup.capsules === 1 && dup.styles === 1 && dup.errors.length === 0,
     JSON.stringify({ capsules: dup.capsules, styles: dup.styles, errors: dup.errors }));
+
+  /* ---- 360×800 / 390×844 首頁真實視口：膠囊 28px、四鈕完整落在 tabbar 上方 ---- */
+  async function mobileScenario(w, h, label) {
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true });
+    await evaluate(`(function(){
+      const RealDate = window.__RealDate || Date;
+      window.__RealDate = RealDate;
+      const fake = new RealDate(2026, 11, 26, 21, 50, 0);
+      function FakeDate(...args) { if (args.length === 0) return new RealDate(fake.getTime()); return new RealDate(...args); }
+      FakeDate.prototype = RealDate.prototype;
+      FakeDate.now = function(){ return fake.getTime(); };
+      window.Date = FakeDate;
+      window.cbSensoryRefresh && window.cbSensoryRefresh();
+      if (typeof window.switchSection === 'function') window.switchSection('swipe');
+      var g = document.getElementById('guestView'); if (g) g.classList.add('hidden');
+      var t = document.getElementById('tabbar'); if (t) t.classList.remove('hidden');
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      var u = { id:'qa_mobile_01', nickname:'QA 深夜', home_circle:'NIGHT_OWL', bio:'測試卡片',
+        photo_gallery:['data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="160"><rect width="120" height="160" fill="#1d2b3a"/><text x="60" y="80" font-size="20" fill="#fff" text-anchor="middle">QA</text></svg>')] };
+      swipeDeck = [u]; swipeIndex = 0; carouselIndex = 0;
+      if (typeof window.renderSwipeCard === 'function') window.renderSwipeCard();
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      return true;
+    })()`);
+    await sleep(900);
+    const d = await J(`(function(){
+      const rect = sel => { const el=document.querySelector(sel); if(!el) return null; const r=el.getBoundingClientRect(); return {x:+r.x.toFixed(1),y:+r.y.toFixed(1),w:+r.width.toFixed(1),h:+r.height.toFixed(1),top:+r.top.toFixed(1),bottom:+r.bottom.toFixed(1)}; };
+      const cap=document.querySelector('.cb-sensory-capsule');
+      const card=document.querySelector('#swipeCard');
+      const row=document.querySelector('#screenSwipe .act-row');
+      const tab=document.querySelector('#tabbar');
+      const exps=card ? [...card.querySelectorAll('.expand-btn')] : [];
+      const buttons=row ? [...row.querySelectorAll('.vn-btn,.circbtn')].map(b=>{const r=b.getBoundingClientRect(); return {cls:b.className, text:b.textContent.trim(), top:+r.top.toFixed(1), bottom:+r.bottom.toFixed(1), h:+r.height.toFixed(1)};}) : [];
+      const cs=cap ? getComputedStyle(cap) : null;
+      return {
+        inner:{w:innerWidth,h:innerHeight},
+        capsule: cap ? {rect:rect('.cb-sensory-capsule'), cssHeight:cs.height, text:cap.textContent.trim(), children:cap.childNodes.length} : null,
+        card: rect('#swipeCard'),
+        actRow: rect('#screenSwipe .act-row'),
+        tabbar: rect('#tabbar'),
+        buttons,
+        expandCount: exps.length,
+        errors: window.__errs.slice(-5)
+      };
+    })()`);
+    const fail = [];
+    if (!d.capsule) fail.push('no capsule');
+    else {
+      const ch = Number(String(d.capsule.cssHeight).replace('px',''));
+      if (!(ch >= 28 && ch <= 32)) fail.push('capsule height ' + ch + ' not 28–32');
+      if (d.capsule.children !== 1) fail.push('capsule childNodes ' + d.capsule.children);
+      if (d.capsule.text.indexOf('今日靈感：') < 0) fail.push('capsule missing spotlight');
+    }
+    if (!d.card) fail.push('no #swipeCard');
+    if (!d.actRow) fail.push('no .act-row');
+    if (!d.tabbar || d.tabbar.w === 0) fail.push('tabbar not visible');
+    if (d.buttons.length !== 4) fail.push('expected 4 act buttons, got ' + d.buttons.length);
+    if (d.tabbar && d.tabbar.top > 0) {
+      for (const b of d.buttons) if (!(b.bottom < d.tabbar.top - 8)) fail.push('button clipped/overlap: ' + b.cls + ' bottom ' + b.bottom + ' tabbarTop ' + d.tabbar.top);
+    }
+    if (d.card && d.actRow && d.card.bottom > d.actRow.top) fail.push('card overlaps act row');
+    if (d.expandCount !== 1) fail.push('expand-btn count ' + d.expandCount);
+    if (d.errors.length) fail.push('page errors: ' + d.errors.join(' | '));
+    check('⑦ ' + label + '（' + w + '×' + h + '）：膠囊 28px／4 鈕／8px gap／單一 ↑', fail.length === 0,
+      JSON.stringify({ capsule: d.capsule && {height:d.capsule.cssHeight, text:d.capsule.text.slice(0,80)}, card:d.card, actRow:d.actRow, tabbar:d.tabbar, buttons:d.buttons, expandCount:d.expandCount, errors:d.errors }));
+  }
+
+  await mobileScenario(360, 800, '360×800 夜間');
+  await mobileScenario(390, 844, '390×844 夜間');
 
   const failed = results.filter(r => !r.pass);
   console.log('\\n=== sensory_context verification ===');

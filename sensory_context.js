@@ -1,6 +1,7 @@
-/* sensory_context.js — v20261226_1
+/* sensory_context.js — v20261226_2
  * 12ms machine-haptic feedback + circadian/weekend context engine.
  * Independent IIFE, fail-soft, no Auth/OAuth changes, zero paid compute.
+ * v20261226_2: compact single-line capsule (28–32px) + height compensation for mobile.
  */
 (function () {
   'use strict';
@@ -92,16 +93,16 @@
       var day = d.getDay();
 
       if (ctx === 'night' && h >= 22) {
-        return '🌙 深夜靜謐時光 · 給還沒睡的同頻靈魂';
+        return '🌙 深夜星夜 · 給還沒睡的同頻靈魂';
       }
       if (ctx === 'evening' && isWeekend) {
         var wn = day === 5 ? '週五' : (day === 6 ? '週六' : '週日');
-        return '✨ ' + wn + '微醺夜色 · 適合聊聊週末去處與夜貓靈感';
+        return '✨ ' + wn + '微醺夜色 · 適合週末夜貓';
       }
       if (ctx === 'evening') return '🌃 微醺夜色 · 適合低調夜間話題';
       if (ctx === 'afternoon') return '🌤️ 午後漫遊 · 適合換話題與實地探新';
-      if (ctx === 'morning') return '☀️ 晨光活力 · 適合一日之初的探索與任務';
-      return '🌙 深夜靜謐時光 · 給還沒睡的同頻靈魂';
+      if (ctx === 'morning') return '☀️ 晨光活力 · 適合一日之初探索';
+      return '🌙 深夜星夜 · 給還沒睡的同頻靈魂';
     }
 
     function ensureCapsule() {
@@ -113,7 +114,7 @@
       el.className = 'cb-sensory-capsule';
       el.setAttribute('role', 'status');
       el.setAttribute('aria-live', 'polite');
-      el.innerHTML = '<span class="cb-sensory-main"></span><span class="cb-sensory-spot"></span>';
+      el.innerHTML = '<span class="cb-sensory-text"></span>';
 
       var anchors = [
         '#topbar', '.topbar', 'header', 'nav', '#cbCircleCapsule',
@@ -142,15 +143,14 @@
         'html[data-circadian="night"]{--cb-ambient:rgba(16,185,129,.20);}',
         'html[data-weekend="1"]{--cb-weekend:rgba(251,191,36,.20);}',
         'body::before{content:"";position:fixed;left:0;right:0;top:0;height:45vh;pointer-events:none;z-index:0;background:radial-gradient(120% 80% at 50% -10%,var(--cb-ambient),transparent 70%),radial-gradient(100% 60% at 85% 0%,var(--cb-weekend),transparent 70%);opacity:.5;transition:background 1.2s ease;}',
-        '.cb-sensory-capsule{position:sticky;top:8px;z-index:35;display:inline-flex;flex-direction:column;gap:1px;max-width:min(92vw,460px);margin:8px auto 0;padding:7px 12px;border-radius:999px;background:rgba(15,23,42,.82);color:#e2e8f0;border:1px solid rgba(148,163,184,.28);box-shadow:0 10px 28px rgba(0,0,0,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font:600 11px/1.35 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;}',
+        '.cb-sensory-capsule{position:sticky;top:8px;z-index:35;display:flex;align-items:center;width:max-content;max-width:calc(100vw - 16px);margin:7px auto 0;padding:0 8px;height:28px;min-height:28px;border-radius:999px;background:rgba(15,23,42,.86);color:#e2e8f0;border:1px solid rgba(148,163,184,.28);box-shadow:0 8px 22px rgba(0,0,0,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font:600 10px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;}',
         'html[data-circadian="morning"] .cb-sensory-capsule{border-color:rgba(125,211,252,.45);}',
         'html[data-circadian="afternoon"] .cb-sensory-capsule{border-color:rgba(52,211,153,.40);}',
         'html[data-circadian="evening"] .cb-sensory-capsule{border-color:rgba(167,139,250,.45);}',
         'html[data-circadian="night"] .cb-sensory-capsule{border-color:rgba(16,185,129,.42);}',
-        'html[data-weekend="1"] .cb-sensory-capsule{box-shadow:0 10px 28px rgba(0,0,0,.28),0 0 24px rgba(251,191,36,.18);}',
-        '.cb-sensory-main{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-        '.cb-sensory-spot{font-size:10px;font-weight:500;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-        '@media (max-width:640px){.cb-sensory-capsule{max-width:calc(100vw - 24px);font-size:10.5px;padding:6px 10px;}}'
+        'html[data-weekend="1"] .cb-sensory-capsule{box-shadow:0 8px 22px rgba(0,0,0,.28),0 0 20px rgba(251,191,36,.18);}',
+        '.cb-sensory-text{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1;}',
+        '@media (max-width:640px){.cb-sensory-capsule{max-width:calc(100vw - 16px);font-size:9.5px;padding:0 7px;}}'
       ].join('\n');
       document.head.appendChild(style);
     }
@@ -166,12 +166,12 @@
 
         injectStyle();
         var el = ensureCapsule();
-        var main = el.querySelector('.cb-sensory-main');
-        var spot = el.querySelector('.cb-sensory-spot');
-        if (main) main.textContent = mainText(d, ctx, wk);
-        if (spot) {
+        var textEl = el.querySelector('.cb-sensory-text');
+        if (textEl) {
           var s = spotFor(d);
-          spot.textContent = '今日靈感：' + s.emoji + ' ' + s.name + '（' + s.hint + '）';
+          textEl.textContent = mainText(d, ctx, wk) + ' · 今日靈感：' + s.emoji + ' ' + s.name;
+        } else {
+          el.textContent = mainText(d, ctx, wk);
         }
       } catch (e) {
         /* fail-soft: context UI must never break the page */
