@@ -121,8 +121,9 @@
       + '.cm-g-cancel{background:rgba(255,255,255,.08);color:#cbd5e1;}'
       + '.cm-g-ok{background:linear-gradient(90deg,#f97316,#ec4899);color:#fff;}'
       + '.cm-g-ok:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.3);}'
-      + '.cm-sg-topbar{position:sticky;top:0;z-index:30;width:100%;max-width:600px;box-sizing:border-box;'
-      + 'display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;padding:12px 16px;'
+      + '.cm-sg-topbar{position:sticky;top:0;z-index:30;width:100%;max-width:600px;box-sizing:border-box;margin:0 auto;'
+      + 'display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;'
+      + 'padding:12px 16px;padding-top:calc(10px + env(safe-area-inset-top, 0px));'
       + 'border-radius:14px;background:rgba(18,21,32,.95);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);'
       + 'border:1px solid rgba(255,255,255,.14);box-shadow:0 8px 24px rgba(0,0,0,.5);}'
       + '.cm-sg-topbar .cm-sg-title{font-size:15px;font-weight:800;color:#e8eaf0;}'
@@ -423,6 +424,7 @@
       enhanceModal(modal);              /* 先加懸浮頂部列／底部返回鍵／背景與 Esc 關閉（不依賴資料） */
       alignCoreOptionDomains();         /* 統一中文值域，與 onboarding 精靈寫入值 100% 對齊 */
       var profile = await fetchProfile();
+      if (!profile && window.currentProfile) profile = window.currentProfile;
       if (profile) {
         origProfile = profile;
         var c = profile.circle_change_count;
@@ -432,6 +434,9 @@
         fixCircleSelect(profile.home_circle || '');
       }
       syncCoreValues(origProfile);      /* 精準顯示已填數值（含 legacy 英文值正規化為中文） */
+      if (window.SettingsHub && typeof window.SettingsHub.updateProgressUI === 'function') {
+        window.SettingsHub.updateProgressUI();   /* 圈層選項重建後重新計算完整度 */
+      }
       if (modal.dataset.cmGuarded !== '1') {
         lockSimpleField('gender');
         lockSimpleField('looking_for');
@@ -494,6 +499,7 @@
     return {
       id: uid,
       /* 4 項反白鎖定核心必填：一律採用原始值（並正規化為設定面板中文值域） */
+      nickname: val('pNickname') || origProfile.nickname,
       gender:      normGender(val('pGender') || origProfile.gender),
       looking_for: normLooking(val('pLookingFor') || origProfile.looking_for),
       birth_year:  origProfile.birth_year  || num('pBirthYear'),
@@ -586,10 +592,12 @@
     var r = await robustPatch(payload);
     if (r.ok) {
       try {
-        window.currentProfile = Object.assign(window.currentProfile || {}, {
-          gender: payload.gender, looking_for: payload.looking_for, birth_year: payload.birth_year,
-          home_circle: payload.home_circle, profile_completion: payload.profile_completion
-        });
+        var saved = Object.assign({}, r.payload || payload);
+        delete saved.id;
+        if (window.SettingsHub && window.SettingsHub.writeProfileCache) {
+          window.SettingsHub.writeProfileCache(saved);
+        }
+        window.currentProfile = Object.assign(window.currentProfile || {}, saved);
       } catch (e) {}
       try { if (typeof currentProfile !== 'undefined' && currentProfile) { Object.assign(currentProfile, window.currentProfile); } } catch (e) {}
       try { if (window.SettingsHub && window.SettingsHub.updateProgressUI) { window.SettingsHub.updateProgressUI(); } } catch (e) {}

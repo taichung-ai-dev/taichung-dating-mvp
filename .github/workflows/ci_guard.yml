@@ -116,10 +116,15 @@ jobs:
           else
             echo "::error::index.html 缺少 cold_start_icebreaker.js?v=20261225_5"; fail=1
           fi
-          if grep -q "settings_hub.js?v=20261225_5" index.html; then
-            echo "  ✅ settings_hub.js?v=20261225_5 版本號正確"
+          if grep -q "settings_hub.js?v=20261227_1" index.html; then
+            echo "  ✅ settings_hub.js?v=20261227_1 版本號正確"
           else
-            echo "::error::index.html 缺少 settings_hub.js?v=20261225_5"; fail=1
+            echo "::error::index.html 缺少 settings_hub.js?v=20261227_1"; fail=1
+          fi
+          if grep -q "settings_guard_v2.js?v=20261227_1" index.html; then
+            echo "  ✅ settings_guard_v2.js?v=20261227_1 版本號正確"
+          else
+            echo "::error::index.html 缺少 settings_guard_v2.js?v=20261227_1"; fail=1
           fi
           if grep -q "ux_polish_badge.js?v=20261225_2" index.html; then
             echo "  ✅ ux_polish_badge.js?v=20261225_2 版本號正確"
@@ -136,10 +141,10 @@ jobs:
           else
             echo "::error::index.html 缺少 sensory_context.js?v=20261226_2"; fail=1
           fi
-          if grep -q "const CACHE = 'circle-match-v18'" sw.js; then
-            echo "  ✅ sw.js circle-match-v18 版本號正確"
+          if grep -q "const CACHE = 'circle-match-v20'" sw.js; then
+            echo "  ✅ sw.js circle-match-v20 版本號正確"
           else
-            echo "::error::sw.js 缺少 circle-match-v18"; fail=1
+            echo "::error::sw.js 缺少 circle-match-v20"; fail=1
           fi
           exit ${fail}
 
@@ -350,7 +355,7 @@ jobs:
           g vnext_v2.js "#profileDrawer .drawer-actions{position:static!important" "操作列靜態置底"
 
           echo "---- (10) sw.js 快取版本必須 >= v4（vNext 上線破快取） ----"
-          if grep -q "circle-match-v18" sw.js; then
+          if grep -q "circle-match-v20" sw.js; then
             echo "  ✅ sw.js 快取版本已遞增（$(grep -o "circle-match-v[0-9]*" sw.js | head -1)）"
           else
             echo "::error::sw.js 快取版本未遞增（仍為 v3 或更舊）— 手機 PWA 將咬住舊檔"; fail=1
@@ -427,10 +432,10 @@ jobs:
           fi
 
           echo "---- (9) 版本遞增 ----"
-          if grep -q "circle-match-v18" sw.js; then
+          if grep -q "circle-match-v20" sw.js; then
             echo "  ✅ sw.js = $(grep -o 'circle-match-v[0-9]*' sw.js | head -1)"
           else
-            echo "::error::sw.js 未遞增至 v18+"; fail=1
+            echo "::error::sw.js 未遞增至 v20+"; fail=1
           fi
           g index.html "vnext_v2.js?v=20261226_5" "外掛版號 20261226_5"
           g index.html "pwa_install.js?v=20261224_1" "PWA 安裝外掛版號 20261224_1"
@@ -443,10 +448,21 @@ jobs:
           g sensory_context.js "cbHaptic(12)" "12ms 輕觸"
           g sensory_context.js "[14, 30, 18]" "確認雙脈衝"
           g sensory_context.js "data-circadian" "日夜情境屬性"
-          g sensory_context.js "data-weekend" "週末情境屬性"
-          g sensory_context.js "cbSensoryCapsule" "情境膠囊"
+          g sensory_context.js "data-weekend" "週末情境"
+                    g sensory_context.js "cbSensoryCapsule" "情境膠囊"
 
-          exit ${fail}
+                    echo "---- (10) 設定面板安全區與雲端 currentProfile 回填 ----"
+                    g settings_hub.js "padding-top: calc(12px + env(safe-area-inset-top, 0px)) !important" "overlay safe-area top padding"
+                    g settings_guard_v2.js "padding-top:calc(10px + env(safe-area-inset-top, 0px))" "topbar safe-area top padding"
+                    g settings_guard_v2.js "top:0" "topbar sticky top 0"
+                    g settings_hub.js "resolveUserId" "settings hub resolves currentUser/currentProfile UID"
+                    g settings_hub.js "if (!profile && window.currentProfile) profile = window.currentProfile;" "fallback to window.currentProfile"
+                    g settings_hub.js "window.currentProfile = Object.assign({}, window.currentProfile || {}, profile);" "cloud profile merged into window.currentProfile"
+                    g settings_hub.js "PROFILE_CACHE_KEY" "local profile cache key"
+                    g settings_hub.js "writeProfileCache(payload)" "save writes local cache"
+                    g settings_hub.js "id=\"pNickname\"" "nickname field exists"
+
+                    exit ${fail}
 
       - name: ⑪ 冷啟動防空/雙向點頭/破冰卡 驗證腳本
         run: |
@@ -498,7 +514,7 @@ jobs:
 
           echo "---- (7) sw.js / 版本 ----"
           g sw.js "fetch(req, { cache: 'no-store' })" 'HTML/JS fetch no-store'
-          g sw.js "const CACHE = 'circle-match-v18'" 'sw.js CACHE v18'
+          g sw.js "const CACHE = 'circle-match-v20'" 'sw.js CACHE v20'
           g index.html 'vnext_v2.js?v=20261226_5' 'vnext 版號 20261226_5'
           g vnext_v2.js 'function vnDistanceText' 'vnext 真實距離函式'
           g vnext_v2.js 'cmDistanceKm' 'vnext 使用 Haversine'

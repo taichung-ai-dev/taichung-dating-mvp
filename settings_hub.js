@@ -10,17 +10,27 @@
   const style = document.createElement('style');
   style.innerHTML = `
     .settings-modal-overlay {
-      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(11, 14, 20, 0.85); backdrop-filter: blur(12px);
-      z-index: 99999; display: flex; flex-direction: column; justify-content: flex-start;
-      align-items: center; overflow-y: auto; padding: 20px; box-sizing: border-box;
-      color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-    .settings-card {
-      background: #141824; border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 16px; width: 100%; max-width: 600px; padding: 24px;
-      box-sizing: border-box; margin-bottom: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-    }
+          position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+          background: rgba(11, 14, 20, 0.85); backdrop-filter: blur(12px);
+          z-index: 99999; display: flex; flex-direction: column; justify-content: flex-start;
+          align-items: stretch; overflow: hidden; padding: 0;
+          padding-top: calc(12px + env(safe-area-inset-top, 0px)) !important;
+          box-sizing: border-box;
+          color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        .settings-modal-body {
+          flex: 1 1 auto;
+          width: 100%;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          padding: 0 20px 20px;
+          box-sizing: border-box;
+        }
+        .settings-card {
+          background: #141824; border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 16px; width: 100%; max-width: 600px; padding: 24px;
+          box-sizing: border-box; margin: 0 auto 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
     .settings-header {
       display: flex; justify-content: space-between; align-items: center;
       margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px;
@@ -81,7 +91,8 @@
   // Global state for settings hub
     window.SettingsHub = {
       FILTER_KEY: 'cm_vn_filters',
-      DEFAULT_FILTERS: { ageMin:18, ageMax:35, expandAge:false, maxDistKm:40, expandDist:false, lookingFor:'all' },
+            PROFILE_CACHE_KEY: 'cm_profile_cache_v1',
+            DEFAULT_FILTERS: { ageMin:18, ageMax:35, expandAge:false, maxDistKm:40, expandDist:false, lookingFor:'all' },
       filterDirty: false,
 
       cmNum: function (v, fallback) {
@@ -136,11 +147,65 @@
         return this.cmNormalize(f);
       },
       setFilters: function (o) {
-        var next = this.cmNormalize(Object.assign({}, this.getFilters(), o || {}));
-        try { localStorage.setItem(this.FILTER_KEY, JSON.stringify(next)); } catch (e) {}
-        return next;
-      },
-      applyFiltersToUI: function () {
+              var next = this.cmNormalize(Object.assign({}, this.getFilters(), o || {}));
+              try { localStorage.setItem(this.FILTER_KEY, JSON.stringify(next)); } catch (e) {}
+              return next;
+            },
+            resolveUserId: function () {
+                    try {
+                      if (window.currentUser && window.currentUser.id) return window.currentUser.id;
+                    } catch (e) {}
+                    try {
+                      if (typeof currentUser !== 'undefined' && currentUser && currentUser.id) return currentUser.id;
+                    } catch (e) {}
+                    if (window.currentProfile && window.currentProfile.id) return window.currentProfile.id;
+                    return null;
+                  },
+                  getSbClient: function () {
+                    try {
+                      if (typeof sbClient !== 'undefined' && sbClient) return sbClient;
+                    } catch (e) {}
+                    return window.sbClient || window.supabaseClient || null;
+                  },
+            applyProfileToFields: function (profile) {
+              if (!profile) return;
+              function set(id, value) {
+                var el = document.getElementById(id);
+                if (el && value !== undefined && value !== null && String(value) !== '') el.value = value;
+              }
+              set('pNickname', profile.nickname);
+              set('pCity', profile.city);
+              set('pHeight', profile.height);
+              set('pBodyType', profile.body_type);
+              set('pZodiac', profile.zodiac);
+              set('pLanguages', profile.languages);
+              set('pEducation', profile.education);
+              set('pProfession', profile.profession);
+              set('pFamilyPlan', profile.family_plan);
+              set('pCommunication', profile.communication);
+              set('pLoveStyle', profile.love_style);
+              set('pDatingExpect', profile.dating_expect);
+              set('pPets', profile.pets);
+              set('pDrinking', profile.drinking);
+              set('pSmoking', profile.smoking);
+              set('pFitness', profile.fitness);
+              set('pBio', profile.bio);
+              // 核心欄位保留英文值，交給 settings_guard 的 alignCoreOptionDomains/syncCoreValues 統一成中文
+              set('pGender', profile.gender);
+              set('pLookingFor', profile.looking_for);
+              set('pBirthYear', profile.birth_year);
+              set('pCircleCode', profile.home_circle);
+            },
+            readProfileCache: function () {
+              try {
+                var raw = localStorage.getItem(this.PROFILE_CACHE_KEY);
+                return raw ? JSON.parse(raw) : null;
+              } catch (e) { return null; }
+            },
+            writeProfileCache: function (profile) {
+              try { localStorage.setItem(this.PROFILE_CACHE_KEY, JSON.stringify(profile)); } catch (e) {}
+            },
+            applyFiltersToUI: function () {
         var f = this.getFilters();
         var minEl = document.getElementById('hubAgeMin');
         var maxEl = document.getElementById('hubAgeMax');
@@ -230,7 +295,8 @@
       modal.id = 'settingsHubModal';
       modal.className = 'settings-modal-overlay';
       modal.innerHTML = `
-        <div class="settings-card">
+              <div class="settings-modal-body">
+              <div class="settings-card">
           <div class="settings-header">
                       <h2>⚙ 設定全能面板</h2>
                       <button type="button" class="settings-close-btn" id="hubCloseBtn" onclick="window.SettingsHub.closeModal()" aria-label="關閉設定">✕</button>
@@ -301,8 +367,12 @@
           </div>
 
           <div class="settings-section-title">👤 我的 20 項個人檔案詳情</div>
-          <div class="settings-field">
-            <label>我的性別 * (必填 5%)</label>
+                    <div class="settings-field">
+                      <label>顯示名稱（不計入 20 項）</label>
+                      <input type="text" id="pNickname" placeholder="例: 阿明">
+                    </div>
+                    <div class="settings-field">
+                      <label>我的性別 * (必填 5%)</label>
             <select id="pGender">
               <option value="">請選擇</option>
               <option value="male">男</option>
@@ -350,48 +420,38 @@
           <div class="settings-field"><label>關於我自介</label><textarea id="pBio" rows="3" placeholder="簡單介紹您的興趣與生活風格..."></textarea></div>
 
           <button class="settings-save-btn" onclick="window.SettingsHub.saveData()">💾 儲存設定與更新完整度</button>
-        </div>
-      `;
+                  </div>
+                  </div>
+                `;
       document.body.appendChild(modal);
             modal.addEventListener('click', function (e) { if (e.target === modal) window.SettingsHub.closeModal(); });
             window.SettingsHub.loadData();
     },
 
     loadData: async function() {
-      if (!window.sbClient || !window.currentUser) return;
-      try {
-        const { data, error } = await window.sbClient.from('users_profile').select('*').eq('id', window.currentUser.id).single();
-        if (data) {
-          // Fill fields
-          if (data.gender) document.getElementById('pGender').value = data.gender;
-          if (data.looking_for) document.getElementById('pLookingFor').value = data.looking_for;
-          if (data.birth_year) document.getElementById('pBirthYear').value = data.birth_year;
-          if (data.home_circle) document.getElementById('pCircleCode').value = data.home_circle;
-          if (data.city) document.getElementById('pCity').value = data.city;
-          if (data.height) document.getElementById('pHeight').value = data.height;
-          if (data.body_type) document.getElementById('pBodyType').value = data.body_type;
-          if (data.zodiac) document.getElementById('pZodiac').value = data.zodiac;
-          if (data.languages) document.getElementById('pLanguages').value = data.languages;
-          if (data.education) document.getElementById('pEducation').value = data.education;
-          if (data.profession) document.getElementById('pProfession').value = data.profession;
-          if (data.family_plan) document.getElementById('pFamilyPlan').value = data.family_plan;
-          if (data.communication) document.getElementById('pCommunication').value = data.communication;
-          if (data.love_style) document.getElementById('pLoveStyle').value = data.love_style;
-          if (data.dating_expect) document.getElementById('pDatingExpect').value = data.dating_expect;
-          if (data.pets) document.getElementById('pPets').value = data.pets;
-          if (data.drinking) document.getElementById('pDrinking').value = data.drinking;
-          if (data.smoking) document.getElementById('pSmoking').value = data.smoking;
-          if (data.fitness) document.getElementById('pFitness').value = data.fitness;
-          if (data.bio) document.getElementById('pBio').value = data.bio;
-
-          window.SettingsHub.updateProgressUI(data);
-        }
-      } catch (e) {
-        console.error("Error loading profile in settings hub:", e);
-      }
-      // 唯一真相：cm_vn_filters（含舊鍵遷移）→ 同步到面板
-            window.SettingsHub.applyFiltersToUI();
-          },
+          var sb = this.getSbClient();
+          if (!sb) return;
+          var uid = this.resolveUserId();
+          if (!uid) return;
+          var profile = null;
+          try {
+            const { data, error } = await sb.from('users_profile').select('*').eq('id', uid).single();
+            if (!error && data) profile = data;
+          } catch (e) {
+            console.error("Error loading profile in settings hub:", e);
+          }
+          if (!profile && window.currentProfile) profile = window.currentProfile;
+          if (!profile) profile = this.readProfileCache();
+          if (profile) {
+            window.currentProfile = Object.assign({}, window.currentProfile || {}, profile);
+            this.applyProfileToFields(profile);
+            this.updateProgressUI(profile);
+          } else {
+            this.updateProgressUI();
+          }
+          // 唯一真相：cm_vn_filters（含舊鍵遷移）→ 同步到面板
+          window.SettingsHub.applyFiltersToUI();
+        },
 
     calculateCompletion: function() {
       const fields = [
@@ -435,19 +495,25 @@
         },
 
     saveData: async function() {
-      if (!window.sbClient || !window.currentUser) {
-              alert("請先登入帳號！");
-              return;
-            }
-            if (this.filterDirty) {
-              this.syncFiltersFromUI();
-              this.filterDirty = false;
-              this.rebuildDeck();
-            }
-            const pct = window.SettingsHub.calculateCompletion();
-      const payload = {
-        id: window.currentUser.id,
-        gender: document.getElementById('pGender').value,
+          var sb = this.getSbClient();
+          var uid = this.resolveUserId();
+          if (!sb || !uid) {
+                  alert("請先登入帳號！");
+                  return;
+                }
+                if (this.filterDirty) {
+                  this.syncFiltersFromUI();
+                  this.filterDirty = false;
+                  this.rebuildDeck();
+                }
+                const pct = window.SettingsHub.calculateCompletion();
+          var nicknameEl = document.getElementById('pNickname');
+          var nickname = nicknameEl ? nicknameEl.value.trim() : '';
+          if (!nickname && window.currentProfile && window.currentProfile.nickname) nickname = window.currentProfile.nickname;
+          if (!nickname && window.currentUser && window.currentUser.email) nickname = window.currentUser.email.split('@')[0];
+          const payload = {
+            id: uid,
+            gender: document.getElementById('pGender').value,
         looking_for: document.getElementById('pLookingFor').value,
         birth_year: parseInt(document.getElementById('pBirthYear').value) || null,
         home_circle: document.getElementById('pCircleCode').value,
@@ -469,18 +535,22 @@
         bio: document.getElementById('pBio').value,
         profile_completion: pct,
         updated_at: new Date().toISOString()
-      };
+              };
+              if (nickname) payload.nickname = nickname;
 
-      try {
-        const { error } = await window.sbClient.from('users_profile').upsert(payload);
+              try {
+        const { error } = await sb.from('users_profile').upsert(payload);
         if (error) {
           alert("儲存失敗: " + error.message);
         } else {
           alert("⚙ 設定與個人檔案儲存成功！完整度已達 " + pct + "%");
-          window.SettingsHub.updateProgressUI();
-          if (window.currentProfile) {
-            window.currentProfile = Object.assign(window.currentProfile, payload);
-          }
+                    window.SettingsHub.writeProfileCache(payload);
+                    window.SettingsHub.updateProgressUI(payload);
+                    if (window.currentProfile) {
+                      window.currentProfile = Object.assign(window.currentProfile, payload);
+                    } else {
+                      window.currentProfile = payload;
+                    }
           // Check 20% barrier for mandatory fields
           const g = payload.gender, l = payload.looking_for, b = payload.birth_year, c = payload.home_circle;
           if (g && l && b && c) {
