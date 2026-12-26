@@ -479,6 +479,9 @@ async function main() {
     var first=secs[0], second=secs[1];
     var fr=first?first.getBoundingClientRect():null;
     var sr=second?second.getBoundingClientRect():null;
+    var fcs=first?getComputedStyle(first):null;
+    var scs=d.querySelector('.vn-sections')?getComputedStyle(d.querySelector('.vn-sections')):null;
+    var srs=second?getComputedStyle(second):null;
     var imgs=[].map.call(document.querySelectorAll('#swipeCard img'), function(img){
       var cs=getComputedStyle(img);
       return { tag:(img.className||img.tagName), of:cs.objectFit, op:cs.objectPosition };
@@ -494,7 +497,14 @@ async function main() {
       heroMax: parseFloat(hcs.maxHeight)||0,
       aboutTop: fr?Math.round(fr.top):null,
       aboutBottom: fr?Math.round(fr.bottom):null,
+      aboutH: fr?Math.round(fr.height):null,
+      aboutMin: fcs?fcs.minHeight:null,
+      aboutPad: fcs?fcs.padding:null,
+      aboutDisplay: fcs?fcs.display:null,
+      aboutClass: first?first.className:null,
+      sectionsGap: scs?scs.gap:null,
       basicTop: sr?Math.round(sr.top):null,
+      basicMargin: srs?srs.marginTop:null,
       innerH: window.innerHeight,
       imgs: imgs,
       blueTick: d.innerHTML.indexOf('藍勾勾')>-1 || d.innerHTML.indexOf('尚未完成')>-1 || d.innerHTML.indexOf('已通過')>-1
@@ -511,9 +521,14 @@ async function main() {
     profile.heroW>0 && profile.heroRatio>0 && Math.abs(profile.heroRatio-(4/3))<0.02 &&
     profile.heroMax>0 && profile.heroH<=profile.heroMax+1,
     JSON.stringify({w:profile.heroW,h:profile.heroH,ratio:profile.heroRatio,max:profile.heroMax}));
-  check('⑯ 首屏 About 卡完整、基本資料卡在視口下方（需滾動）',
+  check('⑯ About 卡隨內容自然伸縮：min-height 0 / padding 14 16 / gap 10',
+    profile.aboutClass.indexOf('drawer-card')>-1 && profile.aboutMin==='0px' &&
+    profile.aboutPad==='14px 16px' && profile.sectionsGap==='10px' &&
+    profile.aboutDisplay==='block' && profile.aboutH>0 && profile.aboutH<220,
+    JSON.stringify({cls:profile.aboutClass,min:profile.aboutMin,pad:profile.aboutPad,display:profile.aboutDisplay,gap:profile.sectionsGap,h:profile.aboutH}));
+  check('⑯ 短自介時基本資料自然緊接 About 並進入首屏',
     profile.aboutTop!==null && profile.aboutBottom!==null && profile.basicTop!==null &&
-    profile.aboutTop>=0 && profile.aboutBottom<=profile.innerH && profile.basicTop>profile.innerH,
+    profile.basicTop>profile.aboutBottom && profile.basicTop<profile.innerH,
     JSON.stringify({about:[profile.aboutTop,profile.aboutBottom],basicTop:profile.basicTop,innerH:profile.innerH}));
   check('⑮ 檔案頁無任何藍勾勾/真人認證提示', profile.blueTick===false, 'blueTick='+profile.blueTick);
   await evaluate(`closeProfileDrawer()`); await sleep(300);

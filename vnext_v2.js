@@ -252,8 +252,9 @@
     '.vn-safe button.blk{border-color:rgba(148,163,184,.4);background:rgba(148,163,184,.1);color:#cbd5e1;}',
     '#profileDrawer .drawer-hero{position:relative;width:100%;aspect-ratio:3/4;height:auto;max-height:70dvh;border-radius:18px;overflow:hidden;touch-action:pan-y;}',
     '#profileDrawer .drawer-hero img{width:100%;height:100%;object-fit:cover;object-position:center 12% !important;}',
-    '#profileDrawer .vn-sections .vn-mod:first-child{min-height:270px;display:flex;flex-direction:column;}',
-    '#profileDrawer .vn-sections .vn-mod:first-child .vn-reply{margin-top:auto;}',
+    '#profileDrawer .vn-sections{display:flex;flex-direction:column;gap:10px;}',
+    '#profileDrawer .vn-sections .vn-mod{height:auto;min-height:0;padding:14px 16px;margin-top:0;}',
+    '#profileDrawer .drawer-card,#profileDrawer #drawerBioCard{height:auto;min-height:0;padding:14px 16px;margin-top:0;}',
     /* ★ 檔案頁操作列改為「靜態流式置底」：app 原為 sticky+150px 底部內距，
        在上方塞入長分區卡後會「夾」在內容中間（腿間夾心），改為接在分區卡之後。 */
     '#profileDrawer .drawer-actions{position:static!important;margin-top:18px;background:none!important;padding:14px 0 4px!important;}',
@@ -1037,25 +1038,25 @@
     if (u.smoking) life.push('🚬 ' + u.smoking);
     var q = '同在「' + cName(ci) + '」的你，最近一次讓你眼睛一亮的事是什麼？';
     var html = '';
-    html += '<div class="vn-mod"><h3>❝ 關於我<span class="more">…</span></h3><p>' + X(bio) + '</p>'
+    html += '<div class="vn-mod drawer-card"><h3>❝ 關於我<span class="more">…</span></h3><p>' + X(bio) + '</p>'
       + '<button class="vn-reply" data-topic="' + X('你的自我介紹讓我印象深刻，想多認識你一點！') + '">↩ 回覆</button></div>';
-    html += '<div class="vn-mod"><h3>ℹ️ 基本資料<span class="more">…</span></h3>'
+    html += '<div class="vn-mod drawer-card"><h3>ℹ️ 基本資料<span class="more">…</span></h3>'
       + '<div class="vn-row">' + vnDistanceText(u) + '</div>'
       + (u.profession ? '<div class="vn-row">💼 ' + X(u.profession) + '</div>' : '')
       + (u.birth_year ? '<div class="vn-row">🎂 ' + X(new Date().getFullYear() - Number(u.birth_year)) + ' 歲</div>' : '')
       + '<button class="vn-reply" data-topic="' + X('想多了解你的日常～你都住在哪一區呢？') + '">↩ 回覆</button></div>';
-    html += '<div class="vn-mod"><h3>🎯 興趣標籤<span class="more">…</span></h3><div class="vn-tags" style="filter:none">'
+    html += '<div class="vn-mod drawer-card"><h3>🎯 興趣標籤<span class="more">…</span></h3><div class="vn-tags" style="filter:none">'
       + (tags.length ? tags.map(function (t) { return '<span>' + X(t) + '</span>'; }).join('') : '<span>☕ 咖啡</span><span>🎧 音樂</span>')
       + '</div><button class="vn-reply" data-topic="' + X('看到你的興趣標籤，我們好像有共同喜好，想聊聊！') + '">↩ 回覆</button></div>';
-    html += '<div class="vn-mod"><h3>📋 生活方式<span class="more">…</span></h3><div class="vn-tags" style="filter:none">'
+    html += '<div class="vn-mod drawer-card"><h3>📋 生活方式<span class="more">…</span></h3><div class="vn-tags" style="filter:none">'
       + (life.length ? life.map(function (t) { return '<span>' + X(t) + '</span>'; }).join('') : '<span>🌙 作息規律</span><span>🚶 喜歡散步</span>')
       + '</div><button class="vn-reply" data-topic="' + X('你們的作息好像很接近，想問你平常都幾點睡？') + '">↩ 回覆</button></div>';
-    html += '<div class="vn-mod hi"><h3>🧭 共同生活圈層<span class="more">…</span></h3>'
+    html += '<div class="vn-mod hi drawer-card"><h3>🧭 共同生活圈層<span class="more">…</span></h3>'
       + '<div class="big">' + X(cName(ci)) + '</div>'
       + '<p>' + (same ? '你們同在這個圈層 — 這是 Tinder／Bumble 沒有的破冰素材：作息相近、更容易聊得起來。'
         : '對方在「' + X(cName(ci)) + '」，也是認識不同生活節奏的好機會。') + '</p>'
       + '<button class="vn-reply" data-topic="' + X('我也在「' + cName(ci) + '」！想請教你平常同圈都在做些什麼？') + '">↩ 回覆圈層</button></div>';
-    html += '<div class="vn-mod"><h3>💬 圈層破冰問答<span class="more">…</span></h3><div class="big">' + X(q) + '</div>'
+    html += '<div class="vn-mod drawer-card"><h3>💬 圈層破冰問答<span class="more">…</span></h3><div class="big">' + X(q) + '</div>'
       + '<button class="vn-reply" data-topic="' + X(q) + '">💬 小紙條</button></div>';
     html += '<div class="vn-safe">'
       + '<button id="vnReportBtn">🚩 檢舉不當行為</button>'
