@@ -456,7 +456,14 @@ async function main() {
   check('⑬ ⭐（收藏）後對象立即移出滑卡池', starRemoved.before === 2 && starRemoved.after === 1 && starRemoved.ids.join() === 's2',
     JSON.stringify(starRemoved));
 
-  await evaluate(`openPartnerProfileFromChat()`); await sleep(700);
+  await evaluate(`(function(){
+    try{ currentUser={ id:'${UID}', email:'qa@test.local', user_metadata:{ full_name:'QA_Tester' } }; }catch(e){}
+    try{ matchedIds=new Set(['${P_ID}']); matchedProfiles={}; matchedProfiles['${P_ID}']=window.__PARTNER;
+         roomPartnerId='${P_ID}'; roomPartnerName='測試對象'; }catch(e){}
+    document.getElementById('screenChatRoom').classList.remove('hidden');
+    document.getElementById('profileDrawer').classList.add('hidden');
+    openPartnerProfileFromChat();
+  })()`); await sleep(900);
   const profile = await J(`(function(){
     var d=document.getElementById('profileDrawer');
     var headings=[].map.call(d.querySelectorAll('.vn-sections .vn-mod h3'), function(h){
@@ -464,7 +471,14 @@ async function main() {
     });
     var safe=d.querySelectorAll('.vn-safe button').length;
     var hero=document.getElementById('drawerHeroImg');
+    var heroBox=document.getElementById('drawerHero');
     var hs=getComputedStyle(hero);
+    var hcs=getComputedStyle(heroBox);
+    var hr=heroBox.getBoundingClientRect();
+    var secs=d.querySelectorAll('.vn-sections .vn-mod');
+    var first=secs[0], second=secs[1];
+    var fr=first?first.getBoundingClientRect():null;
+    var sr=second?second.getBoundingClientRect():null;
     var imgs=[].map.call(document.querySelectorAll('#swipeCard img'), function(img){
       var cs=getComputedStyle(img);
       return { tag:(img.className||img.tagName), of:cs.objectFit, op:cs.objectPosition };
@@ -474,6 +488,14 @@ async function main() {
       safe: safe,
       heroOf: hs.objectFit,
       heroPos: hs.objectPosition,
+      heroW: Math.round(hr.width),
+      heroH: Math.round(hr.height),
+      heroRatio: Math.round((hr.height/hr.width)*1000)/1000,
+      heroMax: parseFloat(hcs.maxHeight)||0,
+      aboutTop: fr?Math.round(fr.top):null,
+      aboutBottom: fr?Math.round(fr.bottom):null,
+      basicTop: sr?Math.round(sr.top):null,
+      innerH: window.innerHeight,
       imgs: imgs,
       blueTick: d.innerHTML.indexOf('藍勾勾')>-1 || d.innerHTML.indexOf('尚未完成')>-1 || d.innerHTML.indexOf('已通過')>-1
     });
@@ -481,10 +503,18 @@ async function main() {
   const expected = ['❝ 關於我','ℹ️ 基本資料','🎯 興趣標籤','📋 生活方式','🧭 共同生活圈層','💬 圈層破冰問答'];
   check('⑮ 檔案頁標準順序：關於我→基本資料→興趣→生活→共同圈層→破冰問答＋安全區',
     JSON.stringify(profile.headings)===JSON.stringify(expected) && profile.safe===2, JSON.stringify(profile.headings));
-  check('⑮ 詳情大圖/首頁卡圖：object-fit cover + object-position center 20%',
-    profile.heroOf==='cover' && String(profile.heroPos).split(' ').join('')==='50%20%' &&
+  check('⑮ 詳情大圖/首頁卡圖：抽屜 cover + center 12%、首頁 cover + center 20%',
+    profile.heroOf==='cover' && String(profile.heroPos).split(' ').join('')==='50%12%' &&
     profile.imgs.length>0 && profile.imgs.every(x=>x.of==='cover' && String(x.op).split(' ').join('')==='50%20%'),
     JSON.stringify({hero:[profile.heroOf,profile.heroPos], imgs:profile.imgs}));
+  check('⑯ 抽屜大圖：3:4 直式完整比例且未超 70dvh',
+    profile.heroW>0 && profile.heroRatio>0 && Math.abs(profile.heroRatio-(4/3))<0.02 &&
+    profile.heroMax>0 && profile.heroH<=profile.heroMax+1,
+    JSON.stringify({w:profile.heroW,h:profile.heroH,ratio:profile.heroRatio,max:profile.heroMax}));
+  check('⑯ 首屏 About 卡完整、基本資料卡在視口下方（需滾動）',
+    profile.aboutTop!==null && profile.aboutBottom!==null && profile.basicTop!==null &&
+    profile.aboutTop>=0 && profile.aboutBottom<=profile.innerH && profile.basicTop>profile.innerH,
+    JSON.stringify({about:[profile.aboutTop,profile.aboutBottom],basicTop:profile.basicTop,innerH:profile.innerH}));
   check('⑮ 檔案頁無任何藍勾勾/真人認證提示', profile.blueTick===false, 'blueTick='+profile.blueTick);
   await evaluate(`closeProfileDrawer()`); await sleep(300);
 

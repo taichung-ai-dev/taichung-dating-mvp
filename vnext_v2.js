@@ -250,6 +250,10 @@
     '.vn-safe button{flex:1;padding:13px 8px;border-radius:14px;border:1px solid rgba(239,68,68,.4);background:rgba(239,68,68,.1);',
     '  color:#fca5a5;font-weight:800;font-size:.83rem;cursor:pointer;font-family:inherit;}',
     '.vn-safe button.blk{border-color:rgba(148,163,184,.4);background:rgba(148,163,184,.1);color:#cbd5e1;}',
+    '#profileDrawer .drawer-hero{position:relative;width:100%;aspect-ratio:3/4;height:auto;max-height:70dvh;border-radius:18px;overflow:hidden;touch-action:pan-y;}',
+    '#profileDrawer .drawer-hero img{width:100%;height:100%;object-fit:cover;object-position:center 12% !important;}',
+    '#profileDrawer .vn-sections .vn-mod:first-child{min-height:270px;display:flex;flex-direction:column;}',
+    '#profileDrawer .vn-sections .vn-mod:first-child .vn-reply{margin-top:auto;}',
     /* ★ 檔案頁操作列改為「靜態流式置底」：app 原為 sticky+150px 底部內距，
        在上方塞入長分區卡後會「夾」在內容中間（腿間夾心），改為接在分區卡之後。 */
     '#profileDrawer .drawer-actions{position:static!important;margin-top:18px;background:none!important;padding:14px 0 4px!important;}',
