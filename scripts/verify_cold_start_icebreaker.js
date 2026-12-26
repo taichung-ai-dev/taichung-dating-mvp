@@ -468,7 +468,7 @@ function testStatic() {
   includes(ci, 'cold_start_icebreaker.js?v=20261225_5', 'CI 含外掛版號');
   includes(ci, 'sensory_context.js', 'CI 檔案清單含感官/時鐘外掛');
     includes(ci, 'sensory_context.js?v=20261226_2', 'CI 含感官/時鐘外掛版號 20261226_2');
-    includes(ci, 'circle-match-v18', 'CI 含 sw v18');
+    includes(ci, 'circle-match-v20', 'CI 含 sw v20');
     includes(ci, '⑮ 夜間情境膠囊 28–32px', 'CI 含 28px 膠囊/卡片高度檢查');
   includes(ci, '⑭ 空牌堆單一居中卡', 'CI 含空牌堆靜態檢查');
   includes(ci, '🔄 重新整理推薦名單', 'CI 含新重新整理文案');
