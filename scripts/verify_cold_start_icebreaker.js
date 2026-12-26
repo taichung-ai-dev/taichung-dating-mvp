@@ -464,7 +464,7 @@ function testStatic() {
 
   includes(ci, 'cold_start_icebreaker.js', 'CI 檔案清單含外掛');
   includes(ci, 'cold_start_icebreaker.js?v=20261225_5', 'CI 含外掛版號');
-  includes(ci, 'circle-match-v12', 'CI 含 sw v12');
+  includes(ci, 'circle-match-v13', 'CI 含 sw v13');
   includes(ci, '⑭ 空牌堆單一居中卡', 'CI 含空牌堆靜態檢查');
   includes(ci, '🔄 重新整理推薦名單', 'CI 含新重新整理文案');
   includes(ci, 'ng cold_start_icebreaker.js \'🔄 重新載入\'', 'CI 禁止舊重新載入');
