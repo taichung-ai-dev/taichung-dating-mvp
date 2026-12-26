@@ -606,109 +606,176 @@
   }
 
   var drag = null;
-  function onDown(e) {
-    var cur = document.querySelector('#swipeCard .vn-cur');
-    if (!cur || !deck().length || curIdx() >= deck().length) return;
-    if (e.target && e.target.closest && e.target.closest('.expand-btn')) return;
-    drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false, pid: e.pointerId, cur: cur };
-    cur.classList.add('grab');
-    try {
-      cur.setPointerCapture(e.pointerId);
-    } catch (err) {
-      /* 合成 PointerEvent / 部分手機瀏覽器可能擋捕獲失敗：改由 window 層補接，
-         讓手指滑出卡片邊界仍能繼續 onMove/onUp。 */
+    var pendingDrag = null;
+    var pointerFallback = null;
+
+    function detachPointerFallback() {
+      if (!pointerFallback) return;
+      window.removeEventListener('pointermove', pointerFallback.winMove, { passive: true });
+      window.removeEventListener('pointerup', pointerFallback.winUp, { passive: true });
+      window.removeEventListener('pointercancel', pointerFallback.winUp, { passive: true });
+      pointerFallback = null;
+    }
+
+    function attachPointerFallback(pid) {
+      if (pointerFallback && pointerFallback.pid === pid) return;
+      detachPointerFallback();
       var winMove = function (ev) {
-        if (ev.pointerId !== e.pointerId) return;
+        if (ev.pointerId !== pid) return;
         onMove(ev);
       };
       var winUp = function (ev) {
-        if (ev.pointerId !== e.pointerId) return;
+        if (ev.pointerId !== pid) return;
         window.removeEventListener('pointermove', winMove);
         window.removeEventListener('pointerup', winUp);
         window.removeEventListener('pointercancel', winUp);
+        pointerFallback = null;
         onUp(ev);
       };
       window.addEventListener('pointermove', winMove, { passive: true });
       window.addEventListener('pointerup', winUp, { passive: true });
       window.addEventListener('pointercancel', winUp, { passive: true });
-      console.warn('[vnext] setPointerCapture failed; using window fallback', err);
+      pointerFallback = { pid: pid, winMove: winMove, winUp: winUp };
     }
-  }
-  function onMove(e) {
-    if (!drag) return;
-    drag.dx = e.clientX - drag.x; drag.dy = e.clientY - drag.y;
-    if (!drag.moved && (Math.abs(drag.dx) > 10 || Math.abs(drag.dy) > 10)) drag.moved = true;
-    if (!drag.moved) return;
-    var rot = Math.max(-15, Math.min(15, drag.dx * 0.075));
-    drag.cur.style.transition = 'none';
-    drag.cur.style.transform = 'translate(' + drag.dx + 'px,' + (drag.dy * 0.35) + 'px) rotate(' + rot + 'deg)';
-    var prog = drag.dx / 130;
-    var sNo = document.getElementById('vnStampno'), sYes = document.getElementById('vnStampyes'), sSup = document.getElementById('vnStampsup');
-    if (drag.dy < -70 && Math.abs(drag.dx) < 60) {
-      if (sSup) { sSup.style.opacity = Math.min(1, Math.abs(drag.dy) / 200); sSup.style.transform = 'scale(' + (0.7 + Math.min(1, Math.abs(drag.dy) / 260) * 0.45) + ')'; }
-      if (sNo) sNo.style.opacity = 0; if (sYes) sYes.style.opacity = 0;
-    } else {
-      var a = Math.min(1, Math.abs(prog)), sc = 0.72 + a * 0.5;
-      if (sNo) { sNo.style.opacity = prog < 0 ? a : 0; sNo.style.transform = 'scale(' + sc + ')'; }
-      if (sYes) { sYes.style.opacity = prog > 0 ? a : 0; sYes.style.transform = 'scale(' + sc + ')'; }
-      if (sSup) sSup.style.opacity = 0;
+
+    function onDown(e) {
+      var cur = document.querySelector('#swipeCard .vn-cur');
+      if (!cur || !deck().length || curIdx() >= deck().length) return;
+      if (e.target && e.target.closest && e.target.closest('.expand-btn')) return;
+      /* ★ Deferred Pointer Start：先記錄，不立即 setPointerCapture。
+         只有 pointermove 超過 10px 才 promoted 並 capture；<=10px 放行原生 click。 */
+      pendingDrag = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startTime: Date.now(),
+        cur: cur,
+        promoted: false
+      };
     }
-    bumpBtn('skip', prog < -0.55); bumpBtn('like', prog > 0.55);
-  }
-  function clearStamps() {
-    ['no', 'yes', 'sup'].forEach(function (k) { var s = document.getElementById('vnStamp' + k); if (s) s.style.opacity = 0; });
-    bumpBtn('skip', false); bumpBtn('like', false);
-  }
-  function onUp() {
-    if (!drag) return;
-    var d = drag; drag = null;
-    d.cur.classList.remove('grab');
-    if (!d.moved) { return; }
-    /* ★ 300ms 幽靈點擊時間窗：必須在 onUp() 內設定 —— 因為此處已把 drag 設為 null，
-       若改用另一個 pointerup 監聽（後註冊）會讀不到 drag.moved 而永遠不觸發（本輪實測抓到的 bug）。 */
-    var cardEl = document.getElementById('swipeCard');
-    if (cardEl) cardEl.__vnBlockUntil = Date.now() + 300;
-    var fly = Math.abs(d.dx) > 112, up = d.dy < -130 && Math.abs(d.dx) < 70;
-    if (fly || up) {
-      var tx = up ? 0 : (d.dx > 0 ? 700 : -700), ty = up ? -900 : 90;
-      var rot2 = up ? 0 : Math.max(-22, Math.min(22, d.dx * 0.12));
-      d.cur.style.transition = 'transform .38s cubic-bezier(.22,.61,.36,1),opacity .38s';
-      d.cur.style.transform = 'translate(' + tx + 'px,' + ty + 'px) rotate(' + rot2 + 'deg)';
-      d.cur.style.opacity = '0';
-      setTimeout(function () {
-        d.cur.style.transition = ''; d.cur.style.transform = ''; d.cur.style.opacity = '';
+
+    function promoteDrag(pending, e) {
+      if (pending.promoted) return;
+      pending.promoted = true;
+      drag = {
+        x: pending.startX,
+        y: pending.startY,
+        dx: e.clientX - pending.startX,
+        dy: e.clientY - pending.startY,
+        moved: true,
+        pid: pending.pointerId,
+        cur: pending.cur,
+        startTime: pending.startTime
+      };
+      pending.cur.classList.add('grab');
+      try {
+        pending.cur.setPointerCapture(e.pointerId);
+      } catch (err) {
+        /* 合成 PointerEvent / 部分手機瀏覽器可能擋捕獲失敗：改由 window 層補接，... */
+        attachPointerFallback(e.pointerId);
+      }
+    }
+
+    function applyDragMove(d, e) {
+      d.dx = e.clientX - d.x;
+      d.dy = e.clientY - d.y;
+      if (!d.moved && (Math.abs(d.dx) > 10 || Math.abs(d.dy) > 10)) d.moved = true;
+      if (!d.moved) return;
+      var rot = Math.max(-15, Math.min(15, d.dx * 0.075));
+      d.cur.style.transition = 'none';
+      d.cur.style.transform = 'translate(' + d.dx + 'px,' + (d.dy * 0.35) + 'px) rotate(' + rot + 'deg)';
+      var prog = d.dx / 130;
+      var sNo = document.getElementById('vnStampno'), sYes = document.getElementById('vnStampyes'), sSup = document.getElementById('vnStampsup');
+      if (d.dy < -70 && Math.abs(d.dx) < 60) {
+        if (sSup) { sSup.style.opacity = Math.min(1, Math.abs(d.dy) / 200); sSup.style.transform = 'scale(' + (0.7 + Math.min(1, Math.abs(d.dy) / 260) * 0.45) + ')'; }
+        if (sNo) sNo.style.opacity = 0; if (sYes) sYes.style.opacity = 0;
+      } else {
+        var a = Math.min(1, Math.abs(prog)), sc = 0.72 + a * 0.5;
+        if (sNo) { sNo.style.opacity = prog < 0 ? a : 0; sNo.style.transform = 'scale(' + sc + ')'; }
+        if (sYes) { sYes.style.opacity = prog > 0 ? a : 0; sYes.style.transform = 'scale(' + sc + ')'; }
+        if (sSup) sSup.style.opacity = 0;
+      }
+      bumpBtn('skip', prog < -0.55); bumpBtn('like', prog > 0.55);
+    }
+
+    function onMove(e) {
+      if (pendingDrag && pendingDrag.pointerId === e.pointerId && !pendingDrag.promoted) {
+        var pdx = e.clientX - pendingDrag.startX;
+        var pdy = e.clientY - pendingDrag.startY;
+        if (Math.hypot(pdx, pdy) <= 10) return;
+        promoteDrag(pendingDrag, e);
+      }
+      if (!drag || drag.pid !== e.pointerId) return;
+      applyDragMove(drag, e);
+    }
+
+    function clearStamps() {
+      ['no', 'yes', 'sup'].forEach(function (k) { var s = document.getElementById('vnStamp' + k); if (s) s.style.opacity = 0; });
+      bumpBtn('skip', false); bumpBtn('like', false);
+    }
+
+    function onUp(e) {
+      if (pendingDrag && (!drag || !pendingDrag.promoted)) {
+        if (!drag || drag.pid === pendingDrag.pointerId) {
+          pendingDrag = null;
+          return;
+        }
+      }
+      if (!drag) { pendingDrag = null; return; }
+      if (e && e.pointerId != null && e.pointerId !== drag.pid) return;
+      var d = drag; drag = null;
+      pendingDrag = null;
+      detachPointerFallback();
+      d.cur.classList.remove('grab');
+      if (!d.moved) return;
+      /* ★ 300ms 幽靈點擊時間窗：必須在 onUp() 內設定 —— 因為此處已把 drag 設為 null，
+         若改用另一個 pointerup 監聽（後註冊）會讀不到 drag.moved 而永遠不觸發（本輪實測抓到的 bug）。 */
+      var cardEl = document.getElementById('swipeCard');
+      if (cardEl) cardEl.__vnBlockUntil = Date.now() + 300;
+      var fly = Math.abs(d.dx) > 112, up = d.dy < -130 && Math.abs(d.dx) < 70;
+      if (fly || up) {
+        var tx = up ? 0 : (d.dx > 0 ? 700 : -700), ty = up ? -900 : 90;
+        var rot2 = up ? 0 : Math.max(-22, Math.min(22, d.dx * 0.12));
+        d.cur.style.transition = 'transform .38s cubic-bezier(.22,.61,.36,1),opacity .38s';
+        d.cur.style.transform = 'translate(' + tx + 'px,' + ty + 'px) rotate(' + rot2 + 'deg)';
+        d.cur.style.opacity = '0';
+        setTimeout(function () {
+          d.cur.style.transition = ''; d.cur.style.transform = ''; d.cur.style.opacity = '';
+          clearStamps();
+          /* ★ 不在此處 vnRecord：likeCard/skipCard/starCard 本身已被包裝並記錄，重複記錄會讓 ↺ 需按兩次 */
+          if (up) { starCard(); }
+          else if (d.dx > 0) { likeCard(); }
+          else { skipCard(); }
+        }, 340);
+      } else {
+        d.cur.style.transition = 'transform .32s cubic-bezier(.34,1.56,.64,1)';
+        d.cur.style.transform = '';
         clearStamps();
-        /* ★ 不在此處 vnRecord：likeCard/skipCard/starCard 本身已被包裝並記錄，重複記錄會讓 ↺ 需按兩次 */
-        if (up) { starCard(); }
-        else if (d.dx > 0) { likeCard(); }
-        else { skipCard(); }
-      }, 340);
-    } else {
-      d.cur.style.transition = 'transform .32s cubic-bezier(.34,1.56,.64,1)';
-      d.cur.style.transform = '';
-      clearStamps();
-      setTimeout(function () { d.cur.style.transition = ''; }, 330);
+        setTimeout(function () { d.cur.style.transition = ''; }, 330);
+      }
     }
-  }
-  function bindDrag() {
-    var box = document.getElementById('swipeCard');
-    if (!box || box.__vnDrag) return;
-    box.__vnDrag = true;
-    box.addEventListener('pointerdown', onDown);
-    box.addEventListener('pointermove', onMove);
-    box.addEventListener('pointerup', onUp);
-    box.addEventListener('pointercancel', onUp);
-    /* ★ 幽靈點擊抑制改為「300ms 時間窗鎖」（2026-12-10）：
-       拖曳位移 >10px 放開後設 __vnBlockUntil，300ms 內攔截卡片內一切 click；
-       時間到自動失效 → 不再像舊版「旗標式」那樣殘留、誤擋下一次正常輕點。 */
-    box.addEventListener('click', function (e) {
-      if (Date.now() < (box.__vnBlockUntil || 0)) { e.stopPropagation(); e.preventDefault(); }
-    }, true);
-    box.addEventListener('touchend', function (e) {
-      if (Date.now() < (box.__vnBlockUntil || 0)) { e.stopPropagation(); }   /* 攔下 app 原生的 touchend 換圖手勢 */
-    }, true);
-    /* 註：300ms 時間窗在 onUp() 內設定（見該處註解），此處不再另掛 pointerup 監聽。 */
-  }
+
+    function onCancel(e) { onUp(e); }
+
+    function bindDrag() {
+      var box = document.getElementById('swipeCard');
+      if (!box || box.__vnDrag) return;
+      box.__vnDrag = true;
+      box.addEventListener('pointerdown', onDown);
+      box.addEventListener('pointermove', onMove);
+      box.addEventListener('pointerup', onUp);
+      box.addEventListener('pointercancel', onCancel);
+      /* ★ 幽靈點擊抑制改為「300ms 時間窗鎖」（2026-12-10）：
+         拖曳位移 >10px 放開後設 __vnBlockUntil，300ms 內攔截卡片內一切 click；
+         時間到自動失效 → 不再像舊版「旗標式」那樣殘留、誤擋下一次正常輕點。 */
+      box.addEventListener('click', function (e) {
+        if (Date.now() < (box.__vnBlockUntil || 0)) { e.stopPropagation(); e.preventDefault(); }
+      }, true);
+      box.addEventListener('touchend', function (e) {
+        if (Date.now() < (box.__vnBlockUntil || 0)) { e.stopPropagation(); }   /* 攔下 app 原生的 touchend 換圖手勢 */
+      }, true);
+      /* 註：300ms 時間窗在 onUp() 內設定（見該處註解），此處不再另掛 pointerup 監聽。 */
+    }
 
   /* ======================= 6. 常駐操作列 + ↺ 復原 ======================= */
   /* ★★ 防呆鐵律的「正確」實作：有卡 → 常駐可見；空狀態（已滑完）→ 必須遵守 app 的 D-1，隱藏防死鈕。

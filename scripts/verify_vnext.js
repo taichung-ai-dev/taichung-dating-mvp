@@ -146,6 +146,48 @@ async function evaluate(expression) {
 }
 const J = async (expr) => JSON.parse(await evaluate(expr));
 
+async function rect(sel) {
+  return await J(`(function(){ var el=document.querySelector(${JSON.stringify(sel)}); if(!el) return null; var r=el.getBoundingClientRect(); return JSON.stringify({x:r.x,y:r.y,w:r.width,h:r.height}); })()`);
+}
+async function mouseClick(x, y) {
+  await send('Input.dispatchMouseEvent', { type:'mouseMoved', x:x, y:y, button:'none', clickCount:0 });
+  await send('Input.dispatchMouseEvent', { type:'mousePressed', x:x, y:y, button:'left', clickCount:1, buttons:1 });
+  await send('Input.dispatchMouseEvent', { type:'mouseReleased', x:x, y:y, button:'left', clickCount:1, buttons:0 });
+}
+async function touchTap(x, y) {
+  await send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{ x:x, y:y, id:1 }] });
+  await sleep(40);
+  await send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] });
+}
+async function mouseDrag(x0, y0, x1, y1, steps) {
+  steps = steps || 12;
+  await send('Input.dispatchMouseEvent', { type:'mouseMoved', x:x0, y:y0, button:'none', clickCount:0 });
+  await send('Input.dispatchMouseEvent', { type:'mousePressed', x:x0, y:y0, button:'left', clickCount:1, buttons:1 });
+  for (let i = 1; i <= steps; i++) {
+    const x = x0 + (x1 - x0) * i / steps;
+    const y = y0 + (y1 - y0) * i / steps;
+    await send('Input.dispatchMouseEvent', { type:'mouseMoved', x:x, y:y, button:'left', buttons:1 });
+  }
+  await send('Input.dispatchMouseEvent', { type:'mouseReleased', x:x1, y:y1, button:'left', clickCount:1, buttons:0 });
+}
+async function installDragCounters() {
+  await evaluate(`(function(){
+    window.__dragTest = window.__dragTest || { render:0, photoNav:0, wrapped:false };
+    if (!window.__dragTest.wrapped) {
+      window.__dragTest.wrapped = true;
+      var _r = window.renderSwipeCard;
+      window.renderSwipeCard = function () { window.__dragTest.render++; return _r.apply(this, arguments); };
+      if (typeof window.swipePhotoNav === 'function') {
+        var _p = window.swipePhotoNav;
+        window.swipePhotoNav = function (d) { window.__dragTest.photoNav++; return _p(d); };
+      }
+    }
+    window.__dragTest.render = 0;
+    window.__dragTest.photoNav = 0;
+    return 'ok';
+  })()`);
+}
+
 const results = [];
 function check(name, pass, detail) {
   const d = detail == null ? '' : String(detail);
@@ -417,7 +459,8 @@ async function main() {
     var hit=(lb&&lb.width>0)? document.elementFromPoint(lb.x+lb.width/2, lb.y+lb.height/2) : null;
     return JSON.stringify({ display:getComputedStyle(row).display, w:Math.round(row.getBoundingClientRect().width),
       hasHidden: row.classList.contains('hidden'), likeW: lb?Math.round(lb.width):0,
-      hitIsAction: !!(hit && hit.classList && hit.classList.contains('vn-btn')), hitCls: hit?String(hit.className):null });
+      hitIsAction: !!(hit && hit.classList && hit.classList.contains('vn-btn')), hitCls: hit?String(hit.className):null,
+      els: (lb&&lb.width>0)? Array.from(document.elementsFromPoint(lb.x+lb.width/2, lb.y+lb.height/2)).slice(0,6).map(function(e){ return {tag:e.tagName, cls:String(e.className), z:getComputedStyle(e).zIndex, pe:getComputedStyle(e).pointerEvents}; }) : null });
   })()`);
   check('⑬b 還原卡池後操作列立刻回復常駐可見（防呆鐵律）',
     f13b.display === 'flex' && f13b.w > 0 && f13b.hasHidden === false && f13b.hitIsAction === true,
@@ -454,7 +497,79 @@ async function main() {
   check('⑮ 幽靈點擊＝300ms 時間窗鎖（拖曳 >10px 後設定，會自動失效）',
     f15.hasUntil === true && f15.remainMs > 0 && f15.remainMs <= 300, JSON.stringify(f15));
 
-  /* ---------- ⑯⑰ 祝賀頁「繼續滑卡」不進聊天室 ＋ 房間配對橫幅 ---------- */
+  /* ---------- ⑯ 真實輸入：click vs drag（CDP 滑鼠/觸控） ---------- */
+  await evaluate(`(function(){ try { switchSection('swipe'); } catch (e) {} return 'ok'; })()`);
+  await sleep(500);
+  await installDragCounters();
+
+  const lz = await rect('#swipeCard .tapzone.left');
+  const rz = await rect('#swipeCard .tapzone.right');
+  const eb = await rect('.expand-btn');
+  const iz = await rect('.infozone');
+  check('真實輸入：tapzone/expand-btn/infozone 幾何', !!(lz && rz && eb && iz), JSON.stringify({lz:lz, rz:rz, eb:eb, iz:iz}));
+
+  async function resetTo(index) {
+    await evaluate(`(function(){ carouselIndex=${index}; renderSwipeCard(); return 'ok'; })()`);
+    await sleep(600);
+  }
+
+  await resetTo(2);
+  await mouseClick(lz.x + lz.w / 2, lz.y + lz.h * 0.3);
+  await sleep(600);
+  check('真實滑鼠點擊 .tapzone.left 切上一張', (await J('carouselIndex')) === 1, `carouselIndex=${await J('carouselIndex')}`);
+
+  await resetTo(2);
+  await mouseClick(rz.x + rz.w / 2, rz.y + rz.h * 0.3);
+  await sleep(600);
+  check('真實滑鼠點擊 .tapzone.right 切下一張', (await J('carouselIndex')) === 3, `carouselIndex=${await J('carouselIndex')}`);
+
+  await evaluate(`(function(){ if (typeof closeProfileDrawer === 'function') closeProfileDrawer(); carouselIndex=2; renderSwipeCard(); return 'ok'; })()`);
+  await sleep(600);
+  const hit = await J(`(function(){ const b=document.querySelector('.expand-btn'); const r=b.getBoundingClientRect(); const h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2); return JSON.stringify({cls:h?h.className:null,z:getComputedStyle(b).zIndex, id: h ? h.id : null, html:h?h.outerHTML.slice(0,220):null, els:Array.from(document.elementsFromPoint(r.x+r.width/2,r.y+r.height/2)).slice(0,8).map(function(e){ var p=e.parentElement; return {tag:e.tagName, id:e.id||null, cls:String(e.className), z:getComputedStyle(e).zIndex, pos:getComputedStyle(e).position, pe:getComputedStyle(e).pointerEvents, parent:(p? (p.id||p.className||p.tagName):null)}; })}); })()`);
+  check('expand-btn z-index 11 且 elementFromPoint 命中本身', hit.z === '11' && String(hit.cls).indexOf('expand-btn') > -1, JSON.stringify(hit));
+  await mouseClick(eb.x + eb.w / 2, eb.y + eb.h / 2);
+  await sleep(600);
+  check('真實滑鼠點擊 .expand-btn 開啟個人檔案抽屜', (await J(`(function(){ const d=document.getElementById('profileDrawer'); return !d.classList.contains('hidden'); })()`)) === true, 'drawer hidden state checked');
+  await evaluate(`(function(){ if (typeof closeProfileDrawer === 'function') closeProfileDrawer(); return 'ok'; })()`);
+  await sleep(300);
+
+  await resetTo(2);
+  await touchTap(lz.x + lz.w / 2, lz.y + lz.h * 0.3);
+  await sleep(600);
+  check('真實觸控 tap .tapzone.left 切上一張', (await J('carouselIndex')) === 1, `carouselIndex=${await J('carouselIndex')}`);
+
+  await evaluate(`(function(){ if (typeof closeProfileDrawer === 'function') closeProfileDrawer(); carouselIndex=2; renderSwipeCard(); return 'ok'; })()`);
+  await sleep(600);
+  await touchTap(iz.x + iz.w / 2, iz.y + iz.h / 2);
+  await sleep(600);
+  check('真實觸控 tap .infozone 開啟個人檔案抽屜', (await J(`(function(){ const d=document.getElementById('profileDrawer'); return !d.classList.contains('hidden'); })()`)) === true, 'drawer hidden state checked');
+
+  /* ---- 拖曳：60px 應彈回（不切照片/不翻牌）；150px 應完成翻牌 ---- */
+  await evaluate(`(function(){ if (typeof closeProfileDrawer === 'function') closeProfileDrawer(); carouselIndex=2; renderSwipeCard(); return 'ok'; })()`);
+  await sleep(600);
+  const before = await J(`(function(){ return JSON.stringify({len:swipeDeck.length, idx:carouselIndex}); })()`);
+  const start = await rect('.tapzone.left');
+  const x0 = start.x + start.w / 2;
+  const y0 = start.y + start.h * 0.3;
+  await installDragCounters();
+  await mouseDrag(x0, y0, x0 + 60, y0, 10);
+  await sleep(500);
+  const snap = await J(`(function(){ return JSON.stringify({len:swipeDeck.length, idx:carouselIndex, render:window.__dragTest.render, photoNav:window.__dragTest.photoNav}); })()`);
+  check('從 .tapzone 60px 拖曳不切照片/不觸發翻牌', snap.len === before.len && snap.idx === before.idx && snap.render === 0 && snap.photoNav === 0, JSON.stringify({before:before, snap:snap}));
+
+  await evaluate(`(function(){ carouselIndex=2; renderSwipeCard(); return 'ok'; })()`);
+  await sleep(600);
+  await installDragCounters();
+  const before2 = await J(`(function(){ return JSON.stringify({len:swipeDeck.length, idx:carouselIndex}); })()`);
+  await mouseDrag(x0, y0, x0 + 150, y0, 12);
+  await sleep(150);
+  const during = await J(`(function(){ return JSON.stringify({len:swipeDeck.length, idx:carouselIndex, render:window.__dragTest.render, photoNav:window.__dragTest.photoNav}); })()`);
+  check('從 .tapzone 拖曳 >120px 未提前切照片', during.len === before2.len && during.idx === before2.idx && during.render === 0 && during.photoNav === 0, JSON.stringify({before2:before2, during:during}));
+  await sleep(650);
+  const after = await J(`(function(){ return JSON.stringify({len:swipeDeck.length, idx:carouselIndex}); })()`);
+  check('從 .tapzone 拖曳 >120px 正常翻牌（不誤切照片）', after.len === before2.len - 1, JSON.stringify({before2:before2, after:after}));
+
+  /* ---------- ⑰⑰ 祝賀頁「繼續滑卡」不進聊天室 ＋ 房間配對橫幅 ---------- */
   await sleep(400);
   await evaluate(`(function(){ try{ if(!swipeDeck.length) return 'skip'; starCard(); }catch(e){} return 'ok'; })()`);
   await sleep(2200);

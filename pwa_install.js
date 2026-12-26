@@ -67,7 +67,7 @@
       var icon = ios ? '⍐' : '📱';
       var actionText = canPrompt ? CFG.installLabel : (ios ? '加入主畫面教學' : CFG.androidFallback);
       wrap.innerHTML =
-        '<div style="width:min(520px,100%);pointer-events:auto;background:rgba(13,20,36,.86);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border:1px solid rgba(56,189,248,.38);border-radius:18px;padding:14px 16px;box-shadow:0 18px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.10);color:#e2e8f0;font-size:14px;line-height:1.5;">' +
+        '<div style="width:min(520px,100%);pointer-events:none;background:rgba(13,20,36,.86);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border:1px solid rgba(56,189,248,.38);border-radius:18px;padding:14px 16px;box-shadow:0 18px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.10);color:#e2e8f0;font-size:14px;line-height:1.5;">' +
           '<div style="display:flex;gap:12px;align-items:flex-start;">' +
             '<div aria-hidden="true" style="flex:0 0 auto;width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;background:linear-gradient(135deg,rgba(34,211,238,.22),rgba(232,121,249,.20));border:1px solid rgba(56,189,248,.35);">' + icon + '</div>' +
             '<div style="flex:1 1 auto;">' +
@@ -77,8 +77,8 @@
             '</div>' +
           '</div>' +
           '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">' +
-            '<button type="button" data-pwa-close style="appearance:none;border:1px solid rgba(148,163,184,.35);background:rgba(148,163,184,.14);color:#cbd5e1;border-radius:999px;padding:9px 13px;font:inherit;font-weight:700;cursor:pointer;">稍後再說</button>' +
-            '<button type="button" data-pwa-install style="appearance:none;border:0;border-radius:999px;padding:9px 14px;font:inherit;font-weight:800;cursor:pointer;color:#07111f;background:linear-gradient(135deg,#67e8f9,#e879f9);">' + actionText + '</button>' +
+            '<button type="button" data-pwa-close style="appearance:none;pointer-events:auto;border:1px solid rgba(148,163,184,.35);background:rgba(148,163,184,.14);color:#cbd5e1;border-radius:999px;padding:9px 13px;font:inherit;font-weight:700;cursor:pointer;">稍後再說</button>' +
+            '<button type="button" data-pwa-install style="appearance:none;pointer-events:auto;border:0;border-radius:999px;padding:9px 14px;font:inherit;font-weight:800;cursor:pointer;color:#07111f;background:linear-gradient(135deg,#67e8f9,#e879f9);">' + actionText + '</button>' +
           '</div>' +
         '</div>';
       document.body.appendChild(wrap);
