@@ -195,7 +195,7 @@
       return t.closest(
         '#cbPosterDownload, [data-action="send"], [data-action="accept"], ' +
         '[data-action="accept-reply"], [data-haptic="confirm"], .poster-download, ' +
-        '.btn-nod, .chat-nod, #screenSwipe .vn-btn.like'
+        '.btn-nod, .chat-nod, #screenSwipe .vn-btn.like, .circbtn.like'
       );
     }
 

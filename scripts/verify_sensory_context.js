@@ -230,6 +230,14 @@ async function main() {
   check('⑤ 限動海報下載 = [14,30,18]', JSON.stringify(await J('window.__cbVib')) === JSON.stringify([14, 30, 18]),
     'lastVib=' + JSON.stringify(await J('window.__cbVib')));
 
+  await evaluate(`(function(){
+    var b = document.createElement('button'); b.className = 'circbtn like'; b.textContent = 'like';
+    document.body.appendChild(b); b.click(); return true;
+  })()`);
+  await sleep(80);
+  check('⑤ 卡片喜歡按鈕 = [14,30,18]', JSON.stringify(await J('window.__cbVib')) === JSON.stringify([14, 30, 18]),
+    'lastVib=' + JSON.stringify(await J('window.__cbVib')));
+
   await evaluate(`document.querySelector('#__cbTestModal [data-action="send"]').click()`);
   await sleep(80);
   check('⑤ 破冰招呼送出 = [14,30,18]', JSON.stringify(await J('window.__cbVib')) === JSON.stringify([14, 30, 18]),
