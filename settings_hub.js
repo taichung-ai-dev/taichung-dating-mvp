@@ -402,7 +402,7 @@
           </div>
 
           <!-- 16項選填 -->
-          <div class="settings-field"><label>所在城市</label><input type="text" id="pCity" placeholder="例: 台中市西屯區"></div>
+          <div class="settings-field"><label>居住城市</label><input type="text" id="pCity" placeholder="例: 台中市西屯區"><div class="geo-residence-note" id="pResidenceNote">🏠 居住於 —</div></div>
           <div class="settings-field"><label>身高 (cm)</label><input type="number" id="pHeight" placeholder="例: 175"></div>
           <div class="settings-field"><label>體態風格</label><input type="text" id="pBodyType" placeholder="例: 運動健美、勻稱"></div>
           <div class="settings-field"><label>星座</label><select id="pZodiac"><option value="">請選擇</option><option>牡羊座</option><option>金牛座</option><option>雙子座</option><option>巨蟹座</option><option>獅子座</option><option>處女座</option><option>天秤座</option><option>天蠍座</option><option>射手座</option><option>摩羯座</option><option>水瓶座</option><option>雙魚座</option></select></div>

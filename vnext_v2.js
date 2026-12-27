@@ -33,18 +33,24 @@
     return s + '市';
   }
   function vnDistanceText(u) {
-    var target = String((u && u.city) || '').trim();
-    if (!target) return '📍 城市未設定';
-    var label = vnCityLabel(target);
-    var from = '';
-    try { from = (myProfile() && myProfile().city) || cmCurrentCity() || ''; } catch (e) {}
-    if (!from) return '📍 ' + label;
-    var d = null;
-    try { d = cmDistanceKm(from, target); } catch (e) {}
-    if (d === null || d === undefined || !isFinite(d)) return '📍 ' + label;
-    if (d < 1) return '📍 ' + label + ' · 同城約 5 公里內';
-    return '📍 ' + label + ' · 約 ' + Math.round(d) + ' 公里遠';
-  }
+      if (window.CMLocation && typeof window.CMLocation.isReady === 'function' && window.CMLocation.isReady()) {
+        try {
+          var r = window.CMLocation.distanceBetween(myProfile(), u);
+          if (r) return '📍 ' + r.district + ' · ' + r.text;
+        } catch (e) {}
+      }
+      var target = String((u && u.city) || '').trim();
+      if (!target) return '📍 城市未設定';
+      var label = vnCityLabel(target);
+      var from = '';
+      try { from = (myProfile() && myProfile().city) || cmCurrentCity() || ''; } catch (e) {}
+      if (!from) return '🏠 居住於 ' + label;
+      var d = null;
+      try { d = cmDistanceKm(from, target); } catch (e) {}
+      if (d === null || d === undefined || !isFinite(d)) return '🏠 居住於 ' + label;
+      if (d < 1) return '📍 ' + label + ' · 同城約 5 公里內';
+      return '📍 ' + label + ' · 約 ' + Math.round(d) + ' 公里遠';
+    }
   function me() { try { return currentUser || null; } catch (e) { return null; } }
   function myProfile() { try { return currentProfile || null; } catch (e) { return null; } }
   function deck() { try { return swipeDeck; } catch (e) { return []; } }
@@ -150,10 +156,15 @@
     return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
   }
   function cmDistanceKm(fromCity, toCity) {
-    var a = cmCityCenter(fromCity), b = cmCityCenter(toCity);
-    if (!a || !b) return null;
-    return cmHaversineKm(a, b);
-  }
+      if (window.CMLocation && typeof window.CMLocation.isReady === 'function' && window.CMLocation.isReady()) {
+        var me = window.CMLocation.currentFuzzy();
+        var them = window.CMLocation.profileFuzzy({ city: toCity });
+        if (me && them) return window.CMLocation.distanceKm(me, them);
+      }
+      var a = cmCityCenter(fromCity), b = cmCityCenter(toCity);
+      if (!a || !b) return null;
+      return cmHaversineKm(a, b);
+    }
   function cmCurrentCity() {
     try { if (myProfile() && myProfile().city) return myProfile().city; } catch (e) {}
     try { var v = localStorage.getItem('cm_vn_city') || localStorage.getItem('cm_city'); if (v) return v; } catch (e) {}
