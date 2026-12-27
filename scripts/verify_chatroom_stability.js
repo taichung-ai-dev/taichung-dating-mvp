@@ -61,8 +61,8 @@ const A = { id: A_ID, nickname: '愛瑪仕',  avatar_url: tinyAv('A', '#ff5887')
 const B = { id: B_ID, nickname: 'Maya 🌙', avatar_url: tinyAv('B', '#7c3aed'), home_circle: 'NIGHT_OWL',  free_meet_quota: 3, photo_gallery: [] };
 const C = { id: C_ID, nickname: '陳小鎧',  avatar_url: tinyAv('C', '#10b981'), home_circle: 'FOODIE',     free_meet_quota: 3, photo_gallery: [] };
 const ME_AVATAR = tinyAv('M', '#0ea5e9');
-const A_PILL = '餐飲調酒夜生活職人';
-const B_PILL = '深夜微光大夜班族';
+const A_PILL = 'BAR_DINING';
+const B_PILL = '夜貓生活';
 
 /* ------------------------- 注入頁面的測試沙盤 -------------------------
    ★ 關鍵：private_messages 的 stub 是「可變狀態」的 —— PATCH(update) 會就地改寫

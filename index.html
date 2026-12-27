@@ -1681,8 +1681,8 @@ async function loadMessages(){
 async function sendMessage(){
     const input=document.getElementById('chatInput'), text=input.value.trim(); if(!text||!activeMatchId) return;
     const bad=isDanger(text); const w=document.getElementById('chatWarn');
-    if(bad.length){ w.textContent='⚠️ 訊息含高風險關鍵字（'+bad.join('、')+'），已攔截。'; w.classList.remove('hidden'); return; }
-    w.classList.add('hidden'); input.value='';
+        if (bad.length && !window.__cmChatShieldAllow) { w.textContent='⚠️ 訊息含高風險關鍵字（'+bad.join('、')+'），已攔截。'; w.classList.remove('hidden'); return; }
+        w.classList.add('hidden'); input.value='';
     await sbClient.from('private_messages').insert({match_id:activeMatchId,sender_id:currentUser.id,content:text}); loadMessages();
 }
 function viewRoomAlbum(){ openPartnerProfileFromChat(); }   /* 相容舊呼叫點；按鈕已移除 */
@@ -1853,10 +1853,11 @@ if ('serviceWorker' in navigator) {
       <script src="onboarding_v2.js?v=20261226_1"></script>
     <script src="settings_guard_v2.js?v=20261227_1"></script>
     <script src="moments_wall_v2.js?v=20261215_2"></script>
-    <script src="vnext_v2.js?v=20261227_1"></script>
+    <script src="vnext_v2.js?v=20261227_2"></script>
     <script src="geo_distance.js?v=20261227_3"></script>
     <script src="cold_start_icebreaker.js?v=20261227_2"></script>
-  <script src="./pwa_install.js?v=20261224_1"></script>
+        <script src="chat_safety_shield.js?v=20261227_1"></script>
+      <script src="./pwa_install.js?v=20261224_1"></script>
     <script defer src="./ux_polish_badge.js?v=20261225_2"></script>
     <script defer src="./meetup_pulse_realtime.js?v=20261225_2"></script>
     <script defer src="./sensory_context.js?v=20261227_1"></script>

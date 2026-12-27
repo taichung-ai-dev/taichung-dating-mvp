@@ -1015,10 +1015,12 @@
       setTimeout(async function () {
         var inp = document.getElementById('chatInput');
         if (inp && text) {
-          inp.value = text;
-          try { if (typeof sendMessage === 'function') { await sendMessage(); } else { inp.focus(); } }
-          catch (e) { try { inp.focus(); } catch (x) {} }
-        } else if (text) {
+                  inp.value = text;
+                  try { inp.dataset.cmAuto = '1'; } catch (e) {}
+                  try { if (typeof sendMessage === 'function') { await sendMessage(); } else { inp.focus(); } }
+                  catch (e) { try { inp.focus(); } catch (x) {} }
+                  finally { try { delete inp.dataset.cmAuto; } catch (e2) {} }
+                } else if (text) {
           toast('已複製開場白，配對後即可送出');
           try { navigator.clipboard.writeText(text); } catch (e) {}
         }

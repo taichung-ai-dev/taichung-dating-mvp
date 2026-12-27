@@ -35,7 +35,7 @@ jobs:
         run: |
           fail=0
           for f in index.html manifest.json sw.js pwa_install.js assets/pwa-icon-192.png assets/pwa-icon-512.png \
-                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js; do
+                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js chat_safety_shield.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js; do
             if [ -f "$f" ]; then
               echo "  ✅ $f（$(stat -c%s "$f") bytes）"
             else
@@ -60,7 +60,7 @@ jobs:
         run: |
           set -e
           fail=0
-          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js sw.js pwa_install.js; do
+          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js chat_safety_shield.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js sw.js pwa_install.js; do
             if node --check "$f" 2> /tmp/err.txt; then
               echo "  ✅ node --check OK   $f"
             else
@@ -71,7 +71,7 @@ jobs:
           echo "---- 掃描其餘 .js（若有）----"
           while IFS= read -r f; do
             case "$f" in
-              ./onboarding_v2.js|./settings_guard_v2.js|./moments_wall_v2.js|./vnext_v2.js|./cold_start_icebreaker.js|./ux_polish_badge.js|./meetup_pulse_realtime.js|./sensory_context.js|./sw.js|./pwa_install.js) continue ;;
+              ./onboarding_v2.js|./settings_guard_v2.js|./moments_wall_v2.js|./vnext_v2.js|./cold_start_icebreaker.js|./chat_safety_shield.js|./ux_polish_badge.js|./meetup_pulse_realtime.js|./sensory_context.js|./sw.js|./pwa_install.js) continue ;;
             esac
             if node --check "$f" 2> /tmp/err2.txt; then
               echo "  ✅ $f"
@@ -103,7 +103,7 @@ jobs:
       - name: ⑤ index.html 關鍵外掛載入檢查（版本號格式）
         run: |
           fail=0
-          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js pwa_install.js; do
+          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js chat_safety_shield.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js pwa_install.js; do
             if grep -q "$f" index.html; then
               echo "  ✅ index.html 有載入 $f → $(grep -o "$f?v=[0-9A-Za-z_]*" index.html | head -1)"
             else
@@ -115,6 +115,16 @@ jobs:
             echo "  ✅ cold_start_icebreaker.js?v=20261227_2 版本號正確"
           else
             echo "::error::index.html 缺少 cold_start_icebreaker.js?v=20261227_2"; fail=1
+          fi
+          if awk '/cold_start_icebreaker\.js\?v=20261227_2/{c=NR} /chat_safety_shield\.js\?v=20261227_1/{s=NR} END{exit !(c && s && s > c)}' index.html; then
+            echo "  ✅ chat_safety_shield.js?v=20261227_1 載於 cold 之後"
+          else
+            echo "::error::chat_safety_shield.js 缺失或未載於 cold_start_icebreaker 之後"; fail=1
+          fi
+          if grep -q "chat_safety_shield.js?v=20261227_1" index.html; then
+            echo "  ✅ chat_safety_shield.js?v=20261227_1 版本號正確"
+          else
+            echo "::error::index.html 缺少 chat_safety_shield.js?v=20261227_1"; fail=1
           fi
           if grep -q "settings_hub.js?v=20261227_3" index.html; then
             echo "  ✅ settings_hub.js?v=20261227_3 版本號正確"
@@ -156,10 +166,10 @@ jobs:
           else
             echo "::error::index.html 缺少 sensory_context.js?v=20261227_1"; fail=1
           fi
-          if grep -q "const CACHE = 'circle-match-v22'" sw.js; then
-            echo "  ✅ sw.js circle-match-v22 版本號正確"
+          if grep -q "const CACHE = 'circle-match-v23'" sw.js; then
+            echo "  ✅ sw.js circle-match-v23 版本號正確"
           else
-            echo "::error::sw.js 缺少 circle-match-v22"; fail=1
+            echo "::error::sw.js 缺少 circle-match-v23"; fail=1
           fi
           exit ${fail}
 
@@ -233,9 +243,16 @@ jobs:
 
           echo "---- (9) 回歸檢測腳本必須存在且語法合法 ----"
           if [ -f scripts/verify_chatroom_stability.js ] && node --check scripts/verify_chatroom_stability.js; then
-            echo "  ✅ scripts/verify_chatroom_stability.js 存在且 node --check OK（8 項斷言）"
+            echo "  ✅ scripts/verify_chatroom_stability.js 存在且 node --check OK（22 項斷言）"
           else
             echo "::error::scripts/verify_chatroom_stability.js 缺失或語法錯誤"; fail=1
+          fi
+
+          echo "---- (10) chat_safety_shield 行為驗收腳本必須存在且語法合法 ----"
+          if [ -f scripts/verify_chat_safety_shield.js ] && node --check scripts/verify_chat_safety_shield.js; then
+            echo "  ✅ scripts/verify_chat_safety_shield.js 存在且 node --check OK（18 項斷言）"
+          else
+            echo "::error::scripts/verify_chat_safety_shield.js 缺失或語法錯誤"; fail=1
           fi
 
           exit ${fail}
@@ -370,7 +387,7 @@ jobs:
           g vnext_v2.js "#profileDrawer .drawer-actions{position:static!important" "操作列靜態置底"
 
           echo "---- (10) sw.js 快取版本必須 >= v4（vNext 上線破快取） ----"
-          if grep -q "circle-match-v22" sw.js; then
+          if grep -q "circle-match-v23" sw.js; then
             echo "  ✅ sw.js 快取版本已遞增（$(grep -o "circle-match-v[0-9]*" sw.js | head -1)）"
           else
             echo "::error::sw.js 快取版本未遞增（仍為 v3 或更舊）— 手機 PWA 將咬住舊檔"; fail=1
@@ -447,12 +464,13 @@ jobs:
           fi
 
           echo "---- (9) 版本遞增 ----"
-          if grep -q "circle-match-v22" sw.js; then
+          if grep -q "circle-match-v23" sw.js; then
             echo "  ✅ sw.js = $(grep -o 'circle-match-v[0-9]*' sw.js | head -1)"
           else
-            echo "::error::sw.js 未遞增至 v22+"; fail=1
+            echo "::error::sw.js 未遞增至 v23+"; fail=1
           fi
-          g index.html "vnext_v2.js?v=20261227_1" "外掛版號 20261227_1"
+          g index.html "vnext_v2.js?v=20261227_2" "外掛版號 20261227_2"
+          g index.html "chat_safety_shield.js?v=20261227_1" "聊天安全護盾版號 20261227_1"
           g index.html "pwa_install.js?v=20261224_1" "PWA 安裝外掛版號 20261224_1"
           g index.html "cold_start_icebreaker.js?v=20261227_2" "冷啟動/破冰外掛版號 20261227_2"
           g index.html "ux_polish_badge.js?v=20261225_2" "UI polish 外掛版號 20261225_2"
@@ -539,8 +557,9 @@ jobs:
 
           echo "---- (7) sw.js / 版本 ----"
           g sw.js "fetch(req, { cache: 'no-store' })" 'HTML/JS fetch no-store'
-          g sw.js "const CACHE = 'circle-match-v22'" 'sw.js CACHE v22'
-          g index.html 'vnext_v2.js?v=20261227_1' 'vnext 版號 20261227_1'
+          g sw.js "const CACHE = 'circle-match-v23'" 'sw.js CACHE v23'
+          g index.html 'vnext_v2.js?v=20261227_2' 'vnext 版號 20261227_2'
+          g index.html 'chat_safety_shield.js?v=20261227_1' '護盾版號 20261227_1'
           g index.html 'geo_distance.js?v=20261227_3' 'geo 版號 20261227_3'
           g vnext_v2.js 'function vnDistanceText' 'vnext 真實距離函式'
           g vnext_v2.js 'cmDistanceKm' 'vnext 使用 Haversine'
@@ -666,6 +685,35 @@ jobs:
 
           exit ${fail}
 
+      - name: ⑯ chat_safety_shield 核心放行/霧/水印/節奏/版本靜態防呆
+        run: |
+          fail=0
+          g() { if grep -qF -- "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if grep -qF -- "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+
+          echo "---- (1) core 保留預設防護並支援 shield 單次放行 ----"
+          g index.html 'if (bad.length && !window.__cmChatShieldAllow)' 'core 只有無 shield 許可才硬封'
+          g index.html 'chat_safety_shield.js?v=20261227_1' 'index 載入護盾 20261227_1'
+
+          echo "---- (2) 外掛：提示/起霧/水印/節奏/圖片排除/自動開場豁免 ----"
+          g chat_safety_shield.js '__cmChatShieldAllow' '外掛單次放行許可'
+          g chat_safety_shield.js 'cb-chat-fog' '起霧 class'
+          g chat_safety_shield.js 'data-cb-watermark' '浮水印屬性'
+          g chat_safety_shield.js 'insertFromPaste' '貼上豁免'
+          g chat_safety_shield.js 'insertFromDrop' '拖曳豁免'
+          g chat_safety_shield.js 'compositionstart' '輸入法組成處理'
+          g chat_safety_shield.js '.bubble-row > img' '頭像嚴格排除'
+          g chat_safety_shield.js 'cmAuto' 'vnext 自動開場標記'
+          g chat_safety_shield.js 'insertBefore' '提示槽插入'
+          ng chat_safety_shield.js 'alert(' '禁止 alert() 遮罩'
+
+          echo "---- (3) sw v23 / vnext 20261227_2 / 護盾版號 ----"
+          g sw.js "const CACHE = 'circle-match-v23'" 'sw.js CACHE v23'
+          g index.html 'vnext_v2.js?v=20261227_2' 'vnext 版號 20261227_2'
+          g index.html 'chat_safety_shield.js?v=20261227_1' '護盾版號 20261227_1'
+
+          exit ${fail}
+
       - name: 產出檢查摘要
         if: always()
         run: |
@@ -675,7 +723,7 @@ jobs:
             echo "| 檢查項 | 說明 |"
             echo "| --- | --- |"
             echo "| index.html 大小 | > 10KB |"
-            echo "| 外掛語法 | node --check × 9 |"
+            echo "| 外掛語法 | node --check × 11 |"
             echo "| 內嵌 script | 語法檢驗 |"
             echo "| 檔案存在性 | 誤刪即攔截 |"
             echo ""
