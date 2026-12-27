@@ -11,12 +11,12 @@
    覆蓋：
      A. static：index 掛載版號、外掛 36 圈×3 句、SQL 私密位址/RLS/RPC/降級碼
      B. pure：CIRCLE_ICEBREAKERS 完整、same/cross 破冰句
-     C. pending：A 發起後 sendMessage 不能連續送；B 看到 pending modal
-     D. respond：respond_chat_opt_in 把 pending -> matched
-     E. degrade：42P01 時 openChatRoom 安全降級呼叫舊入口
-     F. ice：膠囊只填 input + focus，不自動送出
-     G. empty：#vnEmptyGuidance 動態出現同城/跨城/全部三道備援
-     H. list：pending 列顯示「💌 等待對方點頭」可點開
+     C. pending -> 直接聊天：A 發起後不再卡住，B 直接入室、無彈窗、可自由發送
+          D. respond：respond_chat_opt_in 把 pending -> matched
+          E. ice：輸入框上方 3 顆膠囊可填入、可換一組、可關閉
+          F. empty：#vnEmptyGuidance 動態出現同城/跨城/全部三道備援
+          G. list：#messagesList 依 partner_id 去重、無 pending 輔助列、新配對卡保留
+          H. sameCity / crossCity fallback
 ============================================================================ */
 'use strict';
 
@@ -154,16 +154,20 @@ class El {
     this.textContent = this._innerHTML.replace(/<[^>]+>/g, '');
     this.children = [];
     if (this.id === 'cmIceBar') {
-      const re = /<button[^>]*data-ice="(\d)"[^>]*>([\s\S]*?)<\/button>/g;
-      let m;
-      while ((m = re.exec(this._innerHTML))) {
-        const b = new El('button');
-        b.dataset.ice = m[1];
-        b.textContent = m[2];
-        b.classList.add('cm-ice-pill');
-        this.appendChild(b);
-      }
-    } else if (this.id === 'vnEmptyGuidance' || this.id === 'swipeCard' || this.id === 'vnEmptyCard') {
+          const re = /<button\b([^>]*)>([\s\S]*?)<\/button>/g;
+          let m;
+          while ((m = re.exec(this._innerHTML))) {
+            const attrs = m[1] || '';
+            const b = new El('button');
+            b.textContent = m[2];
+            const ice = attrs.match(/data-ice="(\d)"/);
+            if (ice) b.dataset.ice = ice[1];
+            const action = attrs.match(/data-ice-action="([^"]+)"/);
+                    if (action) b.dataset['ice-action'] = action[1];
+            if (/cm-ice-pill/.test(attrs)) b.classList.add('cm-ice-pill');
+            this.appendChild(b);
+          }
+        } else if (this.id === 'vnEmptyGuidance' || this.id === 'swipeCard' || this.id === 'vnEmptyCard') {
       const re = /<button[^>]*data-cold="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g;
       let m;
       while ((m = re.exec(this._innerHTML))) {
@@ -420,25 +424,31 @@ function testStatic() {
   const sqlExists = fs.existsSync(SQL);
   const sql = sqlExists ? fs.readFileSync(SQL, 'utf8') : '';
 
-  includes(index, 'cold_start_icebreaker.js?v=20261227_1', 'index 載入外掛且版號 20261227_1');
-  includes(index, 'vnext_v2.js?v=20261227_1', 'index 載入 vnext_v2 20261227_1');
-    includes(index, 'geo_distance.js?v=20261227_3', 'index 載入 geo_distance 20261227_3');
-      includes(index, 'pwa_install.js?v=20261224_1', 'index 仍載入 pwa_install');
-      includes(index, 'sensory_context.js?v=20261227_1', 'index 載入感官/時鐘外掛且版號 20261227_1');
-      ok(index.indexOf('cold_start_icebreaker.js?v=20261227_1') > index.indexOf('vnext_v2.js?v=20261227_1'), '掛載位置在 vnext 之後');
-      ok(index.indexOf('cold_start_icebreaker.js?v=20261227_1') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
-      ok(index.indexOf('sensory_context.js?v=20261227_1') > index.indexOf('meetup_pulse_realtime.js?v=20261225_2'), '掛載位置在 meetup 之後');
-      ok(index.indexOf('geo_distance.js?v=20261227_3') > index.indexOf('vnext_v2.js?v=20261227_1'), 'geo 載入在 vnext 之後');
-      ok(index.indexOf('geo_distance.js?v=20261227_3') < index.indexOf('cold_start_icebreaker.js?v=20261227_1'), 'geo 載入在 cold_start 之前');
+  includes(index, 'cold_start_icebreaker.js?v=20261227_2', 'index 載入外掛且版號 20261227_2');
+    includes(index, 'vnext_v2.js?v=20261227_1', 'index 載入 vnext_v2 20261227_1');
+      includes(index, 'geo_distance.js?v=20261227_3', 'index 載入 geo_distance 20261227_3');
+        includes(index, 'pwa_install.js?v=20261224_1', 'index 仍載入 pwa_install');
+        includes(index, 'sensory_context.js?v=20261227_1', 'index 載入感官/時鐘外掛且版號 20261227_1');
+        ok(index.indexOf('cold_start_icebreaker.js?v=20261227_2') > index.indexOf('vnext_v2.js?v=20261227_1'), '掛載位置在 vnext 之後');
+        ok(index.indexOf('cold_start_icebreaker.js?v=20261227_2') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
+        ok(index.indexOf('sensory_context.js?v=20261227_1') > index.indexOf('meetup_pulse_realtime.js?v=20261225_2'), '掛載位置在 meetup 之後');
+        ok(index.indexOf('geo_distance.js?v=20261227_3') > index.indexOf('vnext_v2.js?v=20261227_1'), 'geo 載入在 vnext 之後');
+        ok(index.indexOf('geo_distance.js?v=20261227_3') < index.indexOf('cold_start_icebreaker.js?v=20261227_2'), 'geo 載入在 cold_start 之前');
   notIncludes(index, '已滑完所有候選', 'index 無舊空卡文案');
   notIncludes(index, 'onclick="loadSwipeDeck()"', 'index 無舊重新載入 onclick');
+  includes(index, 'Array.from(new Set(Array.from(matchedIds)', 'renderChatList 依 partner_id 去重');
+  includes(plugin, 'iceBarDismissedFor', '靈感膠囊可關閉');
 
   includes(plugin, 'CIRCLE_ICEBREAKERS', '外掛含 CIRCLE_ICEBREAKERS');
-  includes(plugin, '💌 等待對方點頭', 'pending 標示正確');
-  includes(plugin, '42P01', '42P01 降級偵測');
-  includes(plugin, 'PGRST205', 'PGRST205 降級偵測');
-  includes(plugin, 'request_chat_opt_in', 'request_chat_opt_in RPC');
-  includes(plugin, 'respond_chat_opt_in', 'respond_chat_opt_in RPC');
+    includes(plugin, 'warmAvatar', '外掛含暖色首字 fallback');
+    includes(plugin, 'cm-ice-refresh', '外掛含「換一組」控制');
+    includes(plugin, 'cm-ice-close', '外掛含「關閉」控制');
+    includes(plugin, '42P01', '42P01 降級偵測');
+    includes(plugin, 'PGRST205', 'PGRST205 降級偵測');
+    includes(plugin, 'request_chat_opt_in', 'request_chat_opt_in RPC');
+    includes(plugin, 'respond_chat_opt_in', 'respond_chat_opt_in RPC');
+    notIncludes(plugin, 'api.dicebear', '外掛不使用 DiceBear');
+    notIncludes(index, 'api.dicebear', 'index 不使用 DiceBear');
   includes(plugin, '✨ 暫時滑完這一輪的同頻夥伴了', '新主標題');
   includes(plugin, '別擔心，我們幫你從「同城相近氣質」到「全台同頻生活圈」繼續尋找有緣人', '新副標題');
   includes(plugin, '🌐 探索全部生活圈', '按鈕1 新文案');
@@ -468,10 +478,10 @@ function testStatic() {
   }
 
   includes(ci, 'cold_start_icebreaker.js', 'CI 檔案清單含外掛');
-  includes(ci, 'cold_start_icebreaker.js?v=20261227_1', 'CI 含外掛版號');
-  includes(ci, 'sensory_context.js', 'CI 檔案清單含感官/時鐘外掛');
-    includes(ci, 'sensory_context.js?v=20261227_1', 'CI 含感官/時鐘外掛版號 20261227_1');
-    includes(ci, 'circle-match-v21', 'CI 含 sw v21');
+  includes(ci, 'cold_start_icebreaker.js?v=20261227_2', 'CI 含外掛版號');
+    includes(ci, 'sensory_context.js', 'CI 檔案清單含感官/時鐘外掛');
+      includes(ci, 'sensory_context.js?v=20261227_1', 'CI 含感官/時鐘外掛版號 20261227_1');
+      includes(ci, 'circle-match-v22', 'CI 含 sw v22');
     includes(ci, '⑮ 夜間情境膠囊 28–32px', 'CI 含 28px 膠囊/卡片高度檢查');
   includes(ci, '⑭ 空牌堆單一居中卡', 'CI 含空牌堆靜態檢查');
   includes(ci, '🔄 重新整理推薦名單', 'CI 含新重新整理文案');
@@ -511,7 +521,7 @@ function testPure() {
   const { ctx } = makeSandbox();
   const T = ctx.__cmColdStartTest;
   assert(T, 'plugin boot 並暴露測試 hook');
-  assert(T.version === '20261227_1', '版本號 20261227_1');
+  assert(T.version === '20261227_2', '版本號 20261227_2');
   const keys = Object.keys(T.CIRCLE_ICEBREAKERS);
   assert(keys.length === 36, '36 圈 key');
   assert(keys.every((k) => T.CIRCLE_ICEBREAKERS[k].length === 3), '每圈 3 句');
@@ -522,7 +532,7 @@ function testPure() {
 }
 
 function testPendingAndRespond() {
-  console.log('\n[C] pending / respond');
+  console.log('\n[C] pending -> direct chat');
   const state = {
     currentUser: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
     profile: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
@@ -542,35 +552,36 @@ function testPendingAndRespond() {
   const T = ctx.__cmColdStartTest;
   assert(T, 'pending 沙箱 hook');
 
-  // A 是發起方：sendMessage 應被擋下，不能洗版
-  ctx.activeMatchId = 'match-1';
-  ctx.roomPartnerId = 'u-b';
-  ctx.swipeDeck = [];
   return Promise.resolve()
     .then(async () => {
-      await ctx.sendMessage();
-      assert((state.sendCalls || 0) === 0, 'A 發起 pending 時 sendMessage 不能送出（0 次）');
+      ctx.activeMatchId = 'match-1';
+      ctx.roomPartnerId = 'u-b';
+      ctx.swipeDeck = [];
 
-      // 切換 B：接收方應看到 pending modal，且不能直接送自由訊息
+      // A 仍是 pending 發起方：也不彈窗，直接開房與自由送訊
+      await ctx.openChatRoom('u-b', 'B');
+      assert((state.openCalls || 0) === 1, 'pending 匹配仍直接開聊舊入口');
+      assert(!(document.getElementById('cmColdModal') && document.getElementById('cmColdModal').classList.contains('on')), 'pending 不再顯示破冰彈窗');
+
+      await ctx.sendMessage();
+      assert((state.sendCalls || 0) === 1, 'A 發起 pending 也可自由送出（1 次）');
+
+      // 切換 B：接收方同樣直接開/送，不卡在等點頭
       ctx.currentUser = { id: 'u-b', nickname: 'B', home_circle: 'NIGHT_OWL', city: '台中' };
       ctx.currentProfile = ctx.currentUser;
       state.currentUser = ctx.currentUser;
       state.profile = ctx.currentProfile;
       await ctx.sendMessage();
-      assert((state.sendCalls || 0) === 0, 'B 接收 pending 時 sendMessage 不能直接送出');
-      const modal = document.getElementById('cmColdModal');
-      assert(modal && modal.classList.contains('on'), 'B 看到 💌 等待對方點頭 modal');
-      assert(modal && modal.__cmColdOpt && modal.__cmColdOpt.kind === 'pending', 'modal 狀態 pending');
-      assert(modal && modal.__cmColdOpt.row && modal.__cmColdOpt.row.initiator_id === 'u-a', 'modal 顯示 A 的邀請');
+      assert((state.sendCalls || 0) === 2, 'B 接收 pending 也可自由送出（2 次）');
+      assert(!(document.getElementById('cmColdModal') && document.getElementById('cmColdModal').classList.contains('on')), '接收方也不彈窗');
 
-      // B 回覆/點頭 -> matched
+      // 保留舊 RPC 的 paired 行為測試（不影響新前端鎖）
       const r = await T.respondOptIn('match-1', '好的，七點');
       assert(r && r.row && r.row.status === 'matched', 'respond_chat_opt_in 轉 matched');
       assert(state.chatRows[0].status === 'matched', '狀態已在模擬 DB 更新 matched');
 
-      // 之後 sendMessage 應放行
       await ctx.sendMessage();
-      assert((state.sendCalls || 0) === 1, 'matched 後 sendMessage 放行舊入口');
+      assert((state.sendCalls || 0) === 3, 'matched 後 sendMessage 仍放行舊入口（3 次）');
     })
     .catch((e) => errors.push('pending/respond 例外：' + e.message));
 }
@@ -637,19 +648,27 @@ function testIce() {
   ctx.matchedProfiles['u-b'] = state.profiles.find((p) => p.id === 'u-b');
   ctx.matchedIds.add('u-b');
   T.refreshIceBar();
-  const bar = document.getElementById('cmIceBar');
-  assert(bar, '輸入框上出現 #cmIceBar');
-  assert(bar && bar.children.length === 3, '渲染 3 顆膠囊');
-  const pills = bar ? bar.querySelectorAll('.cm-ice-pill') : [];
-  assert(pills.length === 3, '膠囊可查到 3 個');
-  if (pills[0]) {
-    const expected = T.pickIcebreakers('FOOD_COFFEE', 'NIGHT_OWL')[0];
-    pills[0].click();
-    assert(input.value === expected, '點擊膠囊只填入輸入框');
-    assert(document.activeElement === input, '點擊後聚焦 input');
+    const bar = document.getElementById('cmIceBar');
+    assert(bar, '輸入框上出現 #cmIceBar');
+    const pills = bar ? bar.querySelectorAll('.cm-ice-pill') : [];
+    assert(pills.length === 3, '顯示 3 顆破冰靈感膠囊');
+    assert(bar && bar.querySelector('[data-ice-action="shuffle"]'), '存在「換一組」控制');
+    assert(bar && bar.querySelector('[data-ice-action="close"]'), '存在「關閉」控制');
+    if (pills[0]) {
+      const expected = T.pickIcebreakers('FOOD_COFFEE', 'NIGHT_OWL')[0];
+      pills[0].click();
+      assert(input.value === expected, '點擊膠囊只填入輸入框');
+      assert(document.activeElement === input, '點擊後聚焦 input');
+    }
+    assert((state.sendCalls || 0) === 0, '膠囊點擊不自動送出');
+    if (bar) {
+      bar.querySelector('[data-ice-action="shuffle"]').click();
+          assert(bar.dataset.cmShuffle === '1', '換一組會重新洗牌');
+          assert(bar.querySelectorAll('.cm-ice-pill').length === 3, '換一組後仍 3 顆膠囊');
+          bar.querySelector('[data-ice-action="close"]').click();
+          assert(bar.parentNode === null, '關閉後移除靈感膠囊');
+    }
   }
-  assert((state.sendCalls || 0) === 0, '膠囊點擊不自動送出');
-}
 
 function testEmptyGuidance() {
   console.log('\n[F] empty guidance');
@@ -739,7 +758,7 @@ function testFallback() {
 }
 
 function testPendingList() {
-  console.log('\n[G] pending chat list');
+  console.log('\n[G] pending list disabled / dedupe');
   const state = {
     currentUser: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
     profile: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
@@ -762,21 +781,19 @@ function testPendingList() {
   const ml = document.createElement('div');
   ml.id = 'messagesList';
   document.body.appendChild(ml);
-  const placeholder = document.createElement('p');
-  placeholder.className = 'sub';
-  ml.appendChild(placeholder);
+  const nr = document.createElement('div');
+    nr.id = 'newMatchesRow';
+    const card = document.createElement('div');
+      card.classList.add('new-card');
+      card.setAttribute('data-partner-id', 'u-b');
+      card.textContent = 'B';
+    nr.appendChild(card);
+    document.body.appendChild(nr);
   return T.decoratePendingRows().then(() => {
-    const wrap = document.getElementById('cmPendingRows');
-    assert(wrap, '出現 pending 區塊');
-    assert(wrap && wrap.children.length === 1, 'pending 列 1 筆');
-    const row = wrap && wrap.children[0];
-    assert(row && row.textContent && row.textContent.includes('💌 等待對方點頭'), '聊天列表顯示等待點頭');
-    if (row) {
-      row.onclick();
-      const modal = document.getElementById('cmColdModal');
-      assert(modal && modal.classList.contains('on'), '點 pending 列可開 modal');
-      assert(modal && modal.__cmColdOpt && modal.__cmColdOpt.kind === 'pending', 'modal 狀態 pending');
-    }
+    assert(!document.getElementById('cmPendingRows'), '不插入 pending 區塊');
+    assert(ml.querySelectorAll('.cm-pending-row').length === 0, 'messagesList 無 pending 列');
+        const kept = nr.querySelector('.new-card');
+                assert(kept && kept.getAttribute('data-partner-id') === 'u-b', '新配對卡仍保留，不被刪除');
   }).catch((e) => errors.push('pending list 例外：' + e.message));
 }
 

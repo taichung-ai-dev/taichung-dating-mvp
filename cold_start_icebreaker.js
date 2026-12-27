@@ -1,17 +1,17 @@
 /* ============================================================================
-   cold_start_icebreaker.js — v20261227_1
+   cold_start_icebreaker.js — v20261227_2
    CircleMatch / Dating_MVP 獨立水密隔艙外掛
 
    範圍：
      ① 冷啟動空狀態：#vnEmptyGuidance 動態重建、同城/跨城備援、清 f.circle 漏洞
-     ② 雙向點頭開聊鎖：包裝 openChatRoom / sendMessage / renderChatList
+     ② 配對即自由開聊：包裝 openChatRoom / sendMessage，不再以 pending/greeting 阻斷
      ③ 圈層破冰任務卡：CIRCLE_ICEBREAKERS（全 36 圈 × 3 句）＋ 輸入框上方膠囊
 
    鐵律：
      - 不修改 Auth / OAuth / index.html 既有核心函式邏輯；只包裝外部入口。
-     - 不寫入 private_messages 直到對方點頭；pending 只存在 chat_opt_ins。
+     - 配對後直接開聊與自由發送；chat_opt_ins 僅保留舊狀態資料，不再阻斷 UI。
      - 若 chat_opt_ins / RPC 尚未建立（42P01 / PGRST205 / PGRST202），自動降級為舊模式，不阻斷使用。
-     - 破冰膠囊只填入 input + focus，不自動送出。
+     - 破冰膠囊只填入 input + focus，不自動送出；可換一組或關閉。
 ============================================================================ */
 (function () {
   'use strict';
@@ -19,7 +19,7 @@
   if (window.__cmColdStartLoaded) return;
   window.__cmColdStartLoaded = true;
 
-  var VERSION = '20261227_1';
+  var VERSION = '20261227_2';
   var LS_FILTERS = 'cm_vn_filters';
   var LABEL_WAIT = '💌 等待對方點頭';
   var LABEL_INVITE = '💌 新的破冰邀請';
@@ -221,6 +221,7 @@
   var degraded = false;
   var degradeReason = '';
   var iceBar = null;
+  var iceBarDismissedFor = null;
   var uiBusy = false;
   var uiTimer = null;
 
@@ -270,11 +271,36 @@
     return (u && (u.avatar_url || '')) || '';
   }
 
+  function warmAvatar(u) {
+    try {
+      var raw = String((u && (u.nickname || u.id)) || '友').trim();
+      var ch = Array.from(raw)[0] || '友';
+      var seed = String((u && u.id) || raw);
+      var h = 0;
+      for (var i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+      var c1 = ['#f97316', '#ec4899', '#0ea5e9', '#22c55e', '#a855f7'][h % 5];
+      var c2 = ['#fb923c', '#f472b6', '#38bdf8', '#34d399', '#c084fc'][h % 5];
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="' + esc(raw) + '">'
+        + '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+        + '<stop offset="0%" stop-color="' + c1 + '"/><stop offset="100%" stop-color="' + c2 + '"/>'
+        + '</linearGradient></defs>'
+        + '<rect width="120" height="120" rx="60" fill="url(#g)"/>'
+        + '<text x="60" y="60" text-anchor="middle" dominant-baseline="central" '
+        + 'font-family="Arial, Helvetica, sans-serif" font-size="52" font-weight="700" fill="#ffffff">'
+        + esc(ch) + '</text></svg>';
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    } catch (e) {
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="60" fill="#f97316"/><text x="60" y="60" text-anchor="middle" dominant-baseline="central" font-size="52" fill="#fff">友</text></svg>'
+      );
+    }
+  }
+
   function avatarOf(u) {
     try {
-      if (typeof avatarOf === 'function') return avatarOf(u);
+      if (typeof window !== 'undefined' && typeof window.avatarOf === 'function') return window.avatarOf(u);
     } catch (e) { /* ignore */ }
-    return 'https://api.dicebear.com/7.x/notionists/svg?seed=User';
+    return warmAvatar(u);
   }
 
   function isMissingDb(e) {
@@ -460,6 +486,10 @@
       '  cursor:pointer;font-family:inherit;white-space:nowrap;transition:background .15s,transform .15s;}',
       '.cm-ice-pill:hover{background:rgba(249,115,22,.20);}',
       '.cm-ice-pill:active{transform:scale(.96);}',
+      '.cm-ice-refresh,.cm-ice-close{flex:0 0 auto;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#e5e7eb;',
+      '  border-radius:999px;padding:7px 10px;font-size:.68rem;font-weight:900;line-height:1.2;cursor:pointer;',
+      '  font-family:inherit;white-space:nowrap;transition:background .15s;}',
+      '.cm-ice-refresh:hover,.cm-ice-close:hover{background:rgba(255,255,255,.12);}',
       '.cm-pending-row{cursor:pointer;}',
       '.cm-pending-row .msg-name{color:#fdba74;}',
       '.cm-fallback-bar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);',
@@ -893,6 +923,9 @@
         if (iceBar) { iceBar.remove(); iceBar = null; }
         return;
       }
+      if (iceBarDismissedFor && iceBarDismissedFor !== partnerId) iceBarDismissedFor = null;
+      if (iceBarDismissedFor === partnerId) return;
+      if (iceBar && iceBar.dataset.cmDismissedFor === partnerId) return;
       if (!iceBar) {
         iceBar = document.createElement('div');
         iceBar.id = 'cmIceBar';
@@ -902,12 +935,22 @@
       var host = target.closest ? (target.closest('.chat-input-row') || target.closest('.vn-m-row')) : null;
       var p = partnerId && matchedProfiles ? matchedProfiles[partnerId] : null;
       var arr = pickIcebreakers(profile() && profile().home_circle, p && p.home_circle);
-      var iceSig = (partnerId || '') + '|' + (p && p.home_circle || '') + '|' + arr.join('|');
-      if (iceBar.dataset.cmSig === iceSig && iceBar.parentNode === host) return;
-      if (host && iceBar.parentNode !== host) host.parentNode.insertBefore(iceBar, host);
+      var shuffle = parseInt(iceBar.dataset.cmShuffle || '0', 10) || 0;
+      if (shuffle > 0 && arr.length > 1) {
+        for (var si = arr.length - 1; si > 0; si--) {
+          var sj = Math.floor(Math.random() * (si + 1));
+          var tmp = arr[si]; arr[si] = arr[sj]; arr[sj] = tmp;
+        }
+      }
+      var barHost = host ? host.parentNode : document.body;
+      var iceSig = (partnerId || '') + '|' + (p && p.home_circle || '') + '|' + arr.join('|') + '|shuffle:' + shuffle;
+      if (iceBar.dataset.cmSig === iceSig && iceBar.parentNode === barHost) return;
+      if (iceBar.parentNode !== barHost) barHost.insertBefore(iceBar, host || null);
       iceBar.innerHTML = arr.slice(0, 3).map(function (t, i) {
         return '<button type="button" class="cm-ice-pill" data-ice="' + i + '">' + esc(t) + '</button>';
-      }).join('');
+      }).join('')
+        + '<button type="button" class="cm-ice-refresh" data-ice-action="shuffle" title="換一組靈感">✨ 換一組</button>'
+        + '<button type="button" class="cm-ice-close" data-ice-action="close" title="關閉靈感">✕</button>';
       iceBar.dataset.cmSig = iceSig;
       Array.prototype.forEach.call(iceBar.querySelectorAll('.cm-ice-pill'), function (b) {
         b.onclick = function () {
@@ -916,62 +959,33 @@
           /* 不自動送出 */
         };
       });
+      var shuffleBtn = iceBar.querySelector('[data-ice-action="shuffle"]');
+      if (shuffleBtn) shuffleBtn.onclick = function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        iceBar.dataset.cmShuffle = String(shuffle + 1);
+        refreshIceBar();
+      };
+      var closeBtn = iceBar.querySelector('[data-ice-action="close"]');
+      if (closeBtn) closeBtn.onclick = function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        iceBarDismissedFor = partnerId;
+        iceBar.remove();
+        iceBar = null;
+      };
     } catch (e) { /* ignore */ }
   }
 
   /* ---------------------------- 聊天列表 pending ---------------------------- */
 
   async function decoratePendingRows() {
-    var u = me();
-    if (!u) return;
-    var ml = document.getElementById('messagesList');
-    if (!ml) return;
-    var old = document.getElementById('cmPendingRows');
-    if (old) old.remove();
-    var c = db();
-    if (!c) return;
-    var r = await c.from('chat_opt_ins')
-      .select('*')
-      .or('user_a.eq.' + u.id + ',user_b.eq.' + u.id)
-      .eq('status', 'pending')
-      .limit(50);
-    if (r && r.error) {
-      if (isMissingDb(r.error)) degrade(r.error.message);
-      return;
-    }
-    var rows = (r.data || []).filter(function (x) { return x && x.match_id; });
-    if (!rows.length) return;
-    var wrap = document.createElement('div');
-    wrap.id = 'cmPendingRows';
-    rows.forEach(function (row) {
-      var partner = row.initiator_id === u.id ? row.user_b : row.user_a;
-      var p = (typeof matchedProfiles !== 'undefined' && matchedProfiles[partner]) || {};
-      /* ★ 2026-12-27：對象資料尚未載入（無 id/nickname）時，不 render 「配對對象」
-         也不刪除 #newMatchesRow 的真實卡片；等下一次 loadMatchedIds/renderChatList 再處理。 */
-      if(!p || !p.id || !p.nickname) return;
-      var name = p.nickname;
-      var text = (row.initiator_id === u.id ? LABEL_WAIT : LABEL_INVITE) + '：' + (row.first_message || '');
-      var el = document.createElement('div');
-      el.className = 'msg-row cm-pending-row';
-      el.setAttribute('data-partner-id', partner);
-      el.setAttribute('data-match-id', row.match_id);
-      el.setAttribute('role', 'button');
-      el.setAttribute('tabindex', '0');
-      el.innerHTML = '<img class="avatar56" src="' + esc(avatarOf(p)) + '" alt="">'
-        + '<div class="msg-main"><div class="msg-name">' + esc(name) + '</div>'
-        + '<div class="msg-prev">' + esc(text) + '</div></div>'
-        + '<div class="msg-dot" title="等待點頭"></div>';
-      wrap.appendChild(el);
-      el.onclick = function () { showPending(row, partner, name); };
-      el.onkeydown = function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showPending(row, partner, name); }
-      };
-      try {
-        var nc = document.querySelector('#newMatchesRow .new-card[data-partner-id="' + partner + '"]');
-        if (nc) nc.remove();
-      } catch (e) { /* ignore */ }
-    });
-    ml.insertBefore(wrap, ml.firstChild);
+    /* 2026-12-27：停用 pending 輔助列。
+       不再查 chat_opt_ins、不再在 #messagesList 上方插入 .cm-pending-row、
+       也不刪除 #newMatchesRow 的真實新配對卡。舊 DOM 只做一次清理。 */
+    try {
+      var old = document.getElementById('cmPendingRows');
+      if (old) old.remove();
+    } catch (e) { /* ignore */ }
+    return;
   }
 
   /* ---------------------------- 包裝核心入口 ---------------------------- */
@@ -985,12 +999,16 @@
       try {
         var u = me();
         if (!u || !id) return originalOpenChatRoom.apply(this, arguments);
+        /* 2026-12-27：配對後一律直接開聊。
+           只要 openChatRoom 能取得 match（matchedIds / matches_and_meets），
+           pending 與未點頭狀態都不再彈窗或阻斷；original 會補插/使用 match。 */
         var st = await getOpenState(id);
-        if (st.missing) { degrade(st.error && st.error.message); return originalOpenChatRoom.apply(this, arguments); }
-        if (st.error) { toast('暫時無法開啟聊天：' + (st.error.message || '請稍後再試')); return; }
-        if (st.row && st.row.status === 'matched') return originalOpenChatRoom.apply(this, arguments);
-        if (st.row && st.row.status === 'pending') { showPending(st.row, id, name); return; }
-        showGreeting(st.matchId, id, name);
+        if (st.missing) {
+          degrade(st.error && st.error.message);
+          return originalOpenChatRoom.apply(this, arguments);
+        }
+        if (st.error) console.warn('[cold_start] open state error，仍直接開聊:', st.error.message);
+        return originalOpenChatRoom.apply(this, arguments);
       } catch (e) {
         if (missingAny(e)) { degrade(e && e.message); return originalOpenChatRoom.apply(this, arguments); }
         console.warn('[cold_start] openChatRoom fallback:', e && e.message);
@@ -1010,16 +1028,8 @@
         var u = me();
         var mid = (typeof activeMatchId !== 'undefined') ? activeMatchId : null;
         if (!u || !mid) return originalSendMessage.apply(this, arguments);
-        var st = await getOptInByMatch(mid);
-        if (st.missing) { degrade(st.error && st.error.message); return originalSendMessage.apply(this, arguments); }
-        if (st.error) { toast('暫時無法確認聊天狀態，請再試一次'); return; }
-        if (st.row && st.row.status === 'matched') return originalSendMessage.apply(this, arguments);
-        if (st.row && st.row.status === 'pending') {
-          if (st.row.initiator_id === u.id) { toast('已發出破冰邀請，等待對方點頭，無法連續送出'); return; }
-          showPending(st.row, null, null);
-          return;
-        }
-        showGreeting(st.matchId, null, null);
+        /* 2026-12-27：配對後自由發送；不再查 chat_opt_ins、不再以 pending/greeting 阻斷。 */
+        return originalSendMessage.apply(this, arguments);
       } catch (e) {
         if (missingAny(e)) { degrade(e && e.message); return originalSendMessage.apply(this, arguments); }
         console.warn('[cold_start] sendMessage fallback:', e && e.message);

@@ -359,7 +359,7 @@ body{display:flex;justify-content:center;}
   <!-- ④ 個人資料 -->
   <main id="screenProfile" class="screen hidden">
     <div class="card" style="text-align:center;">
-      <img id="avatarPreview" class="avatar56" style="width:84px;height:84px;border:3px solid var(--green);" src="https://api.dicebear.com/7.x/notionists/svg?seed=User" alt="頭像">
+      <img id="avatarPreview" class="avatar56" style="width:84px;height:84px;border:3px solid var(--green);" src="data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f97316'/%3E%3Cstop offset='1' stop-color='%23ec4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='120' height='120' rx='60' fill='url(%23g)'/%3E%3C/svg%3E" alt="頭像">
       <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 4px;flex-wrap:wrap;">
         <h2 id="memberNickname" style="margin:0;font-size:1.2rem;">會員暱稱</h2>
         <span id="verifiedBadge" class="verified-badge hidden">✅ 已驗證</span>
@@ -391,7 +391,7 @@ body{display:flex;justify-content:center;}
   <main id="screenChatRoom" class="chatroom hidden">
     <div class="chat-head">
       <button class="back" onclick="closeChatRoom()">←</button>
-      <img id="roomAvatar" src="https://api.dicebear.com/7.x/notionists/svg?seed=User" alt="對方頭像"
+      <img id="roomAvatar" src="data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f97316'/%3E%3Cstop offset='1' stop-color='%23ec4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='120' height='120' rx='60' fill='url(%23g)'/%3E%3C/svg%3E" alt="對方頭像"
            role="button" tabindex="0" title="查看對方個人檔案" onclick="openPartnerProfileFromChat()">
       <span class="nm" id="roomName" role="button" tabindex="0" title="查看對方個人檔案" onclick="openPartnerProfileFromChat()">配對對象</span>
     </div>
@@ -661,9 +661,24 @@ function circleLabel(code){
     const c=ALL_CIRCLES.find(x=>x.code===resolved); 
     return c?(c.icon+' '+c.name):(resolved||'未指定圈層'); 
 }
+function warmAvatar(u){
+    const raw=String((u&&(u.nickname||u.id))||'友').trim();
+    const ch=Array.from(raw)[0]||'友';
+    const seed=String((u&&u.id)||raw);
+    let h=0; for(let i=0;i<seed.length;i++) h=(h*31+seed.charCodeAt(i))>>>0;
+    const c1=['#f97316','#ec4899','#0ea5e9','#22c55e','#a855f7'][h%5];
+    const c2=['#fb923c','#f472b6','#38bdf8','#34d399','#c084fc'][h%5];
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="'+esc(raw)+'">'
+      +'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+      +'<stop offset="0%" stop-color="'+c1+'"/><stop offset="100%" stop-color="'+c2+'"/>'
+      +'</linearGradient></defs>'
+      +'<rect width="120" height="120" rx="60" fill="url(#g)"/>'
+      +'<text x="60" y="60" text-anchor="middle" dominant-baseline="central" font-family="Arial, Helvetica, sans-serif" font-size="52" font-weight="700" fill="#ffffff">'+esc(ch)+'</text></svg>';
+    return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
 function avatarOf(u){
     const g = u && Array.isArray(u.photo_gallery) && u.photo_gallery[0];
-    return g || (u&&u.avatar_url) || ('https://api.dicebear.com/7.x/notionists/svg?seed='+encodeURIComponent((u&&u.id)||(u&&u.nickname)||'User'));
+    return g || (u&&u.avatar_url) || warmAvatar(u);
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 function vnCityLabel(city){ var s=String(city||'').trim(); if(!s) return ''; if(/[市縣區]/.test(s)) return s; return s+'市'; }
@@ -1563,7 +1578,8 @@ async function loadMatchedIds(){
 }
 async function renderChatList(){
     const search=(document.getElementById('chatSearch').value||'').trim().toLowerCase();
-    const ids=Array.from(matchedIds).filter(id=>{ const p=matchedProfiles[id]; return !search||((p&&p.nickname||'').toLowerCase().includes(search)); });
+    /* 2026-12-27：嚴格以 partner_id 去重；同一對象只可能出現在 newMatchesRow 或 messagesList 之一。 */
+    const ids=Array.from(new Set(Array.from(matchedIds).filter(id=>{ const p=matchedProfiles[id]; return !search||((p&&p.nickname||'').toLowerCase().includes(search)); })));
     const nr=document.getElementById('newMatchesRow');
     const ml=document.getElementById('messagesList');
     const nw=document.getElementById('newMatchesWrap');
@@ -1839,7 +1855,7 @@ if ('serviceWorker' in navigator) {
     <script src="moments_wall_v2.js?v=20261215_2"></script>
     <script src="vnext_v2.js?v=20261227_1"></script>
     <script src="geo_distance.js?v=20261227_3"></script>
-    <script src="cold_start_icebreaker.js?v=20261227_1"></script>
+    <script src="cold_start_icebreaker.js?v=20261227_2"></script>
   <script src="./pwa_install.js?v=20261224_1"></script>
     <script defer src="./ux_polish_badge.js?v=20261225_2"></script>
     <script defer src="./meetup_pulse_realtime.js?v=20261225_2"></script>
