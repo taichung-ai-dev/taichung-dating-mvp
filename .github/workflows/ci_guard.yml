@@ -111,15 +111,15 @@ jobs:
               fail=1
             fi
           done
-          if grep -q "cold_start_icebreaker.js?v=20261225_5" index.html; then
-            echo "  ✅ cold_start_icebreaker.js?v=20261225_5 版本號正確"
+          if grep -q "cold_start_icebreaker.js?v=20261227_1" index.html; then
+            echo "  ✅ cold_start_icebreaker.js?v=20261227_1 版本號正確"
           else
-            echo "::error::index.html 缺少 cold_start_icebreaker.js?v=20261225_5"; fail=1
+            echo "::error::index.html 缺少 cold_start_icebreaker.js?v=20261227_1"; fail=1
           fi
-          if grep -q "settings_hub.js?v=20261227_2" index.html; then
-            echo "  ✅ settings_hub.js?v=20261227_2 版本號正確"
+          if grep -q "settings_hub.js?v=20261227_3" index.html; then
+            echo "  ✅ settings_hub.js?v=20261227_3 版本號正確"
           else
-            echo "::error::index.html 缺少 settings_hub.js?v=20261227_2"; fail=1
+            echo "::error::index.html 缺少 settings_hub.js?v=20261227_3"; fail=1
           fi
           if grep -q "settings_guard_v2.js?v=20261227_1" index.html; then
             echo "  ✅ settings_guard_v2.js?v=20261227_1 版本號正確"
@@ -151,10 +151,10 @@ jobs:
           else
             echo "::error::index.html 缺少 meetup_pulse_realtime.js?v=20261225_2"; fail=1
           fi
-          if grep -q "sensory_context.js?v=20261226_2" index.html; then
-            echo "  ✅ sensory_context.js?v=20261226_2 版本號正確"
+          if grep -q "sensory_context.js?v=20261227_1" index.html; then
+            echo "  ✅ sensory_context.js?v=20261227_1 版本號正確"
           else
-            echo "::error::index.html 缺少 sensory_context.js?v=20261226_2"; fail=1
+            echo "::error::index.html 缺少 sensory_context.js?v=20261227_1"; fail=1
           fi
           if grep -q "const CACHE = 'circle-match-v21'" sw.js; then
             echo "  ✅ sw.js circle-match-v21 版本號正確"
@@ -454,10 +454,18 @@ jobs:
           fi
           g index.html "vnext_v2.js?v=20261227_1" "外掛版號 20261227_1"
           g index.html "pwa_install.js?v=20261224_1" "PWA 安裝外掛版號 20261224_1"
-          g index.html "cold_start_icebreaker.js?v=20261225_5" "冷啟動/破冰外掛版號 20261225_5"
+          g index.html "cold_start_icebreaker.js?v=20261227_1" "冷啟動/破冰外掛版號 20261227_1"
           g index.html "ux_polish_badge.js?v=20261225_2" "UI polish 外掛版號 20261225_2"
           g index.html "meetup_pulse_realtime.js?v=20261225_2" "meetup 即時/安全確認外掛版號 20261225_2"
-          g index.html "sensory_context.js?v=20261226_2" "感官/時鐘外掛版號 20261226_2"
+          g index.html "sensory_context.js?v=20261227_1" "感官/時鐘外掛版號 20261227_1"
+          g index.html "async function switchSection(sec)" "switchSection 改 async"
+          g index.html "cap.classList.toggle('hidden', sec!=='swipe')" "情境膠囊僅 swipe 顯示"
+          g index.html "await loadMatchedIds()" "切聊天先重撈配對/檔案"
+          g cold_start_icebreaker.js "!p.id || !p.nickname" "pending row 缺資料時 skip"
+          g sensory_context.js "margin:7px auto 0" "膠囊水平置中"
+          g sensory_context.js "box-sizing:border-box" "膠囊 box-sizing"
+          ng sensory_context.js "left:50%" "舊 left 50% 置中寫法已移除"
+          ng sensory_context.js "translateX(-50%)" "舊 translateX 置中寫法已移除"
           g sensory_context.js "function cbHaptic" "cbHaptic 工具"
           g sensory_context.js "'vibrate' in navigator" "vibrate 功能檢測"
           g sensory_context.js "cbHaptic(12)" "12ms 輕觸"
@@ -467,7 +475,8 @@ jobs:
                     g sensory_context.js "cbSensoryCapsule" "情境膠囊"
 
                     echo "---- (10) 設定面板安全區與雲端 currentProfile 回填 ----"
-                    g settings_hub.js "padding-top: calc(12px + env(safe-area-inset-top, 0px)) !important" "overlay safe-area top padding"
+                    g settings_hub.js "padding-top: 0 !important" "overlay 移除重複 safe-area padding"
+                    ng settings_hub.js "padding-top: calc(12px" "overlay 不再含舊 12px+safe padding"
                     g settings_guard_v2.js "padding-top:calc(10px + env(safe-area-inset-top, 0px))" "topbar safe-area top padding"
                     g settings_guard_v2.js "top:0" "topbar sticky top 0"
                     g settings_hub.js "resolveUserId" "settings hub resolves currentUser/currentProfile UID"

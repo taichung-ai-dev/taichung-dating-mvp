@@ -1,7 +1,7 @@
-/* sensory_context.js — v20261226_2
+/* sensory_context.js — v20261227_1
  * 12ms machine-haptic feedback + circadian/weekend context engine.
  * Independent IIFE, fail-soft, no Auth/OAuth changes, zero paid compute.
- * v20261226_2: compact single-line capsule (28–32px) + height compensation for mobile.
+ * v20261227_1: capsule centered via auto margins; hidden outside swipe via switchSection.
  */
 (function () {
   'use strict';
@@ -143,7 +143,7 @@
         'html[data-circadian="night"]{--cb-ambient:rgba(16,185,129,.20);}',
         'html[data-weekend="1"]{--cb-weekend:rgba(251,191,36,.20);}',
         'body::before{content:"";position:fixed;left:0;right:0;top:0;height:45vh;pointer-events:none;z-index:0;background:radial-gradient(120% 80% at 50% -10%,var(--cb-ambient),transparent 70%),radial-gradient(100% 60% at 85% 0%,var(--cb-weekend),transparent 70%);opacity:.5;transition:background 1.2s ease;}',
-        '.cb-sensory-capsule{position:sticky;top:8px;z-index:35;display:flex;align-items:center;width:max-content;max-width:calc(100vw - 16px);margin:7px auto 0;padding:0 8px;height:28px;min-height:28px;border-radius:999px;background:rgba(15,23,42,.86);color:#e2e8f0;border:1px solid rgba(148,163,184,.28);box-shadow:0 8px 22px rgba(0,0,0,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font:600 10px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;}',
+        '.cb-sensory-capsule{position:sticky; top:8px; z-index:35; display:flex; align-items:center; width:max-content; max-width:calc(100vw - 16px); margin:7px auto 0; box-sizing:border-box; padding:0 8px;height:28px;min-height:28px;border-radius:999px;background:rgba(15,23,42,.86);color:#e2e8f0;border:1px solid rgba(148,163,184,.28);box-shadow:0 8px 22px rgba(0,0,0,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font:600 10px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;}',
         'html[data-circadian="morning"] .cb-sensory-capsule{border-color:rgba(125,211,252,.45);}',
         'html[data-circadian="afternoon"] .cb-sensory-capsule{border-color:rgba(52,211,153,.40);}',
         'html[data-circadian="evening"] .cb-sensory-capsule{border-color:rgba(167,139,250,.45);}',

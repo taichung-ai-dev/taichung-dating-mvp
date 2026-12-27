@@ -1,5 +1,5 @@
 /* ============================================================================
-   cold_start_icebreaker.js — v20261225_5
+   cold_start_icebreaker.js — v20261227_1
    CircleMatch / Dating_MVP 獨立水密隔艙外掛
 
    範圍：
@@ -19,7 +19,7 @@
   if (window.__cmColdStartLoaded) return;
   window.__cmColdStartLoaded = true;
 
-  var VERSION = '20261225_5';
+  var VERSION = '20261227_1';
   var LS_FILTERS = 'cm_vn_filters';
   var LABEL_WAIT = '💌 等待對方點頭';
   var LABEL_INVITE = '💌 新的破冰邀請';
@@ -946,7 +946,10 @@
     rows.forEach(function (row) {
       var partner = row.initiator_id === u.id ? row.user_b : row.user_a;
       var p = (typeof matchedProfiles !== 'undefined' && matchedProfiles[partner]) || {};
-      var name = p.nickname || '配對對象';
+      /* ★ 2026-12-27：對象資料尚未載入（無 id/nickname）時，不 render 「配對對象」
+         也不刪除 #newMatchesRow 的真實卡片；等下一次 loadMatchedIds/renderChatList 再處理。 */
+      if(!p || !p.id || !p.nickname) return;
+      var name = p.nickname;
       var text = (row.initiator_id === u.id ? LABEL_WAIT : LABEL_INVITE) + '：' + (row.first_message || '');
       var el = document.createElement('div');
       el.className = 'msg-row cm-pending-row';

@@ -420,16 +420,16 @@ function testStatic() {
   const sqlExists = fs.existsSync(SQL);
   const sql = sqlExists ? fs.readFileSync(SQL, 'utf8') : '';
 
-  includes(index, 'cold_start_icebreaker.js?v=20261225_5', 'index 載入外掛且版號 20261225_5');
+  includes(index, 'cold_start_icebreaker.js?v=20261227_1', 'index 載入外掛且版號 20261227_1');
   includes(index, 'vnext_v2.js?v=20261227_1', 'index 載入 vnext_v2 20261227_1');
     includes(index, 'geo_distance.js?v=20261227_3', 'index 載入 geo_distance 20261227_3');
-    includes(index, 'pwa_install.js?v=20261224_1', 'index 仍載入 pwa_install');
-      includes(index, 'sensory_context.js?v=20261226_2', 'index 載入感官/時鐘外掛且版號 20261226_2');
-          ok(index.indexOf('cold_start_icebreaker.js?v=20261225_5') > index.indexOf('vnext_v2.js?v=20261227_1'), '掛載位置在 vnext 之後');
-          ok(index.indexOf('cold_start_icebreaker.js?v=20261225_5') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
-          ok(index.indexOf('sensory_context.js?v=20261226_2') > index.indexOf('meetup_pulse_realtime.js?v=20261225_2'), '掛載位置在 meetup 之後');
-          ok(index.indexOf('geo_distance.js?v=20261227_3') > index.indexOf('vnext_v2.js?v=20261227_1'), 'geo 載入在 vnext 之後');
-          ok(index.indexOf('geo_distance.js?v=20261227_3') < index.indexOf('cold_start_icebreaker.js?v=20261225_5'), 'geo 載入在 cold_start 之前');
+      includes(index, 'pwa_install.js?v=20261224_1', 'index 仍載入 pwa_install');
+      includes(index, 'sensory_context.js?v=20261227_1', 'index 載入感官/時鐘外掛且版號 20261227_1');
+      ok(index.indexOf('cold_start_icebreaker.js?v=20261227_1') > index.indexOf('vnext_v2.js?v=20261227_1'), '掛載位置在 vnext 之後');
+      ok(index.indexOf('cold_start_icebreaker.js?v=20261227_1') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
+      ok(index.indexOf('sensory_context.js?v=20261227_1') > index.indexOf('meetup_pulse_realtime.js?v=20261225_2'), '掛載位置在 meetup 之後');
+      ok(index.indexOf('geo_distance.js?v=20261227_3') > index.indexOf('vnext_v2.js?v=20261227_1'), 'geo 載入在 vnext 之後');
+      ok(index.indexOf('geo_distance.js?v=20261227_3') < index.indexOf('cold_start_icebreaker.js?v=20261227_1'), 'geo 載入在 cold_start 之前');
   notIncludes(index, '已滑完所有候選', 'index 無舊空卡文案');
   notIncludes(index, 'onclick="loadSwipeDeck()"', 'index 無舊重新載入 onclick');
 
@@ -468,9 +468,9 @@ function testStatic() {
   }
 
   includes(ci, 'cold_start_icebreaker.js', 'CI 檔案清單含外掛');
-  includes(ci, 'cold_start_icebreaker.js?v=20261225_5', 'CI 含外掛版號');
+  includes(ci, 'cold_start_icebreaker.js?v=20261227_1', 'CI 含外掛版號');
   includes(ci, 'sensory_context.js', 'CI 檔案清單含感官/時鐘外掛');
-    includes(ci, 'sensory_context.js?v=20261226_2', 'CI 含感官/時鐘外掛版號 20261226_2');
+    includes(ci, 'sensory_context.js?v=20261227_1', 'CI 含感官/時鐘外掛版號 20261227_1');
     includes(ci, 'circle-match-v21', 'CI 含 sw v21');
     includes(ci, '⑮ 夜間情境膠囊 28–32px', 'CI 含 28px 膠囊/卡片高度檢查');
   includes(ci, '⑭ 空牌堆單一居中卡', 'CI 含空牌堆靜態檢查');
@@ -511,7 +511,7 @@ function testPure() {
   const { ctx } = makeSandbox();
   const T = ctx.__cmColdStartTest;
   assert(T, 'plugin boot 並暴露測試 hook');
-  assert(T.version === '20261225_5', '版本號 20261225_5');
+  assert(T.version === '20261227_1', '版本號 20261227_1');
   const keys = Object.keys(T.CIRCLE_ICEBREAKERS);
   assert(keys.length === 36, '36 圈 key');
   assert(keys.every((k) => T.CIRCLE_ICEBREAKERS[k].length === 3), '每圈 3 句');

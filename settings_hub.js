@@ -14,7 +14,7 @@
           background: rgba(11, 14, 20, 0.85); backdrop-filter: blur(12px);
           z-index: 99999; display: flex; flex-direction: column; justify-content: flex-start;
           align-items: stretch; overflow: hidden; padding: 0;
-          padding-top: calc(12px + env(safe-area-inset-top, 0px)) !important;
+          padding-top: 0 !important;
           box-sizing: border-box;
           color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }

@@ -661,7 +661,10 @@ function circleLabel(code){
     const c=ALL_CIRCLES.find(x=>x.code===resolved); 
     return c?(c.icon+' '+c.name):(resolved||'未指定圈層'); 
 }
-function avatarOf(u){ return (u&&u.avatar_url) || ('https://api.dicebear.com/7.x/notionists/svg?seed='+encodeURIComponent((u&&u.id)||(u&&u.nickname)||'User')); }
+function avatarOf(u){
+    const g = u && Array.isArray(u.photo_gallery) && u.photo_gallery[0];
+    return g || (u&&u.avatar_url) || ('https://api.dicebear.com/7.x/notionists/svg?seed='+encodeURIComponent((u&&u.id)||(u&&u.nickname)||'User'));
+}
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 function vnCityLabel(city){ var s=String(city||'').trim(); if(!s) return ''; if(/[市縣區]/.test(s)) return s; return s+'市'; }
 function vnDistanceTag(userCity, targetCity){
@@ -1091,13 +1094,23 @@ async function showDashboard(){
     await loadMatchedIds(); await loadSwipeDeck(); await loadPosts(); await renderChatList();
     switchSection('swipe');
 }
-function switchSection(sec){
+async function switchSection(sec){
     currentSection=sec;
+    /* ★ 2026-12-27：情境膠囊只在滑卡首頁顯示；切到聊天/誰喜歡我/個人資料即隱藏。 */
+    const cap=document.getElementById('cbSensoryCapsule');
+    if(cap) cap.classList.toggle('hidden', sec!=='swipe');
     ['screenSwipe','screenPosts','screenChats','screenProfile','screenChatRoom','screenLikes'].forEach(id=>{var e=document.getElementById(id); if(e) e.classList.add('hidden');});
     ['tabSwipe','tabPosts','tabChats','tabProfile','tabLikes'].forEach(id=>{var e=document.getElementById(id); if(e) e.classList.remove('active');});
     if(sec==='swipe'){ document.getElementById('screenSwipe').classList.remove('hidden'); document.getElementById('tabSwipe').classList.add('active'); }
     if(sec==='posts'){ document.getElementById('screenPosts').classList.remove('hidden'); document.getElementById('tabPosts').classList.add('active'); loadPosts(); }
-    if(sec==='chats'){ document.getElementById('screenChats').classList.remove('hidden'); document.getElementById('tabChats').classList.add('active'); clearUnread(); renderChatList(); }
+    if(sec==='chats'){
+        document.getElementById('screenChats').classList.remove('hidden');
+        document.getElementById('tabChats').classList.add('active');
+        clearUnread();
+        /* ★ 2026-12-27：先重撈最新配對/個人檔案，再渲染；避免跨裝置或剛配對用舊 cache。 */
+        try { if(typeof loadMatchedIds==='function') await loadMatchedIds(); } catch(e) { console.warn('[switchSection] loadMatchedIds failed:', e && e.message); }
+        renderChatList();
+    }
     if(sec==='likes'){ var sl=document.getElementById('screenLikes'); if(sl) sl.classList.remove('hidden'); var tl=document.getElementById('tabLikes'); if(tl) tl.classList.add('active'); try{ renderLikes(); }catch(e){} }
     if(sec==='profile'){ document.getElementById('screenProfile').classList.remove('hidden'); document.getElementById('tabProfile').classList.add('active'); renderGallery(); }
 }
@@ -1534,11 +1547,17 @@ async function loadMatchedIds(){
     const nextIds=new Set(), nextMatchIdByPartner={};
     (data||[]).forEach(r=>{ const other=(r.user_a===me)?r.user_b:r.user_a; if(other&&other!==me){ nextIds.add(other); nextMatchIdByPartner[other]=r.match_id; } });
     let nextProfiles={};
-    if(nextIds.size){
-        const {data:profiles}=await sbClient.from('users_profile').select('*').in('id',Array.from(nextIds));
-        (profiles||[]).forEach(p=>{ nextProfiles[p.id]=p; });
-    }
-    /* 全部就緒才切換（原子替換） */
+        if(nextIds.size){
+            const {data:profiles}=await sbClient.from('users_profile').select('*').in('id',Array.from(nextIds));
+            (profiles||[]).forEach(p=>{ nextProfiles[p.id]=p; });
+        }
+        /* ★ 2026-12-27：memory-only normalize —— 相簿有第一張真實照片時，優先作為 avatar_url，
+           避免 chat list/room 因舊 avatar_url 顯示 DiceBear 線稿；不寫回 DB。 */
+        Object.keys(nextProfiles).forEach(id=>{
+            const p=nextProfiles[id];
+            if(p && Array.isArray(p.photo_gallery) && p.photo_gallery[0]) p.avatar_url=p.photo_gallery[0];
+        });
+        /* 全部就緒才切換（原子替換） */
     matchedIds=nextIds; matchIdByPartner=nextMatchIdByPartner;
     if(Object.keys(nextProfiles).length){ matchedProfiles=Object.assign({}, matchedProfiles, nextProfiles); }
 }
@@ -1814,16 +1833,16 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
-  <script src="./settings_hub.js?v=20261227_2"></script>
+  <script src="./settings_hub.js?v=20261227_3"></script>
       <script src="onboarding_v2.js?v=20261226_1"></script>
     <script src="settings_guard_v2.js?v=20261227_1"></script>
     <script src="moments_wall_v2.js?v=20261215_2"></script>
     <script src="vnext_v2.js?v=20261227_1"></script>
     <script src="geo_distance.js?v=20261227_3"></script>
-    <script src="cold_start_icebreaker.js?v=20261225_5"></script>
+    <script src="cold_start_icebreaker.js?v=20261227_1"></script>
   <script src="./pwa_install.js?v=20261224_1"></script>
     <script defer src="./ux_polish_badge.js?v=20261225_2"></script>
     <script defer src="./meetup_pulse_realtime.js?v=20261225_2"></script>
-    <script defer src="./sensory_context.js?v=20261226_2"></script>
+    <script defer src="./sensory_context.js?v=20261227_1"></script>
   </body>
 </html>
