@@ -1,6 +1,6 @@
 /* ==========================================================================
    moments_wall_v2.js  —  階段四：聊天室頭像修正 + 清除見面邀請 + 配對解鎖動態牆
-   v20261205_1   （數發部長）
+   v20261228_2   （數發部長）
    --------------------------------------------------------------------------
    1) 聊天室頂部永遠顯示「對方」真實頭像與暱稱（絕不顯示自己）；對方訊息泡泡左側加圓形頭像
    2) 攔截 alert 將「見面邀請」配對提示改為「💚 配對成功！已解鎖私訊與彼此個人動態牆。」
@@ -767,6 +767,7 @@
     var room = document.getElementById('screenChatRoom');
     var inputRow = room && room.querySelector('.chat-input-row');
     if (!room || !inputRow) { return; }
+    return;
 
     var prof = partnerProfile() || {};
     var code = prof.home_circle || null;

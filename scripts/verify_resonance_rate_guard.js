@@ -73,7 +73,7 @@ async function testStatic() {
   check('2 index/CI 載入順序與版本',
     index.includes('resonance_rate_guard.js?v=20261228_1') &&
     index.includes('clock_sync.js?v=20261228_1') &&
-    index.indexOf('cold_start_icebreaker.js?v=20261227_2') < index.indexOf('resonance_rate_guard.js?v=20261228_1') &&
+    index.indexOf('cold_start_icebreaker.js?v=20261228_2') < index.indexOf('resonance_rate_guard.js?v=20261228_1') &&
     index.indexOf('resonance_rate_guard.js?v=20261228_1') < index.indexOf('chat_safety_shield.js?v=20261227_1') &&
     index.indexOf('sensory_context.js?v=20261227_1') < index.indexOf('clock_sync.js?v=20261228_1') &&
     sw.includes("const CACHE = 'circle-match-v25'") &&

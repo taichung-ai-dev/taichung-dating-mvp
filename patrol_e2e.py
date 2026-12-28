@@ -182,7 +182,7 @@ def main() -> int:
         ci_ok = all(s in (ROOT / ".github/workflows/ci_guard.yml").read_text(encoding="utf-8")
                     for s in ["circle-match-v25", "resonance_rate_guard.js?v=20261228_1", "clock_sync.js?v=20261228_1"])
         index = (ROOT / "index.html").read_text(encoding="utf-8")
-        order_ok = (index.index("cold_start_icebreaker.js?v=20261227_2") <
+        order_ok = (index.index("cold_start_icebreaker.js?v=20261228_2") <
                     index.index("resonance_rate_guard.js?v=20261228_1") <
                     index.index("chat_safety_shield.js?v=20261227_1") and
                     index.index("sensory_context.js?v=20261227_1") <

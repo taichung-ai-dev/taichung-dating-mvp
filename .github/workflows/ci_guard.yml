@@ -111,12 +111,12 @@ jobs:
               fail=1
             fi
           done
-          if grep -q "cold_start_icebreaker.js?v=20261227_2" index.html; then
-            echo "  ✅ cold_start_icebreaker.js?v=20261227_2 版本號正確"
+          if grep -q "cold_start_icebreaker.js?v=20261228_2" index.html; then
+            echo "  ✅ cold_start_icebreaker.js?v=20261228_2 版本號正確"
           else
-            echo "::error::index.html 缺少 cold_start_icebreaker.js?v=20261227_2"; fail=1
+            echo "::error::index.html 缺少 cold_start_icebreaker.js?v=20261228_2"; fail=1
           fi
-          if awk '/cold_start_icebreaker\.js\?v=20261227_2/{c=NR} /chat_safety_shield\.js\?v=20261227_1/{s=NR} END{exit !(c && s && s > c)}' index.html; then
+          if awk '/cold_start_icebreaker\.js\?v=20261228_2/{c=NR} /chat_safety_shield\.js\?v=20261227_1/{s=NR} END{exit !(c && s && s > c)}' index.html; then
             echo "  ✅ chat_safety_shield.js?v=20261227_1 載於 cold 之後"
           else
             echo "::error::chat_safety_shield.js 缺失或未載於 cold_start_icebreaker 之後"; fail=1
@@ -131,7 +131,7 @@ jobs:
           else
             echo "::error::index.html 缺少 resonance_rate_guard.js?v=20261228_1"; fail=1
           fi
-          c=$(grep -nF 'cold_start_icebreaker.js?v=20261227_2' index.html | head -1 | cut -d: -f1)
+          c=$(grep -nF 'cold_start_icebreaker.js?v=20261228_2' index.html | head -1 | cut -d: -f1)
           r=$(grep -nF 'resonance_rate_guard.js?v=20261228_1' index.html | head -1 | cut -d: -f1)
           s=$(grep -nF 'chat_safety_shield.js?v=20261227_1' index.html | head -1 | cut -d: -f1)
           if [ -n "$c" ] && [ -n "$r" ] && [ -n "$s" ] && [ "$c" -lt "$r" ] && [ "$r" -lt "$s" ]; then
@@ -179,10 +179,10 @@ jobs:
           else
             echo "::error::index.html 缺少 ux_polish_badge.js?v=20261225_2"; fail=1
           fi
-          if grep -q "meetup_pulse_realtime.js?v=20261225_2" index.html; then
-            echo "  ✅ meetup_pulse_realtime.js?v=20261225_2 版本號正確"
+          if grep -q "meetup_pulse_realtime.js?v=20261228_2" index.html; then
+            echo "  ✅ meetup_pulse_realtime.js?v=20261228_2 版本號正確"
           else
-            echo "::error::index.html 缺少 meetup_pulse_realtime.js?v=20261225_2"; fail=1
+            echo "::error::index.html 缺少 meetup_pulse_realtime.js?v=20261228_2"; fail=1
           fi
           if grep -q "sensory_context.js?v=20261227_1" index.html; then
             echo "  ✅ sensory_context.js?v=20261227_1 版本號正確"
@@ -507,9 +507,10 @@ jobs:
           g index.html "vnext_v2.js?v=20261227_2" "外掛版號 20261227_2"
           g index.html "chat_safety_shield.js?v=20261227_1" "聊天安全護盾版號 20261227_1"
           g index.html "pwa_install.js?v=20261224_1" "PWA 安裝外掛版號 20261224_1"
-          g index.html "cold_start_icebreaker.js?v=20261227_2" "冷啟動/破冰外掛版號 20261227_2"
+          g index.html "cold_start_icebreaker.js?v=20261228_2" "冷啟動/破冰外掛版號 20261228_2"
+          g index.html "moments_wall_v2.js?v=20261228_2" "moments 冰 row 停用版號 20261228_2"
           g index.html "ux_polish_badge.js?v=20261225_2" "UI polish 外掛版號 20261225_2"
-          g index.html "meetup_pulse_realtime.js?v=20261225_2" "meetup 即時/安全確認外掛版號 20261225_2"
+          g index.html "meetup_pulse_realtime.js?v=20261228_2" "meetup 即時/安全確認外掛版號 20261228_2"
           g index.html "sensory_context.js?v=20261227_1" "感官/時鐘外掛版號 20261227_1"
           g index.html "resonance_rate_guard.js?v=20261228_1" "TF-IDF/令牌桶外掛版號 20261228_1"
           g index.html "clock_sync.js?v=20261228_1" "HTTP Date 校時外掛版號 20261228_1"
@@ -563,6 +564,7 @@ jobs:
           ng() { if grep -qF -- "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
 
           echo "---- (1) meetup capsule 只嵌入聊天室輸入框上方 ----"
+          g meetup_pulse_realtime.js 'preMeetupPulse: false' 'meetup capsule 已停用'
           g meetup_pulse_realtime.js 'host.parentNode.insertBefore(b, host)' "capsule 嵌入到聊天室 input row 上方"
           g meetup_pulse_realtime.js 'ctx.swipeOpen' "capsule 條件讀取 #screenSwipe 狀態"
           g meetup_pulse_realtime.js '!ctx.swipeOpen' "capsule 切回首頁強制隱藏"

@@ -1,5 +1,5 @@
 /* ============================================================================
-   cold_start_icebreaker.js — v20261227_2
+   cold_start_icebreaker.js — v20261228_2
    CircleMatch / Dating_MVP 獨立水密隔艙外掛
 
    範圍：
@@ -19,7 +19,7 @@
   if (window.__cmColdStartLoaded) return;
   window.__cmColdStartLoaded = true;
 
-  var VERSION = '20261227_2';
+  var VERSION = '20261228_2';
   var LS_FILTERS = 'cm_vn_filters';
   var LABEL_WAIT = '💌 等待對方點頭';
   var LABEL_INVITE = '💌 新的破冰邀請';
@@ -192,7 +192,7 @@
       "想和同樣珍重毛孩的人聊聊？",
     ],
     "NIGHT_OWL": [
-      "現在是你的深夜高潮時刻？在等什麼？",
+      "深夜還沒睡，最近有什麼讓你放鬆的小事？",
       "深夜便利店最想買的東西是什麼？",
       "最近看完/聽完讓你停屍起身的作品是？",
     ],
