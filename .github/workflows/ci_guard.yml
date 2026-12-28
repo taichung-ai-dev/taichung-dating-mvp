@@ -131,7 +131,10 @@ jobs:
           else
             echo "::error::index.html 缺少 resonance_rate_guard.js?v=20261228_1"; fail=1
           fi
-          if awk '/cold_start_icebreaker\\.js\\?v=20261227_2/{c=NR} /resonance_rate_guard\\.js\\?v=20261228_1/{r=NR} /chat_safety_shield\\.js\\?v=20261227_1/{s=NR} END{exit !(c && r && s && c < r && r < s)}' index.html; then
+          c=$(grep -nF 'cold_start_icebreaker.js?v=20261227_2' index.html | head -1 | cut -d: -f1)
+          r=$(grep -nF 'resonance_rate_guard.js?v=20261228_1' index.html | head -1 | cut -d: -f1)
+          s=$(grep -nF 'chat_safety_shield.js?v=20261227_1' index.html | head -1 | cut -d: -f1)
+          if [ -n "$c" ] && [ -n "$r" ] && [ -n "$s" ] && [ "$c" -lt "$r" ] && [ "$r" -lt "$s" ]; then
             echo "  ✅ resonance_rate_guard.js?v=20261228_1 載於 cold 之後、chat_safety_shield 之前"
           else
             echo "::error::resonance_rate_guard.js 載入順序錯誤（須在 cold_start_icebreaker 之後、chat_safety_shield 之前）"; fail=1
@@ -191,7 +194,9 @@ jobs:
           else
             echo "::error::index.html 缺少 clock_sync.js?v=20261228_1"; fail=1
           fi
-          if awk '/sensory_context\\.js\\?v=20261227_1/{s=NR} /clock_sync\\.js\\?v=20261228_1/{c=NR} END{exit !(s && c && c > s)}' index.html; then
+          s=$(grep -nF 'sensory_context.js?v=20261227_1' index.html | head -1 | cut -d: -f1)
+          c=$(grep -nF 'clock_sync.js?v=20261228_1' index.html | head -1 | cut -d: -f1)
+          if [ -n "$s" ] && [ -n "$c" ] && [ "$s" -lt "$c" ]; then
             echo "  ✅ clock_sync.js?v=20261228_1 載於 sensory_context 之後"
           else
             echo "::error::clock_sync.js 載入順序錯誤（須在 sensory_context 之後）"; fail=1
