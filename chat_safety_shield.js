@@ -1,6 +1,6 @@
 /* ============================================================================
    chat_safety_shield.js — 圈圈 CircleMatch 聊天室安全護盾
-   v20261227_1
+   v20261228_2
    ----------------------------------------------------------------------------
    純前端、無 Supabase、無 Auth/OAuth 修改、零資料庫寫入。
    ① LINE 詐騙微光提醒（非 modal、保留輸入焦點/游標）
@@ -13,6 +13,9 @@
    ========================================================================== */
 (function () {
   'use strict';
+
+  /* 2026-12-28：預設關閉失焦/分頁隱藏的自動起霧；保留水印、安全提示與節奏提示。 */
+  var CHAT_FOG_ENABLED = false;
 
   if (window.__cmChatShieldInstalled) return;
   window.__cmChatShieldInstalled = true;
@@ -211,11 +214,13 @@
   }
 
   function onVisibility() {
+    if (!CHAT_FOG_ENABLED) return;
     if (document.hidden) setFog(true);
     else if (chatOpen()) setFog(false);
   }
 
   function onBlur() {
+    if (!CHAT_FOG_ENABLED) return;
     if (chatOpen()) setFog(true);
   }
 
@@ -323,11 +328,12 @@
 
   /* 供本地 verifier /未來自動化觀察；不改生產行為。 */
   window.__cmChatShieldTest = {
-    version: '20261227_1',
+    version: '20261228_2',
     matches: matches,
     tip: function () { return tipEl ? tipEl.textContent : ''; },
     tipVisible: function () { return !!(tipEl && !tipEl.classList.contains('hidden')); },
     fog: function (on) { setFog(!!on); },
+    fogEnabled: function () { return CHAT_FOG_ENABLED; },
     decorate: function () { decorateWatermark(); decorateImages(); }
   };
   window.__cmForceSyncNow = async function () {

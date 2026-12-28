@@ -247,11 +247,11 @@ async function runFull() {
   includes(plugin, 'SHA-256', '外掛含 SHA-256');
   includes(index, 'exif_guard.js?v=20261228_1', 'index 載入 exif_guard?v=20261228_1');
   check('index 載入順序：chat_safety_shield < exif_guard < pwa_install',
-    index.indexOf('chat_safety_shield.js?v=20261227_1') >= 0 &&
-    index.indexOf('exif_guard.js?v=20261228_1') > index.indexOf('chat_safety_shield.js?v=20261227_1') &&
+    index.indexOf('chat_safety_shield.js?v=20261228_2') >= 0 &&
+    index.indexOf('exif_guard.js?v=20261228_1') > index.indexOf('chat_safety_shield.js?v=20261228_2') &&
     index.indexOf('exif_guard.js?v=20261228_1') < index.indexOf('pwa_install.js?v=20261224_1'),
     'order=' + [
-      index.indexOf('chat_safety_shield.js?v=20261227_1'),
+      index.indexOf('chat_safety_shield.js?v=20261228_2'),
       index.indexOf('exif_guard.js?v=20261228_1'),
       index.indexOf('pwa_install.js?v=20261224_1')
     ].join(' < '));
@@ -461,11 +461,11 @@ function runStatic() {
   includes(plugin, 'SHA-256', '外掛含 SHA-256');
   includes(index, 'exif_guard.js?v=20261228_1', 'index 載入外掛且版本正確');
   check('index 載入順序：chat_safety_shield < exif_guard < pwa_install',
-    index.indexOf('chat_safety_shield.js?v=20261227_1') >= 0 &&
-    index.indexOf('exif_guard.js?v=20261228_1') > index.indexOf('chat_safety_shield.js?v=20261227_1') &&
+    index.indexOf('chat_safety_shield.js?v=20261228_2') >= 0 &&
+    index.indexOf('exif_guard.js?v=20261228_1') > index.indexOf('chat_safety_shield.js?v=20261228_2') &&
     index.indexOf('exif_guard.js?v=20261228_1') < index.indexOf('pwa_install.js?v=20261224_1'),
     'order=' + [
-      index.indexOf('chat_safety_shield.js?v=20261227_1'),
+      index.indexOf('chat_safety_shield.js?v=20261228_2'),
       index.indexOf('exif_guard.js?v=20261228_1'),
       index.indexOf('pwa_install.js?v=20261224_1')
     ].join(' < '));

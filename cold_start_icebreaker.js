@@ -1,5 +1,5 @@
 /* ============================================================================
-   cold_start_icebreaker.js — v20261228_2
+   cold_start_icebreaker.js — v20261228_3
    CircleMatch / Dating_MVP 獨立水密隔艙外掛
 
    範圍：
@@ -19,7 +19,7 @@
   if (window.__cmColdStartLoaded) return;
   window.__cmColdStartLoaded = true;
 
-  var VERSION = '20261228_2';
+  var VERSION = '20261228_3';
   var LS_FILTERS = 'cm_vn_filters';
   var LABEL_WAIT = '💌 等待對方點頭';
   var LABEL_INVITE = '💌 新的破冰邀請';
@@ -479,14 +479,16 @@
       '.cm-cold-empty p{margin:0 0 16px;font-size:.86rem;line-height:1.65;color:#9ca3af;}',
       '.cm-cold-actions.col{display:flex;flex-direction:column;gap:9px;width:100%;max-width:310px;}',
       '.cm-cold-actions.col button{width:100%;}',
-      '.cm-ice-bar{display:flex;gap:7px;overflow-x:auto;padding:0 0 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}',
+      '.cm-ice-bar{display:flex;align-items:center;gap:7px;max-width:100%;padding:0 0 8px;overflow:visible;scrollbar-width:none;-webkit-overflow-scrolling:touch;}',
       '.cm-ice-bar::-webkit-scrollbar{display:none;}',
+      '.cm-ice-left{display:flex;align-items:center;gap:7px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}',
+      '.cm-ice-left::-webkit-scrollbar{display:none;}',
       '.cm-ice-pill{flex:0 0 auto;border:1px solid rgba(249,115,22,.38);background:rgba(249,115,22,.10);',
       '  color:#fed7aa;border-radius:999px;padding:8px 12px;font-size:.74rem;font-weight:800;line-height:1.35;',
       '  cursor:pointer;font-family:inherit;white-space:nowrap;transition:background .15s,transform .15s;}',
       '.cm-ice-pill:hover{background:rgba(249,115,22,.20);}',
       '.cm-ice-pill:active{transform:scale(.96);}',
-      '.cm-ice-refresh,.cm-ice-close{flex:0 0 auto;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#e5e7eb;',
+      '.cm-ice-refresh,.cm-ice-close{flex:0 0 auto;flex-shrink:0;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#e5e7eb;',
       '  border-radius:999px;padding:7px 10px;font-size:.68rem;font-weight:900;line-height:1.2;cursor:pointer;',
       '  font-family:inherit;white-space:nowrap;transition:background .15s;}',
       '.cm-ice-refresh:hover,.cm-ice-close:hover{background:rgba(255,255,255,.12);}',
@@ -946,9 +948,9 @@
       var iceSig = (partnerId || '') + '|' + (p && p.home_circle || '') + '|' + arr.join('|') + '|shuffle:' + shuffle;
       if (iceBar.dataset.cmSig === iceSig && iceBar.parentNode === barHost) return;
       if (iceBar.parentNode !== barHost) barHost.insertBefore(iceBar, host || null);
-      iceBar.innerHTML = arr.slice(0, 3).map(function (t, i) {
+      iceBar.innerHTML = '<div class="cm-ice-left">' + arr.slice(0, 3).map(function (t, i) {
         return '<button type="button" class="cm-ice-pill" data-ice="' + i + '">' + esc(t) + '</button>';
-      }).join('')
+      }).join('') + '</div>'
         + '<button type="button" class="cm-ice-refresh" data-ice-action="shuffle" title="換一組靈感">✨ 換一組</button>'
         + '<button type="button" class="cm-ice-close" data-ice-action="close" title="關閉靈感">✕</button>';
       iceBar.dataset.cmSig = iceSig;

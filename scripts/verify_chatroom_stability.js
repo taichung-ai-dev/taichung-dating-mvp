@@ -19,6 +19,9 @@
         且「最後一則是我自己發出的」房間永不亮紅點
      ⑧ 【已讀回執】自己發出的訊息 is_read === true → 顯示「已讀」；false → 顯示「已傳送 ✓」；
         對方讀取後由 1.5s 輪詢「平滑」更新，不觸發整頁重繪
+     ⑨ 【單屏鎖定】390×844 從滑卡頁（screenSwipe 可見）開房後：
+        document.documentElement.scrollHeight === innerHeight、scrollWidth === innerWidth、
+        screenSwipe 已 hidden、screenChatRoom 可見
 
    用法：
      node scripts/verify_chatroom_stability.js                  # 測遠端線上站
@@ -334,6 +337,10 @@ async function main() {
 
   await send('Page.enable');
   await send('Runtime.enable');
+  // ⑨ 固定 390×844（mobile, DPR 2）做單屏鎖定回歸
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: 390, height: 844, deviceScaleFactor: 2, mobile: true
+  });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: HARNESS });
   await send('Page.navigate', { url: SITE + (SITE.includes('?') ? '&' : '?') + 'cs=' + Date.now() });
   await sleep(8000);
@@ -373,9 +380,39 @@ async function main() {
   })()`);
   await sleep(800);
 
+  /* ---- ⑨ 390×844 從滑卡頁開房：單屏鎖定回歸 ---- */
+  await evaluate(`(function(){ if (typeof switchSection === 'function') switchSection('swipe'); return 'ok'; })()`);
+  await sleep(600);
+  const pre = JSON.parse(await evaluate(`(function(){
+    const d = document.documentElement;
+    return JSON.stringify({
+      innerHeight: window.innerHeight,
+      innerWidth: window.innerWidth,
+      pageHeight: d.scrollHeight,
+      pageWidth: d.scrollWidth,
+      swipeVisible: !!document.getElementById('screenSwipe') && !document.getElementById('screenSwipe').classList.contains('hidden')
+    });
+  })()`));
+  check('⑨ 390×844 開房前：滑卡頁可見（screenSwipe）', pre.swipeVisible === true, JSON.stringify(pre));
+
   /* ---- ① 開啟 A ---- */
   console.log('\n[①] 開啟 A（愛瑪仕）');
   await openRoom(A);
+  const lock = JSON.parse(await evaluate(`(function(){
+    const d = document.documentElement;
+    return JSON.stringify({
+      innerHeight: window.innerHeight,
+      innerWidth: window.innerWidth,
+      pageHeight: d.scrollHeight,
+      pageWidth: d.scrollWidth,
+      swipeHidden: document.getElementById('screenSwipe').classList.contains('hidden'),
+      roomVisible: !!document.getElementById('screenChatRoom') && !document.getElementById('screenChatRoom').classList.contains('hidden')
+    });
+  })()`));
+  check('⑨ 390×844 開房後：scrollHeight === innerHeight', lock.pageHeight === lock.innerHeight, `page=${lock.pageHeight} inner=${lock.innerHeight}`);
+  check('⑨ 390×844 開房後：scrollWidth === innerWidth', lock.pageWidth === lock.innerWidth, `page=${lock.pageWidth} inner=${lock.innerWidth}`);
+  check('⑨ 390×844 開房後：screenSwipe 已 hidden', lock.swipeHidden === true, JSON.stringify(lock));
+  check('⑨ 390×844 開房後：screenChatRoom 可見', lock.roomVisible === true, JSON.stringify(lock));
   let h = await header();
   const eA = expectOf(A, A_PILL);
   check('roomName = 愛瑪仕', h.name === eA.name, `實際「${h.name}」`);

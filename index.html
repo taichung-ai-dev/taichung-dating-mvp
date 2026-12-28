@@ -31,7 +31,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;background:#050608;color:var(--text);font-family:'PingFang TC','Microsoft JhengHei',sans-serif;}
 body{display:flex;justify-content:center;}
-#frame{width:100%;max-width:430px;min-height:100vh;background:var(--bg);position:relative;overflow-x:clip;overflow-y:visible;box-shadow:0 0 60px rgba(0,0,0,.6);}
+#frame{width:100%;max-width:430px;min-height:100vh;min-height:100dvh;background:var(--bg);position:relative;overflow-x:clip;overflow-y:visible;box-shadow:0 0 60px rgba(0,0,0,.6);}
 .hidden{display:none !important;}
 .topbar{position:sticky;top:0;z-index:60;display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;background:rgba(11,12,16,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);}
 .brand{font-size:1.05rem;font-weight:800;background:linear-gradient(135deg,#f97316,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent;}
@@ -1624,8 +1624,19 @@ async function renderChatList(){
 }
 function matchCardAction(id){ const p=matchedProfiles[id]||{}; openProfileDrawerById(id); }
 
-/* ---------- 全螢幕聊天室 ---------- */
+/* ---------- 全螢幕聊天室 ----------
+   ★ 開房前收起所有其他 screen/profileDrawer，避免 #screenSwipe 與房間並存
+      造成 documentElement.scrollHeight 超過 innerHeight、出現整頁捲動。 */
+function closeNonChatScreens() {
+    ['screenSwipe','screenPosts','screenChats','screenProfile','screenLikes','profileDrawer']
+      .forEach(function (id) {
+        var e = document.getElementById(id);
+        if (e) e.classList.add('hidden');
+      });
+}
 async function openChatRoom(id,name){
+    closeNonChatScreens();
+    window.scrollTo(0, 0);
     roomPartnerId=id; roomPartnerName=name||((matchedProfiles[id]&&matchedProfiles[id].nickname)||'配對對象');
     document.getElementById('roomName').textContent=roomPartnerName;
     const p=matchedProfiles[id]; if(p) document.getElementById('roomAvatar').src=avatarOf(p);
@@ -1859,9 +1870,9 @@ if ('serviceWorker' in navigator) {
     <script src="moments_wall_v2.js?v=20261228_2"></script>
     <script src="vnext_v2.js?v=20261227_2"></script>
     <script src="geo_distance.js?v=20261227_3"></script>
-    <script src="cold_start_icebreaker.js?v=20261228_2"></script>
+    <script src="cold_start_icebreaker.js?v=20261228_3"></script>
     <script src="resonance_rate_guard.js?v=20261228_1"></script>
-        <script src="chat_safety_shield.js?v=20261227_1"></script>
+        <script src="chat_safety_shield.js?v=20261228_2"></script>
       <script src="exif_guard.js?v=20261228_1"></script>
       <script src="./pwa_install.js?v=20261224_1"></script>
     <script defer src="./ux_polish_badge.js?v=20261225_2"></script>

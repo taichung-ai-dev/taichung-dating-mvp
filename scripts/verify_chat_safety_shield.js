@@ -5,7 +5,7 @@
    驗收：
      ① 加LINE 送出 → 單一溫柔提示、訊息真的插入、舊防護不重複
      ② 普通文字送出成功；貼上／vnext 自動開場不誤觸打字節奏
-     ③ blur 起霧、focus 恢復；頭像不被浮水印誤蓋；內容圖有 data-cb-watermark
+     ③ 預設停用失焦起霧（CHAT_FOG_ENABLED=false）：window.blur 不再加 class、focus 保持無霧；頭像不被浮水印誤蓋；內容圖有 data-cb-watermark
      ④ 護盾本身不新增 Supabase 寫入（只允許測試訊息的 private_messages POST）
    零外部 npm：Node 22+ 內建 WebSocket + CDP。
    用法：
@@ -224,20 +224,23 @@ async function main() {
     return 'ok';
   })()`);
 
-  const ready = JSON.parse(await evaluate(`(function(){
+  const readyRaw = await evaluate(`(function(){
     return JSON.stringify({
       shield: !!window.__cmChatShieldInstalled,
       wrapped: !!window.__cmShieldWrapped,
       style: !!document.getElementById('cmChatShieldStyle'),
       tip: !!document.getElementById('cmChatShieldTip'),
       msgs: !!document.getElementById('chatMessages'),
-      room: !!document.getElementById('screenChatRoom')
+      room: !!document.getElementById('screenChatRoom'),
+      fogEnabled: !!(window.__cmChatShieldTest && window.__cmChatShieldTest.fogEnabled && window.__cmChatShieldTest.fogEnabled())
     });
-  })()`));
+  })()`);
+  const ready = JSON.parse(readyRaw);
   console.log('  環境:', JSON.stringify(ready));
-  if (!ready.shield || !ready.wrapped || !ready.style || !ready.tip || !ready.msgs || !ready.room) {
-    throw new Error('前置條件不足：護盾/樣式/輸入槽/聊天室缺失');
+  if (!ready.shield || !ready.wrapped || !ready.style || !ready.tip || !ready.msgs || !ready.room || typeof ready.fogEnabled !== 'boolean') {
+    throw new Error('前置條件不足：護盾/樣式/輸入槽/聊天室/霧旗標缺失');
   }
+  check('CHAT_FOG_ENABLED 預設 false（blur 不起霧）', ready.fogEnabled === false, 'fogEnabled=' + ready.fogEnabled);
 
   await evaluate(`(async function(){ try{ await loadMatchedIds(); await renderChatList(); }catch(e){ window.__initErr=String(e&&e.message||e); } return 'ok'; })()`);
   await sleep(900);
@@ -327,7 +330,8 @@ async function main() {
   check('內容圖有浮水印/防右鍵/拖曳屬性', imgs.contentClass && imgs.contentWatermark, JSON.stringify(imgs));
   check('頭像未被浮水印誤蓋', imgs.avatarProtected === false, JSON.stringify(imgs));
 
-  /* ④ blur 起霧 / focus 恢復 */
+  /* ③ 預設停用起霧：blur/focus 都不加 cb-chat-fog（watermark 仍保留） */
+  await evaluate(`(function(){ if (window.__cmChatShieldTest && window.__cmChatShieldTest.fog) window.__cmChatShieldTest.fog(false); return 'ok'; })()`);
   await evaluate(`(function(){ window.dispatchEvent(new Event('blur')); return 'ok'; })()`);
   await sleep(300);
   const fogOn = JSON.parse(await evaluate(`(function(){
@@ -336,7 +340,7 @@ async function main() {
       box: document.getElementById('chatMessages').classList.contains('cb-chat-fog')
     });
   })()`));
-  check('window.blur 觸發 cb-chat-fog 起霧', fogOn.room && fogOn.box, JSON.stringify(fogOn));
+  check('window.blur 不再觸發 cb-chat-fog（CHAT_FOG_ENABLED=false）', fogOn.room === false && fogOn.box === false, JSON.stringify(fogOn));
   await evaluate(`(function(){ window.dispatchEvent(new Event('focus')); return 'ok'; })()`);
   await sleep(300);
   const fogOff = JSON.parse(await evaluate(`(function(){
@@ -345,7 +349,7 @@ async function main() {
       box: document.getElementById('chatMessages').classList.contains('cb-chat-fog')
     });
   })()`));
-  check('window.focus 立即解除起霧', fogOff.room === false && fogOff.box === false, JSON.stringify(fogOff));
+  check('window.focus 保持無霧（無起霧/無解除回歸）', fogOff.room === false && fogOff.box === false, JSON.stringify(fogOff));
 
   /* ⑤ paste / vnext 自動開場不誤報打字節奏 */
   await sleep(1300);
@@ -367,7 +371,8 @@ async function main() {
     return 'ok';
   })()`);
   await sleep(300);
-  const auto = JSON.parse(await evaluate(`(function(){ return JSON.stringify({ visible: !!(document.getElementById('cmChatShieldTip') && !document.getElementById('cmChatShieldTip').classList.contains('hidden')) }); })()`));
+  const autoRaw = await evaluate(`(function(){ return JSON.stringify({ visible: !!(document.getElementById('cmChatShieldTip') && !document.getElementById('cmChatShieldTip').classList.contains('hidden')) }); })()`);
+  const auto = JSON.parse(autoRaw);
   check('vnext 自動開場標記不誤報節奏', auto.visible === false, JSON.stringify(auto));
 
   /* ④ 護盾不新增 Supabase 寫入（只允許測試訊息的 private_messages POST） */
