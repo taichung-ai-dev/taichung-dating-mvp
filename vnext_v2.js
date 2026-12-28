@@ -379,6 +379,7 @@
   /* ======================= 3. 圈層快速篩選條 ======================= */
   var activeCircle = 'ALL';
   var poolAll = [];
+  window.__cmPoolAll = function () { return poolAll.slice(); };
 
   function buildFilter() {
     var host = document.getElementById('screenSwipe');
@@ -500,7 +501,7 @@
         if (u.fitness) life.push('🏃 ' + u.fitness);
         if (u.drinking) life.push('🍷 ' + u.drinking);
         if (u.smoking) life.push('🚬 ' + u.smoking);
-        if (u.communication_style) life.push('💬 ' + u.communication_style);
+        if (u.communication || u.communication_style) life.push('💬 ' + (u.communication || u.communication_style));
         if (!life.length) life = ['🌙 作息規律', '☕ 喜歡小店', '🚶 喜歡散步'];
         return head + '<div class="sec">📋 生活方式與習慣</div><div class="vn-tags">'
           + life.map(function (t) { return '<span>' + X(t) + '</span>'; }).join('') + '</div>';
@@ -567,6 +568,8 @@
     if (!box || !deck().length || curIdx() >= deck().length) return;
     var u = deck()[curIdx()];
     if (!u) return;
+    window.__cmCurrentProfile = u;
+    window.__cmCurrentUid = u.id;
     var photos = photosOf(u);
     var ci = carouselIndex || 0; if (ci >= photos.length) ci = 0;
 
@@ -880,7 +883,7 @@
   var _skip = window.skipCard, _like = window.likeCard, _star = window.starCard;
   window.skipCard = function () { vnRecord('skip'); return _skip ? _skip.apply(this, arguments) : undefined; };
   window.likeCard = async function () {
-    var u = deck()[curIdx()] || null;
+    var u = (arguments[0] && arguments[0].id) ? arguments[0] : (deck()[curIdx()] || null);
     vnRecord('like');
     var r = _like ? await _like.apply(this, arguments) : undefined;
     if (u) { vnLogLike(u, 'like'); vnShowMatch(u); }
@@ -892,7 +895,7 @@
      修法：呼叫 _star() 期間，暫時把 openChatRoom 換成 no-op 攔截器；
      等使用者在祝賀頁選擇「破冰語」或送出訊息時，才真正進房。 */
   window.starCard = async function () {
-    var u = deck()[curIdx()] || null;
+    var u = (arguments[0] && arguments[0].id) ? arguments[0] : (deck()[curIdx()] || null);
     vnRecord('star');
     var _oc = window.openChatRoom;
     var sup = { room: null, invited: false };

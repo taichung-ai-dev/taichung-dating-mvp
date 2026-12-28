@@ -1075,6 +1075,8 @@ async function initUserSession(){
         document.getElementById('circleSelectModal').classList.remove('hidden');
     } else {
         currentProfile=profile;
+        window.currentProfile=profile;
+        window.__cmMe=profile;
         if (routedCircle && routedCircle !== profile.home_circle && !circleSwitchResolved) {
             showCircleSwitchPrompt(profile);
         }
@@ -1388,18 +1390,18 @@ function renderSwipeCard(){
         });
     }
 function skipCard(){ if(swipeIndex<swipeDeck.length){ swipeIndex++; carouselIndex=0; renderSwipeCard(); } }
-async function likeCard(){
+async function likeCard(target){
     if(!swipeDeck.length||swipeIndex>=swipeDeck.length) return;
-    const u=swipeDeck[swipeIndex]; const [a,b]=[currentUser.id,u.id].sort();
+    const u=target || swipeDeck[swipeIndex]; const [a,b]=[currentUser.id,u.id].sort();
     const {data:ex}=await sbClient.from('matches_and_meets').select('match_id').eq('user_a',a).eq('user_b',b).maybeSingle();
     if(!ex){ const {error}=await sbClient.from('matches_and_meets').insert({user_a:a,user_b:b}); if(error) return alert('配對失敗：'+error.message); }
     matchedIds.add(u.id); matchedProfiles[u.id]=u;   /* ★ 立即寫入快取，消除「💕 新的配對」第一秒閃現「圈友」與預設頭像 */
     swipeDeck.splice(swipeIndex,1); carouselIndex=0; renderSwipeCard(); await renderChatList(); await loadPosts();
     alert('💚 已與 '+u.nickname+' 配對成功！已解鎖私訊、見面邀請與照片牆。');
 }
-async function starCard(){
+async function starCard(target){
     if(!swipeDeck.length||swipeIndex>=swipeDeck.length) return;
-    const u=swipeDeck[swipeIndex]; const [a,b]=[currentUser.id,u.id].sort();
+    const u=target || swipeDeck[swipeIndex]; const [a,b]=[currentUser.id,u.id].sort();
     const {data:ex}=await sbClient.from('matches_and_meets').select('match_id').eq('user_a',a).eq('user_b',b).maybeSingle();
     if(!ex){ const {error}=await sbClient.from('matches_and_meets').insert({user_a:a,user_b:b}); if(error) return alert('失敗：'+error.message); }
     matchedIds.add(u.id); matchedProfiles[u.id]=u;   /* ★ 同上：立即寫入快取 */
@@ -1478,6 +1480,7 @@ function openProfileDrawerPreview(id){
 }
 function renderDrawer(){
     if(!drawerUser) return; const u=drawerUser;
+    window.__cmDrawerProfile=u; window.__cmDrawerUid=u.id;
     if(!drawerPhotos.length) drawerPhotos=[avatarOf(u)];
     if(drawerIndex>=drawerPhotos.length) drawerIndex=0;
     if(drawerIndex<0) drawerIndex=drawerPhotos.length-1;
@@ -1524,6 +1527,7 @@ function renderDrawer(){
         {ico:'🌙',text:u.zodiac||''},
     ].filter(t=>t.text);
     document.getElementById('drawerEssentials').innerHTML=tags.map(t=>`<span class="pill-tag"><span class="ico">${t.ico}</span>${esc(t.text)}</span>`).join(' ');
+    if (window.__cmApplyResonance) { try { window.__cmApplyResonance(); } catch (e) {} }
 }
 function drawerPhotoNav(dir){ const n=drawerPhotos.length; if(n<=1) return; drawerIndex=(drawerIndex+dir+n)%n; renderDrawer(); }
 /* ★ 從聊天室頭像／氣泡頭像開啟對方個人檔案（保留聊天室在背後，返回即回到原房間） */
@@ -1548,8 +1552,8 @@ function closeProfileDrawer(){
     document.getElementById('profileDrawer').classList.add('hidden'); drawerUser=null; drawerPreviewMode=false;
     if(typeof cmConsumeLayer==='function') cmConsumeLayer('drawer');
 }
-async function drawerLike(){ const u=drawerUser; closeProfileDrawer(); if(u&&swipeDeck.some(x=>x.id===u.id)) await likeCard(); else if(u) { openChatRoom(u.id,u.nickname); } }
-async function drawerStar(){ const u=drawerUser; closeProfileDrawer(); if(u) await starCard(); }
+async function drawerLike(){ const u=drawerUser; closeProfileDrawer(); if(u&&swipeDeck.some(x=>x.id===u.id)) await likeCard(u); else if(u) { openChatRoom(u.id,u.nickname); } }
+async function drawerStar(){ const u=drawerUser; closeProfileDrawer(); if(u) await starCard(u); }
 function drawerSkip(){ closeProfileDrawer(); skipCard(); }
 
 /* ---------- 聊天列表 ---------- */
@@ -1856,11 +1860,13 @@ if ('serviceWorker' in navigator) {
     <script src="vnext_v2.js?v=20261227_2"></script>
     <script src="geo_distance.js?v=20261227_3"></script>
     <script src="cold_start_icebreaker.js?v=20261227_2"></script>
+    <script src="resonance_rate_guard.js?v=20261228_1"></script>
         <script src="chat_safety_shield.js?v=20261227_1"></script>
       <script src="exif_guard.js?v=20261228_1"></script>
       <script src="./pwa_install.js?v=20261224_1"></script>
     <script defer src="./ux_polish_badge.js?v=20261225_2"></script>
     <script defer src="./meetup_pulse_realtime.js?v=20261225_2"></script>
     <script defer src="./sensory_context.js?v=20261227_1"></script>
+    <script defer src="./clock_sync.js?v=20261228_1"></script>
   </body>
 </html>

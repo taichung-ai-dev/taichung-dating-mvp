@@ -157,7 +157,7 @@
 
     function update() {
       try {
-        var d = new Date();
+        var d = (window.cmNow ? window.cmNow() : new Date());
         var ctx = contextOf(d);
         var wk = weekendOf(d);
         var root = document.documentElement;
