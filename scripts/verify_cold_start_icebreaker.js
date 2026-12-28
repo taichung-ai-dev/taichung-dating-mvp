@@ -429,7 +429,10 @@ function testStatic() {
         includes(index, 'chat_safety_shield.js?v=20261227_1', 'index 載入聊天安全護盾 20261227_1');
           includes(index, 'geo_distance.js?v=20261227_3', 'index 載入 geo_distance 20261227_3');
             includes(index, 'pwa_install.js?v=20261224_1', 'index 仍載入 pwa_install');
-            includes(index, 'sensory_context.js?v=20261227_1', 'index 載入感官/時鐘外掛且版號 20261227_1');
+                includes(index, 'sensory_context.js?v=20261227_1', 'index 載入感官/時鐘外掛且版號 20261227_1');
+                includes(index, 'exif_guard.js?v=20261228_1', 'index 載入 exif_guard 20261228_1');
+                ok(index.indexOf('chat_safety_shield.js?v=20261227_1') < index.indexOf('exif_guard.js?v=20261228_1'), 'exif_guard 載於護盾之後');
+                ok(index.indexOf('exif_guard.js?v=20261228_1') < index.indexOf('pwa_install.js?v=20261224_1'), 'exif_guard 載於 pwa_install 之前');
             ok(index.indexOf('cold_start_icebreaker.js?v=20261227_2') > index.indexOf('vnext_v2.js?v=20261227_2'), '掛載位置在 vnext 之後');
             ok(index.indexOf('chat_safety_shield.js?v=20261227_1') > index.indexOf('cold_start_icebreaker.js?v=20261227_2'), '聊天護盾載於 cold 之後');
             ok(index.indexOf('cold_start_icebreaker.js?v=20261227_2') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
@@ -483,7 +486,11 @@ function testStatic() {
   includes(ci, 'cold_start_icebreaker.js?v=20261227_2', 'CI 含外掛版號');
     includes(ci, 'sensory_context.js', 'CI 檔案清單含感官/時鐘外掛');
       includes(ci, 'sensory_context.js?v=20261227_1', 'CI 含感官/時鐘外掛版號 20261227_1');
-      includes(ci, 'circle-match-v23', 'CI 含 sw v23');
+      includes(ci, 'circle-match-v24', 'CI 含 sw v24');
+  includes(ci, 'exif_guard.js', 'CI 檔案清單含 exif_guard');
+  includes(ci, 'exif_guard.js?v=20261228_1', 'CI 含 exif_guard 版號');
+  includes(ci, '⑰ exif_guard', 'CI 含 exif_guard ⑰ 防呆');
+  includes(ci, 'node scripts/verify_exif_guard.js --static', 'CI 執行 exif_guard static 驗收');
     includes(ci, '⑮ 夜間情境膠囊 28–32px', 'CI 含 28px 膠囊/卡片高度檢查');
   includes(ci, '⑭ 空牌堆單一居中卡', 'CI 含空牌堆靜態檢查');
   includes(ci, '🔄 重新整理推薦名單', 'CI 含新重新整理文案');

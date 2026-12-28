@@ -35,7 +35,7 @@ jobs:
         run: |
           fail=0
           for f in index.html manifest.json sw.js pwa_install.js assets/pwa-icon-192.png assets/pwa-icon-512.png \
-                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js chat_safety_shield.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js; do
+                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js; do
             if [ -f "$f" ]; then
               echo "  ✅ $f（$(stat -c%s "$f") bytes）"
             else
@@ -60,7 +60,7 @@ jobs:
         run: |
           set -e
           fail=0
-          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js chat_safety_shield.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js sw.js pwa_install.js; do
+          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js sw.js pwa_install.js; do
             if node --check "$f" 2> /tmp/err.txt; then
               echo "  ✅ node --check OK   $f"
             else
@@ -71,7 +71,7 @@ jobs:
           echo "---- 掃描其餘 .js（若有）----"
           while IFS= read -r f; do
             case "$f" in
-              ./onboarding_v2.js|./settings_guard_v2.js|./moments_wall_v2.js|./vnext_v2.js|./cold_start_icebreaker.js|./chat_safety_shield.js|./ux_polish_badge.js|./meetup_pulse_realtime.js|./sensory_context.js|./sw.js|./pwa_install.js) continue ;;
+              ./onboarding_v2.js|./settings_guard_v2.js|./moments_wall_v2.js|./vnext_v2.js|./cold_start_icebreaker.js|./chat_safety_shield.js|./exif_guard.js|./ux_polish_badge.js|./meetup_pulse_realtime.js|./sensory_context.js|./sw.js|./pwa_install.js) continue ;;
             esac
             if node --check "$f" 2> /tmp/err2.txt; then
               echo "  ✅ $f"
@@ -103,7 +103,7 @@ jobs:
       - name: ⑤ index.html 關鍵外掛載入檢查（版本號格式）
         run: |
           fail=0
-          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js chat_safety_shield.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js pwa_install.js; do
+          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js pwa_install.js; do
             if grep -q "$f" index.html; then
               echo "  ✅ index.html 有載入 $f → $(grep -o "$f?v=[0-9A-Za-z_]*" index.html | head -1)"
             else
@@ -125,6 +125,16 @@ jobs:
             echo "  ✅ chat_safety_shield.js?v=20261227_1 版本號正確"
           else
             echo "::error::index.html 缺少 chat_safety_shield.js?v=20261227_1"; fail=1
+          fi
+          if grep -q "exif_guard.js?v=20261228_1" index.html; then
+            echo "  ✅ exif_guard.js?v=20261228_1 版本號正確"
+          else
+            echo "::error::index.html 缺少 exif_guard.js?v=20261228_1"; fail=1
+          fi
+          if awk '/chat_safety_shield\.js\?v=20261227_1/{c=NR} /exif_guard\.js\?v=20261228_1/{e=NR} /pwa_install\.js\?v=20261224_1/{p=NR} END{exit !(c && e && p && c < e && e < p)}' index.html; then
+            echo "  ✅ exif_guard.js?v=20261228_1 載於 chat_safety_shield 之後、pwa_install 之前"
+          else
+            echo "::error::exif_guard.js 載入順序錯誤（須在 chat_safety_shield 之後、pwa_install 之前）"; fail=1
           fi
           if grep -q "settings_hub.js?v=20261227_3" index.html; then
             echo "  ✅ settings_hub.js?v=20261227_3 版本號正確"
@@ -166,10 +176,10 @@ jobs:
           else
             echo "::error::index.html 缺少 sensory_context.js?v=20261227_1"; fail=1
           fi
-          if grep -q "const CACHE = 'circle-match-v23'" sw.js; then
-            echo "  ✅ sw.js circle-match-v23 版本號正確"
+          if grep -q "const CACHE = 'circle-match-v24'" sw.js; then
+            echo "  ✅ sw.js circle-match-v24 版本號正確"
           else
-            echo "::error::sw.js 缺少 circle-match-v23"; fail=1
+            echo "::error::sw.js 缺少 circle-match-v24"; fail=1
           fi
           exit ${fail}
 
@@ -387,7 +397,7 @@ jobs:
           g vnext_v2.js "#profileDrawer .drawer-actions{position:static!important" "操作列靜態置底"
 
           echo "---- (10) sw.js 快取版本必須 >= v4（vNext 上線破快取） ----"
-          if grep -q "circle-match-v23" sw.js; then
+          if grep -q "circle-match-v24" sw.js; then
             echo "  ✅ sw.js 快取版本已遞增（$(grep -o "circle-match-v[0-9]*" sw.js | head -1)）"
           else
             echo "::error::sw.js 快取版本未遞增（仍為 v3 或更舊）— 手機 PWA 將咬住舊檔"; fail=1
@@ -464,10 +474,10 @@ jobs:
           fi
 
           echo "---- (9) 版本遞增 ----"
-          if grep -q "circle-match-v23" sw.js; then
+          if grep -q "circle-match-v24" sw.js; then
             echo "  ✅ sw.js = $(grep -o 'circle-match-v[0-9]*' sw.js | head -1)"
           else
-            echo "::error::sw.js 未遞增至 v23+"; fail=1
+            echo "::error::sw.js 未遞增至 v24+"; fail=1
           fi
           g index.html "vnext_v2.js?v=20261227_2" "外掛版號 20261227_2"
           g index.html "chat_safety_shield.js?v=20261227_1" "聊天安全護盾版號 20261227_1"
@@ -557,7 +567,7 @@ jobs:
 
           echo "---- (7) sw.js / 版本 ----"
           g sw.js "fetch(req, { cache: 'no-store' })" 'HTML/JS fetch no-store'
-          g sw.js "const CACHE = 'circle-match-v23'" 'sw.js CACHE v23'
+          g sw.js "const CACHE = 'circle-match-v24'" 'sw.js CACHE v24'
           g index.html 'vnext_v2.js?v=20261227_2' 'vnext 版號 20261227_2'
           g index.html 'chat_safety_shield.js?v=20261227_1' '護盾版號 20261227_1'
           g index.html 'geo_distance.js?v=20261227_3' 'geo 版號 20261227_3'
@@ -707,10 +717,55 @@ jobs:
           g chat_safety_shield.js 'insertBefore' '提示槽插入'
           ng chat_safety_shield.js 'alert(' '禁止 alert() 遮罩'
 
-          echo "---- (3) sw v23 / vnext 20261227_2 / 護盾版號 ----"
-          g sw.js "const CACHE = 'circle-match-v23'" 'sw.js CACHE v23'
+          echo "---- (3) sw v24 / vnext 20261227_2 / 護盾版號 ----"
+          g sw.js "const CACHE = 'circle-match-v24'" 'sw.js CACHE v24'
           g index.html 'vnext_v2.js?v=20261227_2' 'vnext 版號 20261227_2'
           g index.html 'chat_safety_shield.js?v=20261227_1' '護盾版號 20261227_1'
+
+          exit ${fail}
+
+      - name: ⑰ exif_guard 獨立水密隔艙／禁止寫入／版本順序防呆
+        run: |
+          fail=0
+          g() { if grep -qF -- "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if grep -qF -- "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+
+          echo "---- (1) 檔案存在/語法/載入版本/順序 ----"
+          g exif_guard.js "document.addEventListener('change'" '外掛用 capture change 監聽'
+          g exif_guard.js "galleryFileInput" '外掛含個人相簿入口'
+          g exif_guard.js "cmMwFile" '外掛含動態牆入口'
+          g exif_guard.js "cm_exif_evidence_v1" '外掛含證據 localStorage 鍵'
+          g exif_guard.js "window.cbExifGuard" '外掛暴露唯讀查詢介面'
+          g exif_guard.js "getSummary" '外掛含 getSummary'
+          g exif_guard.js "gpsPresent" '外掛含 gpsPresent 布林'
+          g exif_guard.js "DateTimeOriginal" '外掛含 DateTimeOriginal'
+          g exif_guard.js "Midjourney" '外掛含 Midjourney 關鍵字'
+          g exif_guard.js "SHA-256" '外掛含 SHA-256'
+          g index.html 'exif_guard.js?v=20261228_1' 'index 載入外掛且版本正確'
+          if awk '/chat_safety_shield\.js\?v=20261227_1/{c=NR} /exif_guard\.js\?v=20261228_1/{e=NR} /pwa_install\.js\?v=20261224_1/{p=NR} END{exit !(c && e && p && c < e && e < p)}' index.html; then
+            echo "  ✅ exif_guard 載於 chat_safety_shield 之後、pwa_install 之前"
+          else
+            echo "::error::exif_guard 載入順序錯誤"; fail=1
+          fi
+
+          echo "---- (2) 禁止 preventDefault / 取代 input.files / 複編碼 / Supabase write ----"
+          ng exif_guard.js "preventDefault" '外掛不攔截預設行為'
+          ng exif_guard.js "input.files =" '外掛不取代 input.files'
+          ng exif_guard.js "toBlob" '外掛不重複編碼'
+          ng exif_guard.js "sbClient" '外掛不參考 Supabase 客戶端'
+          ng exif_guard.js "supabase" '外掛不提及 Supabase'
+          ng exif_guard.js ".insert(" '外掛不含 Supabase insert'
+          ng exif_guard.js ".update(" '外掛不含 Supabase update'
+          ng exif_guard.js ".upload(" '外掛不含 Supabase upload'
+          ng exif_guard.js "alert(" '外掛無 alert'
+          ng exif_guard.js "confirm(" '外掛無 confirm'
+          ng exif_guard.js "prompt(" '外掛無 prompt'
+
+          echo "---- (3) sw v24 / verifier syntax / static 驗收 ----"
+          g sw.js "const CACHE = 'circle-match-v24'" 'sw.js CACHE v24'
+          node --check exif_guard.js
+          node --check scripts/verify_exif_guard.js
+          node scripts/verify_exif_guard.js --static
 
           exit ${fail}
 
@@ -723,7 +778,7 @@ jobs:
             echo "| 檢查項 | 說明 |"
             echo "| --- | --- |"
             echo "| index.html 大小 | > 10KB |"
-            echo "| 外掛語法 | node --check × 11 |"
+            echo "| 外掛語法 | node --check × 12 |"
             echo "| 內嵌 script | 語法檢驗 |"
             echo "| 檔案存在性 | 誤刪即攔截 |"
             echo ""
