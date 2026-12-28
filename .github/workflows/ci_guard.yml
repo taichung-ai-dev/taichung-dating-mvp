@@ -35,7 +35,7 @@ jobs:
         run: |
           fail=0
           for f in index.html manifest.json sw.js pwa_install.js assets/pwa-icon-192.png assets/pwa-icon-512.png \
-                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js resonance_rate_guard.js clock_sync.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js; do
+                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js resonance_rate_guard.js clock_sync.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js calm_amber_halo.js; do
             if [ -f "$f" ]; then
               echo "  ✅ $f（$(stat -c%s "$f") bytes）"
             else
@@ -60,7 +60,7 @@ jobs:
         run: |
           set -e
           fail=0
-          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js resonance_rate_guard.js clock_sync.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js sw.js pwa_install.js; do
+          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js resonance_rate_guard.js clock_sync.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js calm_amber_halo.js sw.js pwa_install.js; do
             if node --check "$f" 2> /tmp/err.txt; then
               echo "  ✅ node --check OK   $f"
             else
@@ -103,7 +103,7 @@ jobs:
       - name: ⑤ index.html 關鍵外掛載入檢查（版本號格式）
         run: |
           fail=0
-          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js resonance_rate_guard.js clock_sync.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js pwa_install.js; do
+          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js resonance_rate_guard.js clock_sync.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js calm_amber_halo.js pwa_install.js; do
             if grep -q "$f" index.html; then
               echo "  ✅ index.html 有載入 $f → $(grep -o "$f?v=[0-9A-Za-z_]*" index.html | head -1)"
             else
@@ -194,12 +194,18 @@ jobs:
           else
             echo "::error::index.html 缺少 clock_sync.js?v=20261228_1"; fail=1
           fi
+          if grep -q "calm_amber_halo.js?v=20261228_1" index.html; then
+            echo "  ✅ calm_amber_halo.js?v=20261228_1 版本號正確"
+          else
+            echo "::error::index.html 缺少 calm_amber_halo.js?v=20261228_1"; fail=1
+          fi
           s=$(grep -nF 'sensory_context.js?v=20261227_1' index.html | head -1 | cut -d: -f1)
           c=$(grep -nF 'clock_sync.js?v=20261228_1' index.html | head -1 | cut -d: -f1)
-          if [ -n "$s" ] && [ -n "$c" ] && [ "$s" -lt "$c" ]; then
-            echo "  ✅ clock_sync.js?v=20261228_1 載於 sensory_context 之後"
+          p=$(grep -nF 'calm_amber_halo.js?v=20261228_1' index.html | head -1 | cut -d: -f1)
+          if [ -n "$s" ] && [ -n "$c" ] && [ -n "$p" ] && [ "$s" -lt "$c" ] && [ "$c" -lt "$p" ]; then
+            echo "  ✅ calm_amber_halo.js?v=20261228_1 載於 clock_sync 之後"
           else
-            echo "::error::clock_sync.js 載入順序錯誤（須在 sensory_context 之後）"; fail=1
+            echo "::error::calm_amber_halo.js 載入順序錯誤（須在 clock_sync 之後）"; fail=1
           fi
           if grep -q "const CACHE = 'circle-match-v25'" sw.js; then
             echo "  ✅ sw.js circle-match-v25 版本號正確"
@@ -804,6 +810,48 @@ jobs:
           node --check resonance_rate_guard.js
           node --check clock_sync.js
           node scripts/verify_resonance_rate_guard.js
+
+      - name: ⑲ calm_amber_halo 獨立水密隔艙／保留 DOM hooks／零寫入／280ms 消散
+        run: |
+          set -e
+          g() { if grep -qF -- "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          ng() { if grep -qF -- "$2" "$1"; then echo "::error::$3 — $1 仍殘留「$2」"; fail=1; else echo "  ✅ $3"; fi; }
+          fail=0
+
+          echo "---- (1) 檔案/語法/載入/順序 ----"
+          node --check calm_amber_halo.js
+          node --check scripts/verify_calm_amber_halo.js
+          g calm_amber_halo.js "data-cm-halo" "外掛含三層狀態 data-cm-halo"
+          g calm_amber_halo.js "prefers-reduced-motion" "外掛含 prefers-reduced-motion"
+          g calm_amber_halo.js "cm-halo-dissipate" "外掛含峰終 280ms 消散 class"
+          g calm_amber_halo.js "MutationObserver" "外掛含 MutationObserver"
+          g index.html "calm_amber_halo.js?v=20261228_1" "index 載入外掛且版本正確"
+          c=$(grep -nF 'clock_sync.js?v=20261228_1' index.html | head -1 | cut -d: -f1)
+          p=$(grep -nF 'calm_amber_halo.js?v=20261228_1' index.html | head -1 | cut -d: -f1)
+          if [ -n "$c" ] && [ -n "$p" ] && [ "$p" -gt "$c" ]; then
+            echo "  ✅ calm_amber_halo 載於 clock_sync 之後"
+          else
+            echo "::error::calm_amber_halo 載入順序錯誤"; fail=1
+          fi
+          g .github/workflows/ci_guard.yml "calm_amber_halo.js" "CI ①/③/⑤ 已納入外掛"
+          g .github/workflows/ci_guard.yml "calm_amber_halo.js?v=20261228_1" "CI 已含外掛版號"
+          g .github/workflows/ci_guard.yml "calm_amber_halo.js?v=20261228_1 載於 clock_sync 之後" "CI 已含載入順序斷言"
+
+          echo "---- (2) 零 DB/Auth 寫入、零 preventDefault、無 DOM 替換 ----"
+          ng calm_amber_halo.js "sbClient" "外掛不參考 Supabase client"
+          ng calm_amber_halo.js "supabase" "外掛不提及 Supabase"
+          ng calm_amber_halo.js ".insert(" "外掛不含 insert"
+          ng calm_amber_halo.js ".update(" "外掛不含 update"
+          ng calm_amber_halo.js ".upload(" "外掛不含 upload"
+          ng calm_amber_halo.js ".delete(" "外掛不含 delete"
+          ng calm_amber_halo.js "preventDefault" "外掛不攔截預設行為"
+          ng calm_amber_halo.js "innerHTML =" "外掛不以 innerHTML 替換 DOM"
+
+          echo "---- (3) 靜態驗收 + sw v25 ----"
+          node scripts/verify_calm_amber_halo.js --static
+          g sw.js "const CACHE = 'circle-match-v25'" 'sw.js CACHE v25'
+
+          exit ${fail}
 
       - name: 產出檢查摘要
         if: always()

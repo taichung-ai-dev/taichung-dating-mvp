@@ -113,7 +113,7 @@ def main() -> int:
     base = f"http://127.0.0.1:{port}"
     try:
         # 1) 靜態語法 / 外掛可載入
-        js = ["resonance_rate_guard.js", "clock_sync.js", "sw.js", "vnext_v2.js", "sensory_context.js"]
+        js = ["resonance_rate_guard.js", "clock_sync.js", "sw.js", "vnext_v2.js", "sensory_context.js", "calm_amber_halo.js"]
         syntax_ok = True
         for f in js:
             r = subprocess.run(["node", "--check", f], cwd=ROOT, capture_output=True, text=True)
@@ -180,13 +180,15 @@ def main() -> int:
             capture_output=True, text=True)
         sw_ok = "circle-match-v25" in (ROOT / "sw.js").read_text(encoding="utf-8")
         ci_ok = all(s in (ROOT / ".github/workflows/ci_guard.yml").read_text(encoding="utf-8")
-                    for s in ["circle-match-v25", "resonance_rate_guard.js?v=20261228_1", "clock_sync.js?v=20261228_1"])
+                    for s in ["circle-match-v25", "resonance_rate_guard.js?v=20261228_1", "clock_sync.js?v=20261228_1",
+                              "calm_amber_halo.js?v=20261228_1"])
         index = (ROOT / "index.html").read_text(encoding="utf-8")
         order_ok = (index.index("cold_start_icebreaker.js?v=20261228_2") <
                     index.index("resonance_rate_guard.js?v=20261228_1") <
                     index.index("chat_safety_shield.js?v=20261227_1") and
                     index.index("sensory_context.js?v=20261227_1") <
-                    index.index("clock_sync.js?v=20261228_1"))
+                    index.index("clock_sync.js?v=20261228_1") <
+                    index.index("calm_amber_halo.js?v=20261228_1"))
         check("6 sw v25 / CI / index 順序 / SQL pglast",
               sw_ok and ci_ok and order_ok and pg.returncode == 0,
               f"sw={sw_ok} ci={ci_ok} order={order_ok} pglast={pg.returncode == 0}")
