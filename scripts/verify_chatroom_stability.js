@@ -568,10 +568,264 @@ async function main() {
         r2.noRebuild === true && r2.readClass === 2 && r2.labels.indexOf('已傳送 ✓') === -1 && !r2.err,
         JSON.stringify(r2));
 
-  return results;
-}
+  /* ---- ⑩ 單屏鎖定 × 360/390/1440 × 40 則長訊息 × 列表點擊進房 × 關房解鎖 ---- */
+    console.log('\n[⑩] 單屏鎖定 360×800 / 390×844 / 1440×900（40 則長訊息、#screenChats 點擊）');
+    await runLockMatrix();
 
-let exitCode = 1;
+    return results;
+  }
+
+  /* ---- ⑩ 鎖定矩陣輔助：每個視口都以真實 #screenChats 列點擊進房 ---- */
+  async function setupChatPage(width, height, mobile) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: width, height: height, deviceScaleFactor: mobile ? 2 : 1, mobile: !!mobile
+    });
+    try { await send('Emulation.setTouchEmulationEnabled', { enabled: !!mobile }); } catch (e) {}
+    await send('Page.navigate', {
+      url: SITE + (SITE.indexOf('?') >= 0 ? '&' : '?') + 'cs=' + Date.now()
+    });
+    await sleep(8000);
+    await evaluate(`(function(){
+      try{ currentUser={ id:'${UID}', email:'qa@test.local', user_metadata:{ full_name:'QA_Tester' } }; }catch(e){}
+      try{ currentProfile={ id:'${UID}', nickname:'QA_Tester', home_circle:'TECH_DEV',
+            avatar_url:'https://cdn.example.com/avatar-ME.png', free_meet_quota:3, photo_gallery:[] }; }catch(e){}
+      return 'ok';
+    })()`);
+    await evaluate(`(async function(){
+      try{
+        await loadMatchedIds();
+        await renderChatList();
+        switchSection('chats');
+      } catch(e) { window.__setupErr = String(e && e.message || e); }
+      return 'ok';
+    })()`);
+    await sleep(800);
+  }
+
+  async function measureLockedRoom() {
+    return JSON.parse(await evaluate(`(function(){
+      var d = document.documentElement;
+      var room = document.getElementById('screenChatRoom');
+      var chat = document.getElementById('chatMessages');
+      var iceLeft = document.querySelector('.cm-ice-left');
+      var iceBar = document.getElementById('cmIceBar');
+      var row = document.querySelector('.chat-input-row');
+      var frame = document.getElementById('frame');
+      function cs(el){ return el ? getComputedStyle(el) : null; }
+      var chatCS = cs(chat), roomCS = cs(room), frameCS = cs(frame), rowCS = cs(row), iceCS = cs(iceLeft), barCS = cs(iceBar);
+      return JSON.stringify({
+        innerW: window.innerWidth, innerH: window.innerHeight,
+        scrollW: d.scrollWidth, scrollH: d.scrollHeight,
+        scrollX: window.scrollX, scrollY: window.scrollY,
+        htmlLock: d.classList.contains('cm-chat-lock'),
+        bodyLock: document.body.classList.contains('cm-chat-lock'),
+        roomLock: !!(room && room.classList.contains('cm-chat-lock')),
+        roomVisible: !!(room && !room.classList.contains('hidden')),
+        swipeHidden: !!(document.getElementById('screenSwipe') && document.getElementById('screenSwipe').classList.contains('hidden')),
+        chatsHidden: !!(document.getElementById('screenChats') && document.getElementById('screenChats').classList.contains('hidden')),
+        drawerHidden: !!(document.getElementById('profileDrawer') && document.getElementById('profileDrawer').classList.contains('hidden')),
+        pulseHidden: !document.getElementById('cmPulseCard') || document.getElementById('cmPulseCard').hidden,
+        fsShow: !!(document.getElementById('fullscreenPhotoViewer') && document.getElementById('fullscreenPhotoViewer').classList.contains('show')),
+        sheetShow: !!(document.getElementById('photoActionSheet') && document.getElementById('photoActionSheet').classList.contains('show')),
+        chatCH: chat ? chat.clientHeight : 0,
+        chatSH: chat ? chat.scrollHeight : 0,
+        chatCW: chat ? chat.clientWidth : 0,
+        chatSW: chat ? chat.scrollWidth : 0,
+        chatSWNoWatermark: (function () {
+          if (!chat) return 0;
+          var had = chat.classList.contains('cb-chat-watermarked');
+          if (had) chat.classList.remove('cb-chat-watermarked');
+          var sw = chat.scrollWidth;
+          if (had) chat.classList.add('cb-chat-watermarked');
+          return sw;
+        })(),
+        chatTextMax: chat ? (function () {
+          var max = 0, cr = chat.getBoundingClientRect(), w = document.createTreeWalker(chat, NodeFilter.SHOW_TEXT), n;
+          while ((n = w.nextNode())) {
+            if (n.nodeValue && n.nodeValue.trim()) {
+              var r = document.createRange(); r.selectNodeContents(n);
+              var b = r.getBoundingClientRect();
+              if (b.right - cr.left > max) max = b.right - cr.left;
+            }
+          }
+          return max;
+        })() : 0,
+        chatOverflow: chatCS ? chatCS.overflow : null,
+      chatDims: chatCS ? [chatCS.width, chatCS.minWidth, chatCS.maxWidth, chatCS.transform, chatCS.zoom, chatCS.boxSizing].join('|') : null,
+      chatPseudoBefore: chatCS ? (function () { var p = getComputedStyle(chat, '::before'); return { position: p.position, overflow: p.overflow, left: p.left, right: p.right, width: p.width, content: p.content.slice(0, 80) }; })() : null,
+      chatPseudoAfter: chatCS ? (function () { var p = getComputedStyle(chat, '::after'); return { position: p.position, left: p.left, right: p.right, width: p.width, content: p.content.slice(0, 80) }; })() : null,
+              chatY: chatCS ? chatCS.overflowY : null,
+              chatX: chatCS ? chatCS.overflowX : null,
+              chatKids: chat ? Array.from(chat.children).map(function (e) {
+                        var r = e.getBoundingClientRect();
+                        var cr = chat.getBoundingClientRect();
+                        return { tag: e.tagName, id: e.id || '', cls: String(e.className || '').slice(0, 100),
+                                 left: Math.round(r.left - cr.left), right: Math.round(r.right - cr.left), width: Math.round(r.width),
+                                 scrollW: e.scrollWidth, clientW: e.clientWidth };
+                      }) : [],
+                      chatOff: chat ? Array.from(chat.children).filter(function (e) {
+                        var r = e.getBoundingClientRect();
+                                  var cr = chat.getBoundingClientRect();
+                                  return r.right > cr.right + 1 || r.left < cr.left - 1;
+                      }).map(function (e) {
+                        var r = e.getBoundingClientRect();
+                        return { tag: e.tagName, cls: String(e.className || '').slice(0, 80), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) };
+                      }) : [],
+        chatTouch: chatCS ? chatCS.touchAction : null,
+        chatOverscroll: chatCS ? chatCS.overscrollBehavior : null,
+        frameH: frameCS ? frameCS.height : null,
+        frameMinH: frameCS ? frameCS.minHeight : null,
+        frameOverflow: frameCS ? frameCS.overflow : null,
+        roomOverflow: roomCS ? roomCS.overflow : null,
+        roomTouch: roomCS ? roomCS.touchAction : null,
+        roomOverscroll: roomCS ? roomCS.overscrollBehavior : null,
+        rowOverflow: rowCS ? rowCS.overflow : null,
+        iceBarOverflow: barCS ? barCS.overflow : null,
+        iceLeft: iceLeft ? {
+          scrollW: iceLeft.scrollWidth,
+          clientW: iceLeft.clientWidth,
+          overflowX: iceCS.overflowX,
+          touch: iceCS.touchAction,
+          overscroll: iceCS.overscrollBehavior
+        } : null,
+        iceBar: iceBar ? iceBar.id : null
+      });
+    })()`));
+  }
+
+  async function measureClosedPage() {
+    return JSON.parse(await evaluate(`(function(){
+      var d = document.documentElement;
+      function vis(id){
+        var e = document.getElementById(id);
+        if (!e) return false;
+        var cs = getComputedStyle(e);
+        return !e.classList.contains('hidden') && cs.display !== 'none' && cs.visibility !== 'hidden';
+      }
+      return JSON.stringify({
+        innerW: window.innerWidth, innerH: window.innerHeight,
+        scrollW: d.scrollWidth, scrollH: d.scrollHeight,
+        htmlLock: d.classList.contains('cm-chat-lock'),
+        bodyLock: document.body.classList.contains('cm-chat-lock'),
+        roomLock: !!(document.getElementById('screenChatRoom') && document.getElementById('screenChatRoom').classList.contains('cm-chat-lock')),
+        screenChatsVisible: vis('screenChats'),
+        tabbarVisible: vis('tabbar'),
+        roomVisible: vis('screenChatRoom'),
+        htmlOverflow: getComputedStyle(d).overflow,
+        bodyOverflow: getComputedStyle(document.body).overflow
+      });
+    })()`));
+  }
+
+  async function runLockMatrix() {
+    const cases = [
+      { w: 360, h: 800, mobile: true, name: '360×800' },
+      { w: 390, h: 844, mobile: true, name: '390×844' },
+      { w: 1440, h: 900, mobile: false, name: '1440×900' }
+    ];
+    for (let i = 0; i < cases.length; i++) {
+      const c = cases[i];
+      console.log(`  · ${c.name}：準備 40 則長訊息 + 點擊 #screenChats 列`);
+      await setupChatPage(c.w, c.h, c.mobile);
+
+      const prep = await evaluate(`(function(){
+        try {
+          window.__msgs.length = 0;
+          for (var k = 0; k < 40; k++) {
+            window.__msgs.push({
+              message_id: 'long-' + k,
+              match_id: 'match-1',
+              sender_id: '${UID}',
+              content: ('這是一段用來驗證聊天區內部捲動的長訊息。' ).repeat(80) + '（' + k + '）',
+              is_read: false,
+              read_at: null,
+              created_at: '2026-12-29T12:' + String(Math.floor(k / 60)).padStart(2, '0') + ':' + String(k % 60).padStart(2, '0') + 'Z'
+            });
+          }
+          switchSection('chats');
+          renderChatList();
+          return 'ok';
+        } catch (e) {
+          window.__prepErr = String(e && e.message || e);
+          return 'err:' + window.__prepErr;
+        }
+      })()`);
+      await sleep(800);
+      check(`[${c.name}] 40 則長訊息準備完成`, prep === 'ok', prep);
+
+      const rowExists = await evaluate(`(function(){
+        return !!document.querySelector('#messagesList .msg-row[data-partner-id="${A_ID}"]')
+              })()`);
+      check(`[${c.name}] #screenChats 列 A 可點擊`, rowExists === true, 'msg-row 缺失');
+
+      if (!rowExists) continue;
+      await evaluate(`(function(){
+        var r = document.querySelector('#messagesList .msg-row[data-partner-id="${A_ID}"]');
+        if (!r) return 'no-row';
+        r.click();
+        return 'clicked';
+      })()`);
+      await sleep(2200);
+      try { if (window.__cmColdStartTest && window.__cmColdStartTest.refreshIceBar) window.__cmColdStartTest.refreshIceBar(); } catch (e) {}
+      await sleep(600);
+
+      const m = await measureLockedRoom();
+      check(`[${c.name}] cm-chat-lock 套用於 html/body/#screenChatRoom`,
+            m.htmlLock === true && m.bodyLock === true && m.roomLock === true,
+            JSON.stringify({ htmlLock: m.htmlLock, bodyLock: m.bodyLock, roomLock: m.roomLock }));
+      check(`[${c.name}] page scrollWidth === innerWidth`,
+            m.scrollW === m.innerW, `page=${m.scrollW} inner=${m.innerW}`);
+      check(`[${c.name}] page scrollHeight === innerHeight`,
+            m.scrollH === m.innerH, `page=${m.scrollH} inner=${m.innerH}`);
+      check(`[${c.name}] window.scrollX/Y = 0`,
+            m.scrollX === 0 && m.scrollY === 0, `x=${m.scrollX} y=${m.scrollY}`);
+      check(`[${c.name}] #chatMessages 垂直捲動、水平無溢出`,
+            m.chatSH > m.chatCH && m.chatSW === m.chatCW,
+            `scrollW=${m.chatSW} noWm=${m.chatSWNoWatermark} pb=${m.chatPseudoBefore ? [m.chatPseudoBefore.position, m.chatPseudoBefore.overflow, m.chatPseudoBefore.width, m.chatPseudoBefore.left, m.chatPseudoBefore.right, m.chatPseudoBefore.content.slice(0, 10)].join('/') : 'none'}`);
+      check(`[${c.name}] #chatMessages 鎖定配置`,
+                m.chatX === 'hidden' && m.chatY === 'auto' && m.chatTouch === 'pan-y' &&
+                String(m.chatOverscroll).indexOf('contain') >= 0,
+                JSON.stringify({ overflow: m.chatOverflow, y: m.chatY, x: m.chatX, touch: m.chatTouch, overscroll: m.chatOverscroll }));
+      check(`[${c.name}] #screenChatRoom 鎖定配置`,
+            m.roomOverflow === 'hidden' && m.roomTouch === 'pan-y' &&
+            String(m.roomOverscroll).indexOf('contain') >= 0,
+            JSON.stringify({ overflow: m.roomOverflow, touch: m.roomTouch, overscroll: m.roomOverscroll }));
+      check(`[${c.name}] #frame 100dvh / min-height 0 / overflow hidden`,
+            m.frameH && Math.abs(parseFloat(m.frameH) - m.innerH) < 1 &&
+            m.frameMinH === '0px' && m.frameOverflow === 'hidden',
+            JSON.stringify({ h: m.frameH, innerH: m.innerH, minH: m.frameMinH, overflow: m.frameOverflow }));
+      check(`[${c.name}] .chat-input-row 橫向裁切`,
+                  m.rowOverflow === 'hidden',
+                  JSON.stringify({ row: m.rowOverflow, bar: m.iceBarOverflow }));
+            check(`[${c.name}] #cmIceBar 已停用（不存在）/ 無 .cm-ice-left`,
+                  m.iceBar === null && m.iceLeft === null,
+                  JSON.stringify({ bar: m.iceBar, iceLeft: m.iceLeft }));
+      check(`[${c.name}] 其他 screen / drawer / 浮層已收起`,
+            m.swipeHidden === true && m.chatsHidden === true && m.drawerHidden === true &&
+            m.pulseHidden === true && m.fsShow === false && m.sheetShow === false,
+            JSON.stringify({ swipe: m.swipeHidden, chats: m.chatsHidden, drawer: m.drawerHidden,
+                            pulse: m.pulseHidden, fs: m.fsShow, sheet: m.sheetShow }));
+
+      await closeRoom();
+      await sleep(900);
+      const m2 = await measureClosedPage();
+      check(`[${c.name}] 關房後 cm-chat-lock 完全移除`,
+            m2.htmlLock === false && m2.bodyLock === false && m2.roomLock === false,
+            JSON.stringify({ htmlLock: m2.htmlLock, bodyLock: m2.bodyLock, roomLock: m2.roomLock }));
+      check(`[${c.name}] 關房後回到 #screenChats / tabbar 可見`,
+            m2.screenChatsVisible === true && m2.tabbarVisible === true && m2.roomVisible === false,
+            JSON.stringify({ chats: m2.screenChatsVisible, tabbar: m2.tabbarVisible, room: m2.roomVisible }));
+      check(`[${c.name}] 關房後 body/html overflow 還原`,
+            m2.bodyOverflow !== 'hidden' && m2.htmlOverflow !== 'hidden',
+            `body=${m2.bodyOverflow} html=${m2.htmlOverflow}`);
+      check(`[${c.name}] 關房後 page scrollWidth === innerWidth`,
+            m2.scrollW === m2.innerW, `page=${m2.scrollW} inner=${m2.innerW}`);
+      check(`[${c.name}] 關房後 page scrollHeight 未超過視口`,
+            m2.scrollH <= m2.innerH + 1, `page=${m2.scrollH} inner=${m2.innerH}`);
+    }
+  }
+
+  let exitCode = 1;
 (async () => {
   try {
     await main();

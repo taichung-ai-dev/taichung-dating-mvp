@@ -111,12 +111,12 @@ jobs:
               fail=1
             fi
           done
-          if grep -q "cold_start_icebreaker.js?v=20261228_3" index.html; then
-            echo "  ✅ cold_start_icebreaker.js?v=20261228_3 版本號正確"
+          if grep -q "cold_start_icebreaker.js?v=20261229_2" index.html; then
+            echo "  ✅ cold_start_icebreaker.js?v=20261229_2 版本號正確"
           else
-            echo "::error::index.html 缺少 cold_start_icebreaker.js?v=20261228_3"; fail=1
+            echo "::error::index.html 缺少 cold_start_icebreaker.js?v=20261229_2"; fail=1
           fi
-          if awk '/cold_start_icebreaker\.js\?v=20261228_3/{c=NR} /chat_safety_shield\.js\?v=20261228_2/{s=NR} END{exit !(c && s && s > c)}' index.html; then
+          if awk '/cold_start_icebreaker\.js\?v=20261229_2/{c=NR} /chat_safety_shield\.js\?v=20261228_2/{s=NR} END{exit !(c && s && s > c)}' index.html; then
             echo "  ✅ chat_safety_shield.js?v=20261228_2 載於 cold 之後"
           else
             echo "::error::chat_safety_shield.js 缺失或未載於 cold_start_icebreaker 之後"; fail=1
@@ -131,7 +131,7 @@ jobs:
           else
             echo "::error::index.html 缺少 resonance_rate_guard.js?v=20261228_1"; fail=1
           fi
-          c=$(grep -nF 'cold_start_icebreaker.js?v=20261228_3' index.html | head -1 | cut -d: -f1)
+          c=$(grep -nF 'cold_start_icebreaker.js?v=20261229_2' index.html | head -1 | cut -d: -f1)
           r=$(grep -nF 'resonance_rate_guard.js?v=20261228_1' index.html | head -1 | cut -d: -f1)
           s=$(grep -nF 'chat_safety_shield.js?v=20261228_2' index.html | head -1 | cut -d: -f1)
           if [ -n "$c" ] && [ -n "$r" ] && [ -n "$s" ] && [ "$c" -lt "$r" ] && [ "$r" -lt "$s" ]; then
@@ -284,9 +284,24 @@ jobs:
 
           echo "---- (9) 回歸檢測腳本必須存在且語法合法 ----"
           if [ -f scripts/verify_chatroom_stability.js ] && node --check scripts/verify_chatroom_stability.js; then
-            echo "  ✅ scripts/verify_chatroom_stability.js 存在且 node --check OK（27 項斷言）"
+            echo "  ✅ scripts/verify_chatroom_stability.js 存在且 node --check OK（81 項斷言）"
           else
             echo "::error::scripts/verify_chatroom_stability.js 缺失或語法錯誤"; fail=1
+          fi
+          if grep -q 'cm-chat-lock' index.html && grep -q 'overscroll-behavior:contain' index.html; then
+            echo "  ✅ index.html 含 cm-chat-lock 與 overscroll 鎖定"
+          else
+            echo "::error::index.html 缺少 cm-chat-lock / overscroll 鎖定"; fail=1
+          fi
+          if grep -Fq 'width:min(100%, 430px)' moments_wall_v2.js; then
+            echo "  ✅ moments_wall_v2.js 含 430px 滿版寬"
+          else
+            echo "::error::moments_wall_v2.js 缺少 430px 滿版寬"; fail=1
+          fi
+          if grep -q 'overscroll-behavior:contain;touch-action:pan-x' cold_start_icebreaker.js; then
+            echo "  ✅ cold_start_icebreaker.js 含 .cm-ice-left 手勢鎖"
+          else
+            echo "::error::cold_start_icebreaker.js 缺少 .cm-ice-left 手勢鎖"; fail=1
           fi
 
           echo "---- (10) chat_safety_shield 行為驗收腳本必須存在且語法合法 ----"
@@ -513,8 +528,8 @@ jobs:
           g index.html "vnext_v2.js?v=20261227_2" "外掛版號 20261227_2"
           g index.html "chat_safety_shield.js?v=20261228_2" "聊天安全護盾版號 20261228_2"
           g index.html "pwa_install.js?v=20261224_1" "PWA 安裝外掛版號 20261224_1"
-          g index.html "cold_start_icebreaker.js?v=20261228_3" "冷啟動/破冰外掛版號 20261228_3"
-          g index.html "moments_wall_v2.js?v=20261228_2" "moments 冰 row 停用版號 20261228_2"
+          g index.html "cold_start_icebreaker.js?v=20261229_2" "冷啟動/破冰外掛版號 20261229_2"
+          g index.html "moments_wall_v2.js?v=20261229_1" "moments 滿版寬版號 20261229_1"
           g index.html "ux_polish_badge.js?v=20261225_2" "UI polish 外掛版號 20261225_2"
           g index.html "meetup_pulse_realtime.js?v=20261228_2" "meetup 即時/安全確認外掛版號 20261228_2"
           g index.html "sensory_context.js?v=20261227_1" "感官/時鐘外掛版號 20261227_1"

@@ -448,7 +448,7 @@ function testStatic() {
   const sqlExists = fs.existsSync(SQL);
   const sql = sqlExists ? fs.readFileSync(SQL, 'utf8') : '';
 
-  includes(index, 'cold_start_icebreaker.js?v=20261228_3', 'index 載入外掛且版號 20261228_3');
+  includes(index, 'cold_start_icebreaker.js?v=20261229_2', 'index 載入外掛且版號 20261229_2');
   includes(index, 'vnext_v2.js?v=20261227_2', 'index 載入 vnext_v2 20261227_2');
   includes(index, 'resonance_rate_guard.js?v=20261228_1', 'index 載入 TF-IDF/令牌桶外掛 20261228_1');
   includes(index, 'clock_sync.js?v=20261228_1', 'index 載入 HTTP Date 校時外掛 20261228_1');
@@ -459,10 +459,10 @@ function testStatic() {
   includes(index, 'exif_guard.js?v=20261228_1', 'index 載入 exif_guard 20261228_1');
   ok(index.indexOf('chat_safety_shield.js?v=20261228_2') < index.indexOf('exif_guard.js?v=20261228_1'), 'exif_guard 載於護盾之後');
   ok(index.indexOf('exif_guard.js?v=20261228_1') < index.indexOf('pwa_install.js?v=20261224_1'), 'exif_guard 載於 pwa_install 之前');
-  ok(index.indexOf('cold_start_icebreaker.js?v=20261228_3') > index.indexOf('vnext_v2.js?v=20261227_2'), '掛載位置在 vnext 之後');
-  ok(index.indexOf('resonance_rate_guard.js?v=20261228_1') > index.indexOf('cold_start_icebreaker.js?v=20261228_3'), '令牌桶外掛載於 cold 之後');
+  ok(index.indexOf('cold_start_icebreaker.js?v=20261229_2') > index.indexOf('vnext_v2.js?v=20261227_2'), '掛載位置在 vnext 之後');
+  ok(index.indexOf('resonance_rate_guard.js?v=20261228_1') > index.indexOf('cold_start_icebreaker.js?v=20261229_2'), '令牌桶外掛載於 cold 之後');
   ok(index.indexOf('chat_safety_shield.js?v=20261228_2') > index.indexOf('resonance_rate_guard.js?v=20261228_1'), '聊天護盾載於令牌桶之後');
-  ok(index.indexOf('cold_start_icebreaker.js?v=20261228_3') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
+  ok(index.indexOf('cold_start_icebreaker.js?v=20261229_2') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');
   ok(index.indexOf('sensory_context.js?v=20261227_1') > index.indexOf('meetup_pulse_realtime.js?v=20261228_2'), '掛載位置在 meetup 之後');
   ok(index.indexOf('clock_sync.js?v=20261228_1') > index.indexOf('sensory_context.js?v=20261227_1'), 'clock_sync 載於 sensory_context 之後');
   notIncludes(index, '已滑完所有候選', 'index 無舊空卡文案');
@@ -512,7 +512,7 @@ function testStatic() {
   }
 
   includes(ci, 'cold_start_icebreaker.js', 'CI 檔案清單含外掛');
-  includes(ci, 'cold_start_icebreaker.js?v=20261228_3', 'CI 含外掛版號');
+  includes(ci, 'cold_start_icebreaker.js?v=20261229_2', 'CI 含外掛版號');
   includes(ci, 'resonance_rate_guard.js?v=20261228_1', 'CI 含令牌桶外掛版號');
   includes(ci, 'clock_sync.js?v=20261228_1', 'CI 含 HTTP Date 校時外掛版號');
   includes(ci, 'sensory_context.js', 'CI 檔案清單含感官/時鐘外掛');
@@ -528,7 +528,7 @@ function testStatic() {
   includes(ci, 'ng cold_start_icebreaker.js \'🔄 重新載入\'', 'CI 禁止舊重新載入');
   includes(ci, 'ng index.html \'已滑完所有候選\'', 'CI 禁止舊 index 空卡');
   includes(ci, 'verify_cold_start_icebreaker.js', 'CI 含新驗證腳本');
-    includes(ci, 'cold_start_icebreaker.js?v=20261228_3', 'CI 含冷啟動版號 20261228_3');
+    includes(ci, 'cold_start_icebreaker.js?v=20261229_2', 'CI 含冷啟動版號 20261229_2');
     includes(ci, 'chat_safety_shield.js?v=20261228_2', 'CI 含護盾版號 20261228_2');
     includes(ci, 'var CHAT_FOG_ENABLED = false', 'CI 含霧關閉旗標');
     includes(ci, 'cm-ice-left', 'CI 含冰條內層容器');
@@ -565,7 +565,7 @@ function testPure() {
   const { ctx } = makeSandbox();
   const T = ctx.__cmColdStartTest;
   assert(T, 'plugin boot 並暴露測試 hook');
-  assert(T.version === '20261228_3', '版本號 20261228_3');
+  assert(T.version === '20261229_2', '版本號 20261229_2');
   const keys = Object.keys(T.CIRCLE_ICEBREAKERS);
   assert(keys.length === 36, '36 圈 key');
   assert(keys.every((k) => T.CIRCLE_ICEBREAKERS[k].length === 3), '每圈 3 句');
@@ -667,7 +667,7 @@ function testDegrade() {
 }
 
 function testIce() {
-  console.log('\n[E] ice capsules');
+  console.log('\n[E] ice bar disabled');
   const state = {
     currentUser: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
     profile: { id: 'u-a', nickname: 'A', home_circle: 'FOOD_COFFEE', city: '台中' },
@@ -691,34 +691,22 @@ function testIce() {
   ctx.roomPartnerId = 'u-b';
   ctx.matchedProfiles['u-b'] = state.profiles.find((p) => p.id === 'u-b');
   ctx.matchedIds.add('u-b');
+
+  /* 故意留下舊膠囊，驗證 refreshIceBar() 會先把既有 #cmIceBar 移除 */
+  const stale = document.createElement('div');
+  stale.id = 'cmIceBar';
+  stale.className = 'cm-ice-bar';
+  stale.innerHTML = '<div class="cm-ice-left"><button class="cm-ice-pill" type="button">舊膠囊</button></div><button class="cm-ice-refresh" type="button">✨</button><button class="cm-ice-close" type="button">✕</button>';
+  document.body.appendChild(stale);
+
   T.refreshIceBar();
-    const bar = document.getElementById('cmIceBar');
-    assert(bar, '輸入框上出現 #cmIceBar');
-    const pills = bar ? bar.querySelectorAll('.cm-ice-pill') : [];
-    assert(pills.length === 3, '顯示 3 顆破冰靈感膠囊');
-        assert(bar && bar.querySelector('.cm-ice-left'), '3 顆膠囊被包入 .cm-ice-left 內層容器');
-            const left = bar ? bar.querySelector('.cm-ice-left') : null;
-            const pillsInLeft = left ? left.querySelectorAll('.cm-ice-pill') : [];
-            assert(pillsInLeft.length === 3, '內層容器內正好 3 顆膠囊（不含右側按鈕）；實際 ' + pillsInLeft.length);
-            assert(left && !left.contains(bar.querySelector('[data-ice-action="shuffle"]')), '「✨ 換一組」在左側容器外（右側固定）');
-            assert(left && !left.contains(bar.querySelector('[data-ice-action="close"]')), '「✕」在左側容器外（右側固定）');
-            assert(bar && bar.querySelector('[data-ice-action="shuffle"]'), '存在「換一組」控制');
-            assert(bar && bar.querySelector('[data-ice-action="close"]'), '存在「關閉」控制');
-    if (pills[0]) {
-      const expected = T.pickIcebreakers('FOOD_COFFEE', 'NIGHT_OWL')[0];
-      pills[0].click();
-      assert(input.value === expected, '點擊膠囊只填入輸入框');
-      assert(document.activeElement === input, '點擊後聚焦 input');
-    }
-    assert((state.sendCalls || 0) === 0, '膠囊點擊不自動送出');
-    if (bar) {
-      bar.querySelector('[data-ice-action="shuffle"]').click();
-          assert(bar.dataset.cmShuffle === '1', '換一組會重新洗牌');
-          assert(bar.querySelectorAll('.cm-ice-pill').length === 3, '換一組後仍 3 顆膠囊');
-          bar.querySelector('[data-ice-action="close"]').click();
-          assert(bar.parentNode === null, '關閉後移除靈感膠囊');
-    }
-  }
+    assert(!document.body.contains(stale), 'refreshIceBar() 已移除既有 #cmIceBar 並停用（DOM 無）');
+    assert(!document.body.children.some((e) => e.id === 'cmIceBar'), 'DOM 中無 #cmIceBar');
+  assert(document.body.innerHTML.indexOf('cm-ice-left') < 0, '無 .cm-ice-left 殘留');
+  assert(document.body.innerHTML.indexOf('cm-ice-pill') < 0, '無破冰膠囊殘留');
+  assert(input.value === '', '輸入框未被預填');
+  assert((state.sendCalls || 0) === 0, '無自動送出');
+}
 
 function testEmptyGuidance() {
   console.log('\n[F] empty guidance');

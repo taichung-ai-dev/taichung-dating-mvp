@@ -1,5 +1,5 @@
 /* ============================================================================
-   cold_start_icebreaker.js — v20261228_3
+   cold_start_icebreaker.js — v20261229_2
    CircleMatch / Dating_MVP 獨立水密隔艙外掛
 
    範圍：
@@ -19,7 +19,7 @@
   if (window.__cmColdStartLoaded) return;
   window.__cmColdStartLoaded = true;
 
-  var VERSION = '20261228_3';
+  var VERSION = '20261229_2';
   var LS_FILTERS = 'cm_vn_filters';
   var LABEL_WAIT = '💌 等待對方點頭';
   var LABEL_INVITE = '💌 新的破冰邀請';
@@ -481,7 +481,7 @@
       '.cm-cold-actions.col button{width:100%;}',
       '.cm-ice-bar{display:flex;align-items:center;gap:7px;max-width:100%;padding:0 0 8px;overflow:visible;scrollbar-width:none;-webkit-overflow-scrolling:touch;}',
       '.cm-ice-bar::-webkit-scrollbar{display:none;}',
-      '.cm-ice-left{display:flex;align-items:center;gap:7px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}',
+      '.cm-ice-left{display:flex;align-items:center;gap:7px;flex:1 1 auto;min-width:0;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:none;-webkit-overflow-scrolling:touch;}',
       '.cm-ice-left::-webkit-scrollbar{display:none;}',
       '.cm-ice-pill{flex:0 0 auto;border:1px solid rgba(249,115,22,.38);background:rgba(249,115,22,.10);',
       '  color:#fed7aa;border-radius:999px;padding:8px 12px;font-size:.74rem;font-weight:800;line-height:1.35;',
@@ -908,6 +908,12 @@
   }
 
   function refreshIceBar() {
+    /* ★ 20261229_2：徹底停用聊天室橫向破冰條；先移除既有 #cmIceBar，再立即 return。 */
+    try {
+      var oldBar = document.getElementById('cmIceBar');
+      if (oldBar) oldBar.remove();
+      return;
+    } catch (e) {}
     try {
       var chatInput = document.getElementById('chatInput');
       var chatRoom = document.getElementById('screenChatRoom');

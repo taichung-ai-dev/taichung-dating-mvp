@@ -184,6 +184,47 @@ body{display:flex;justify-content:center;}
 .chat-head .nm{flex:1;font-weight:700;font-size:.95rem;}
 .chat-head .hbtn{border:1px solid var(--line);background:var(--card);color:#fff;border-radius:999px;font-size:.7rem;padding:6px 9px;cursor:pointer;white-space:nowrap;}
 .chat-body{flex:1;overflow-y:auto;padding:16px 12px;}
+/* ===== 單一聊天室舞台鎖定（cm-chat-lock） =====
+   openChatRoom() 為 html/body/#screenChatRoom 加 class；closeChatRoom() 開頭移除。
+   頁面鎖定只在聊天室生效；#chatMessages 保留垂直捲動、.cm-ice-left 保留水平捲動，
+   兩者都在各自容器內，避免 page/水平 chain。 */
+html.cm-chat-lock,
+html.cm-chat-lock body,
+body.cm-chat-lock{
+  height:100%;
+  overflow:hidden;
+  overscroll-behavior:none;
+}
+html.cm-chat-lock #frame,
+body.cm-chat-lock #frame{
+  height:100dvh;
+  min-height:0;
+  overflow:hidden;
+}
+#screenChatRoom{
+  overflow:hidden;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+}
+#chatMessages{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+  -webkit-overflow-scrolling:touch;
+}
+/* 安全盾的水印 ::before 為 nowrap，避免其文字造成 #chatMessages 内部水平溢出 */
+#chatMessages.cb-chat-watermarked::before{overflow:hidden!important;contain:paint!important;transform:none!important;animation:none!important;}
+html.cm-chat-lock .chat-input-row,
+body.cm-chat-lock .chat-input-row{
+  overflow:hidden;
+}
+html.cm-chat-lock #cmIceBar,
+body.cm-chat-lock #cmIceBar{
+  overflow:hidden;
+}
 .sys-tip{text-align:center;color:#6b7280;font-size:.75rem;margin:12px 0 20px;}
 .bubble-row{display:flex;gap:8px;margin-bottom:14px;align-items:flex-end;}
 .bubble-row.mine{justify-content:flex-end;}
@@ -1633,8 +1674,38 @@ function closeNonChatScreens() {
         var e = document.getElementById(id);
         if (e) e.classList.add('hidden');
       });
-}
-async function openChatRoom(id,name){
+  }
+  /* ===== 單一聊天室舞台鎖定：頁面/兄弟 screen 全鎖，只留聊天區內部捲動 ===== */
+  function lockChatStage() {
+    var html = document.documentElement;
+    var body = document.body;
+    var room = document.getElementById('screenChatRoom');
+    if (!room) return;
+    try { hideChatOverlays(); } catch (e) {}
+    try { window.__cmPrevScrollY = window.scrollY || 0; } catch (e) {}
+    html.classList.add('cm-chat-lock');
+    body.classList.add('cm-chat-lock');
+    room.classList.add('cm-chat-lock');
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+  function unlockChatStage() {
+    var room = document.getElementById('screenChatRoom');
+    if (room) room.classList.remove('cm-chat-lock');
+    document.documentElement.classList.remove('cm-chat-lock');
+    document.body.classList.remove('cm-chat-lock');
+    try {
+      var y = (typeof window.__cmPrevScrollY === 'number') ? window.__cmPrevScrollY : 0;
+      window.__cmPrevScrollY = 0;
+      window.scrollTo(0, y);
+    } catch (e) {}
+  }
+  function hideChatOverlays() {
+    try { if (typeof closeFullscreenPhoto === 'function') closeFullscreenPhoto(); } catch (e) {}
+    try { if (typeof closePhotoActionSheet === 'function') closePhotoActionSheet(); } catch (e) {}
+    var pc = document.getElementById('cmPulseCard');
+    if (pc) pc.hidden = true;
+  }
+  async function openChatRoom(id,name){
     closeNonChatScreens();
     window.scrollTo(0, 0);
     roomPartnerId=id; roomPartnerName=name||((matchedProfiles[id]&&matchedProfiles[id].nickname)||'配對對象');
@@ -1643,17 +1714,19 @@ async function openChatRoom(id,name){
     document.getElementById('screenChatRoom').classList.remove('hidden');
     document.getElementById('tabbar').classList.add('hidden');
     cmPushLayer('room');
-    const [a,b]=[currentUser.id,id].sort();
-    let {data:m}=await sbClient.from('matches_and_meets').select('*').eq('user_a',a).eq('user_b',b).maybeSingle();
-    if(!m){ const r=await sbClient.from('matches_and_meets').insert({user_a:a,user_b:b}).select().single(); m=r.data; }
-    activeMatchId=m?m.match_id:null;
-    await loadMessages();
-    /* ★ 進房即標記已讀（DB 為唯一真相；localStorage 時間戳為雙重保險後備） */
-    try{ await markRoomAsRead(activeMatchId); }catch(e){}
-    startRoomReadSync();   /* 1.5s 輕量輪詢：對方讀了我方訊息 → 平滑變「已讀」，不整頁重繪 */
-    /* 開新房前先收掉上一房的頻道，避免重複訂閱堆疊 */
-    try{ if(window.__cmRoomChannel&&typeof window.__cmRoomChannel.unsubscribe==='function'){ window.__cmRoomChannel.unsubscribe(); } }catch(e){}
-    window.__cmRoomChannel=sbClient.channel('room-'+activeMatchId)
+    lockChatStage();
+    try {
+      const [a,b]=[currentUser.id,id].sort();
+      let {data:m}=await sbClient.from('matches_and_meets').select('*').eq('user_a',a).eq('user_b',b).maybeSingle();
+      if(!m){ const r=await sbClient.from('matches_and_meets').insert({user_a:a,user_b:b}).select().single(); m=r.data; }
+      activeMatchId=m?m.match_id:null;
+      await loadMessages();
+      /* ★ 進房即標記已讀（DB 為唯一真相；localStorage 時間戳為雙重保險後備） */
+      try{ await markRoomAsRead(activeMatchId); }catch(e){}
+      startRoomReadSync();   /* 1.5s 輕量輪詢：對方讀了我方訊息 → 平滑變「已讀」，不整頁重繪 */
+      /* 開新房前先收掉上一房的頻道，避免重複訂閱堆疊 */
+      try{ if(window.__cmRoomChannel&&typeof window.__cmRoomChannel.unsubscribe==='function'){ window.__cmRoomChannel.unsubscribe(); } }catch(e){}
+      window.__cmRoomChannel=sbClient.channel('room-'+activeMatchId)
         .on('postgres_changes',{event:'INSERT',schema:'public',table:'private_messages',filter:`match_id=eq.${activeMatchId}`},p=>{
             loadMessages();
             /* ★ 在房內收到對方新訊息 → 立即標記已讀（不亮紅點、不累計未讀） */
@@ -1662,8 +1735,14 @@ async function openChatRoom(id,name){
         })
         .on('postgres_changes',{event:'UPDATE',schema:'public',table:'private_messages',filter:`match_id=eq.${activeMatchId}`},()=>{ try{ syncReadReceipts(); }catch(e){} })
         .subscribe();
-}
-function closeChatRoom(){
+    } catch (e) {
+      unlockChatStage();
+      throw e;
+    }
+  }
+  function closeChatRoom(){
+    unlockChatStage();
+    hideChatOverlays();
     document.getElementById('screenChatRoom').classList.add('hidden');
     document.getElementById('tabbar').classList.remove('hidden');
     /* ★修復：關房時同步重置房間狀態，避免 stale 配對資料在下次開房時先閃現／污染標題列。
@@ -1867,10 +1946,10 @@ if ('serviceWorker' in navigator) {
   <script src="./settings_hub.js?v=20261227_3"></script>
       <script src="onboarding_v2.js?v=20261226_1"></script>
     <script src="settings_guard_v2.js?v=20261227_1"></script>
-    <script src="moments_wall_v2.js?v=20261228_2"></script>
+    <script src="moments_wall_v2.js?v=20261229_1"></script>
     <script src="vnext_v2.js?v=20261227_2"></script>
     <script src="geo_distance.js?v=20261227_3"></script>
-    <script src="cold_start_icebreaker.js?v=20261228_3"></script>
+    <script src="cold_start_icebreaker.js?v=20261229_2"></script>
     <script src="resonance_rate_guard.js?v=20261228_1"></script>
         <script src="chat_safety_shield.js?v=20261228_2"></script>
       <script src="exif_guard.js?v=20261228_1"></script>

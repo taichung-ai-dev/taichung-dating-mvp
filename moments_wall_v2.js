@@ -1,6 +1,6 @@
 /* ==========================================================================
    moments_wall_v2.js  —  階段四：聊天室頭像修正 + 清除見面邀請 + 配對解鎖動態牆
-   v20261228_2   （數發部長）
+   v20261229_1   （數發部長）
    --------------------------------------------------------------------------
    1) 聊天室頂部永遠顯示「對方」真實頭像與暱稱（絕不顯示自己）；對方訊息泡泡左側加圓形頭像
    2) 攔截 alert 將「見面邀請」配對提示改為「💚 配對成功！已解鎖私訊與彼此個人動態牆。」
@@ -692,9 +692,9 @@
       /* ★ 修 A：聊天室滿版寬 —— .chatroom 的 `inset:0`(right:0) 被 `left:50%` 覆寫，
          導致 <430px 手機上寬度只剩 100%-50% = 半個螢幕。改 right:auto + width:100% 後，
          搭配原 left:50%/translateX(-50%) 會精準置中且滿版（431~860px 平板亦一併修正）。 */
-      + '#screenChatRoom{right:auto !important;width:100% !important;'
+      + '#screenChatRoom{right:auto !important;width:min(100%, 430px) !important;max-width:430px !important;'
       + 'z-index:10000 !important;}'   /* 修 B：高於 .topbar 的 9999 → 聊天室標題列/返回鍵浮現 */
-      + '@media (max-width:430px){#screenChatRoom{right:auto !important;width:100% !important;}}';
+      + '@media (max-width:430px){#screenChatRoom{right:auto !important;width:100% !important;max-width:430px !important;}}';
     var st = document.createElement('style');
     st.id = 'cmChatGlowStyle';
     st.textContent = css;
