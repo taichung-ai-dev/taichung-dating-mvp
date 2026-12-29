@@ -215,6 +215,11 @@ body.cm-chat-lock #frame{
   touch-action:pan-y;
   -webkit-overflow-scrolling:touch;
 }
+/* 20261229 純 CSS：只隱藏預設捲條；滑鼠滾輪與觸控上下捲動維持 */
+#chatMessages,
+.chat-body{scrollbar-width:none;-ms-overflow-style:none;}
+#chatMessages::-webkit-scrollbar,
+.chat-body::-webkit-scrollbar{display:none;width:0;height:0;}
 /* 安全盾的水印 ::before 為 nowrap，避免其文字造成 #chatMessages 内部水平溢出 */
 #chatMessages.cb-chat-watermarked::before{overflow:hidden!important;contain:paint!important;transform:none!important;animation:none!important;}
 html.cm-chat-lock .chat-input-row,
