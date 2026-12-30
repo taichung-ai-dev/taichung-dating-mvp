@@ -35,7 +35,7 @@ jobs:
         run: |
           fail=0
           for f in index.html manifest.json sw.js pwa_install.js assets/pwa-icon-192.png assets/pwa-icon-512.png \
-                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js resonance_rate_guard.js clock_sync.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js calm_amber_halo.js; do
+                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js resonance_rate_guard.js clock_sync.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js calm_amber_halo.js invisible_boost.js; do
             if [ -f "$f" ]; then
               echo "  ✅ $f（$(stat -c%s "$f") bytes）"
             else
@@ -60,7 +60,7 @@ jobs:
         run: |
           set -e
           fail=0
-          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js resonance_rate_guard.js clock_sync.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js calm_amber_halo.js sw.js pwa_install.js; do
+          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js resonance_rate_guard.js clock_sync.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js calm_amber_halo.js invisible_boost.js sw.js pwa_install.js; do
             if node --check "$f" 2> /tmp/err.txt; then
               echo "  ✅ node --check OK   $f"
             else
@@ -875,6 +875,12 @@ jobs:
 
           exit ${fail}
 
+      - name: invisible_boost.js 零版面變動 / 零 DB 寫入 / 載入與版號防呆
+        run: |
+          node --check invisible_boost.js
+          grep -q "invisible_boost.js?v=20261230_1" index.html
+          node scripts/verify_invisible_boost.js --static
+
       - name: 產出檢查摘要
         if: always()
         run: |
@@ -884,7 +890,7 @@ jobs:
             echo "| 檢查項 | 說明 |"
             echo "| --- | --- |"
             echo "| index.html 大小 | > 10KB |"
-            echo "| 外掛語法 | node --check × 12 |"
+            echo "| 外掛語法 | node --check × 13 |"
             echo "| 內嵌 script | 語法檢驗 |"
             echo "| 檔案存在性 | 誤刪即攔截 |"
             echo ""

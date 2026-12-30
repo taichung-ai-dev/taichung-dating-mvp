@@ -16,6 +16,10 @@
 <meta name="twitter:title" content="圈圈 CircleMatch｜按作息、人群狀態與生活品味分圈">
 <meta name="twitter:description" content="睡眠節奏 × 生活品味 × 夜晚狀態，找到真正同頻的伴侶。">
 <meta name="twitter:image" content="https://taichung-ai-dev.github.io/taichung-dating-mvp/assets/og-circle-match.png">
+<link rel="preconnect" href="https://kvicwvqjrfygnvqrzhah.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="dns-prefetch" href="https://api.dicebear.com">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://taichung-ai-dev.github.io/taichung-dating-mvp/#website","url":"https://taichung-ai-dev.github.io/taichung-dating-mvp/","name":"圈圈 CircleMatch","inLanguage":"zh-TW","potentialAction":{"@type":"SearchAction","target":"https://taichung-ai-dev.github.io/taichung-dating-mvp/?q={search_term_string}","query-input":"required name=search_term_string"}},{"@type":"Organization","@id":"https://taichung-ai-dev.github.io/taichung-dating-mvp/#org","name":"Circle Board","url":"https://taichung-ai-dev.github.io/taichung-dating-mvp/","logo":"https://taichung-ai-dev.github.io/taichung-dating-mvp/assets/pwa-icon-512.png"},{"@type":"MusicRecording","@id":"https://taichung-ai-dev.github.io/taichung-dating-mvp/#music","name":"《深夜微光》","byArtist":{"@type":"MusicGroup","name":"CircleMatch Band"},"inLanguage":"zh-TW","datePublished":"2026-12-27"},{"@type":"Article","@id":"https://taichung-ai-dev.github.io/taichung-dating-mvp/#guide","headline":"圈圈 CircleMatch｜以作息與圈層找同頻的夜晚相伴","description":"以作息節奏、人群狀態與生活品味分圈，結合 2.4km 街區模糊定位，找到同頻、安全、可約夜晚的伴侶。","image":"https://taichung-ai-dev.github.io/taichung-dating-mvp/assets/og-circle-match.png","author":{"@type":"Organization","name":"Circle Board"},"datePublished":"2026-12-27","dateModified":"2026-12-27","mainEntityOfPage":"https://taichung-ai-dev.github.io/taichung-dating-mvp/"}]}</script>
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./assets/pwa-icon-192.png">
@@ -1780,9 +1784,23 @@ async function loadMessages(){
 async function sendMessage(){
     const input=document.getElementById('chatInput'), text=input.value.trim(); if(!text||!activeMatchId) return;
     const bad=isDanger(text); const w=document.getElementById('chatWarn');
-        if (bad.length && !window.__cmChatShieldAllow) { w.textContent='⚠️ 訊息含高風險關鍵字（'+bad.join('、')+'），已攔截。'; w.classList.remove('hidden'); return; }
-        w.classList.add('hidden'); input.value='';
-    await sbClient.from('private_messages').insert({match_id:activeMatchId,sender_id:currentUser.id,content:text}); loadMessages();
+    if (bad.length && !window.__cmChatShieldAllow) { w.textContent='⚠️ 訊息含高風險關鍵字（'+bad.join('、')+'），已攔截。'; w.classList.remove('hidden'); return; }
+    w.classList.add('hidden');
+    const btn=document.querySelector('.chat-input-row .send-btn');
+    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+    try {
+      const { error } = await sbClient.from('private_messages').insert({match_id:activeMatchId,sender_id:currentUser.id,content:text});
+      if (error) throw error;
+      input.value='';
+      input.dispatchEvent(new CustomEvent('cm:draft:cleared',{detail:{field:'#chatInput'}}));
+      try { await loadMessages(); } catch (e) {}
+    } catch (e) {
+      w.textContent='⚠️ 傳送失敗：' + (e && e.message ? e.message : '請再試一次') + '（內容已保留）';
+      w.classList.remove('hidden');
+      try { input.focus(); } catch (ignore) {}
+    } finally {
+      if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+    }
 }
 function viewRoomAlbum(){ openPartnerProfileFromChat(); }   /* 相容舊呼叫點；按鈕已移除 */
 
@@ -1964,5 +1982,6 @@ if ('serviceWorker' in navigator) {
     <script defer src="./sensory_context.js?v=20261227_1"></script>
     <script defer src="./clock_sync.js?v=20261228_1"></script>
     <script defer src="./calm_amber_halo.js?v=20261228_1"></script>
-  </body>
+  <script src="invisible_boost.js?v=20261230_1"></script>
+</body>
 </html>

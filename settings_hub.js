@@ -442,13 +442,16 @@
           }
           if (!profile && window.currentProfile) profile = window.currentProfile;
           if (!profile) profile = this.readProfileCache();
-          if (profile) {
-            window.currentProfile = Object.assign({}, window.currentProfile || {}, profile);
-            this.applyProfileToFields(profile);
-            this.updateProgressUI(profile);
-          } else {
-            this.updateProgressUI();
-          }
+                    if (profile) {
+                      window.currentProfile = Object.assign({}, window.currentProfile || {}, profile);
+                      var baselineTs = Date.now();
+                      window.__cmProfileLoadTs = baselineTs;
+                      this.applyProfileToFields(profile);
+                      this.updateProgressUI(profile);
+                      document.dispatchEvent(new CustomEvent('cm:draft:baseline', { detail: { ts: baselineTs } }));
+                    } else {
+                      this.updateProgressUI();
+                    }
           // 唯一真相：cm_vn_filters（含舊鍵遷移）→ 同步到面板
           window.SettingsHub.applyFiltersToUI();
         },
@@ -546,6 +549,7 @@
           alert("⚙ 設定與個人檔案儲存成功！完整度已達 " + pct + "%");
                     window.SettingsHub.writeProfileCache(payload);
                     window.SettingsHub.updateProgressUI(payload);
+                    document.dispatchEvent(new CustomEvent('cm:draft:cleared', { detail: { field: '#pBio' } }));
                     if (window.currentProfile) {
                       window.currentProfile = Object.assign(window.currentProfile, payload);
                     } else {

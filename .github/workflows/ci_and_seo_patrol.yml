@@ -1,0 +1,54 @@
+name: CI + SEO Patrol (invisible_boost)
+
+# 圈圈 CircleMatch — invisible_boost.js 靜態防呆與 PWA 版本守門
+# 鐵律：$0 免費算力 / 不改動主結構 / 不觸碰 OAuth / 零 Supabase 寫入
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 19 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-seo-patrol-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  invisible-boost-guard:
+    name: invisible_boost.js 靜態防呆
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 設定 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: invisible_boost.js 語法與靜態斷言
+        run: |
+          node --check invisible_boost.js
+          grep -q "invisible_boost.js?v=20261230_1" index.html
+          node scripts/verify_invisible_boost.js --static
+
+      - name: PWA cache 維持 circle-match-v25
+        run: |
+          set -e
+          grep -q "const CACHE = 'circle-match-v25'" sw.js
+          echo "✅ sw.js 維持 circle-match-v25"
+
+      - name: 撰寫摘要
+        if: always()
+        run: |
+          {
+            echo "## 🛡️ invisible_boost.js 靜態防呆"
+            echo ""
+            echo "- 版本：\`v=20261230_1\`"
+            echo "- 檢查：node --check / 零 DOM 改寫 API / 零 DB / OAuth / 載入順序"
+            echo "- 結果：\`${{ job.status }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
