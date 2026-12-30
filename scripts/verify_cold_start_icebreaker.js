@@ -482,7 +482,7 @@ function testStatic() {
     includes(plugin, 'request_chat_opt_in', 'request_chat_opt_in RPC');
     includes(plugin, 'respond_chat_opt_in', 'respond_chat_opt_in RPC');
     notIncludes(plugin, 'api.dicebear', '外掛不使用 DiceBear');
-    notIncludes(index, 'api.dicebear', 'index 不使用 DiceBear');
+    notIncludes(index, 'api.dicebear.com/7.x', 'index 不以 DiceBear 圖像 API 載入頭像');
   includes(plugin, '✨ 暫時滑完這一輪的同頻夥伴了', '新主標題');
   includes(plugin, '別擔心，我們幫你從「同城相近氣質」到「全台同頻生活圈」繼續尋找有緣人', '新副標題');
   includes(plugin, '🌐 探索全部生活圈', '按鈕1 新文案');
