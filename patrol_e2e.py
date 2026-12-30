@@ -9,7 +9,7 @@ Dating_MVP / CircleMatch — 最終收官 patrol（6 項）
   3. 每秒 5 連點同一對象：Supabase 寫入僅 1 次（in-flight 鎖）
   4. HTTP Date +300s：cmNow() 自動校正
   5. communication 欄位接入共鳴
-  6. sw v25 / index 載入順序 / CI 版本與順序 / SQL pglast 可解析
+  6. sw v26 / index 載入順序 / CI 版本與順序 / SQL pglast 可解析
 執行：python patrol_e2e.py
 """
 from __future__ import annotations
@@ -178,9 +178,9 @@ def main() -> int:
             ["python3", "-c",
              "from pglast import parse_sql; parse_sql(open(r'" + str(sql) + "', encoding='utf-8').read()); print('ok')"],
             capture_output=True, text=True)
-        sw_ok = "circle-match-v25" in (ROOT / "sw.js").read_text(encoding="utf-8")
+        sw_ok = "circle-match-v26" in (ROOT / "sw.js").read_text(encoding="utf-8")
         ci_ok = all(s in (ROOT / ".github/workflows/ci_guard.yml").read_text(encoding="utf-8")
-                    for s in ["circle-match-v25", "resonance_rate_guard.js?v=20261228_1", "clock_sync.js?v=20261228_1",
+                    for s in ["circle-match-v26", "resonance_rate_guard.js?v=20261228_1", "clock_sync.js?v=20261228_1",
                               "calm_amber_halo.js?v=20261228_1"])
         index = (ROOT / "index.html").read_text(encoding="utf-8")
         order_ok = (index.index("cold_start_icebreaker.js?v=20261229_2") <
@@ -189,7 +189,7 @@ def main() -> int:
                     index.index("sensory_context.js?v=20261227_1") <
                     index.index("clock_sync.js?v=20261228_1") <
                     index.index("calm_amber_halo.js?v=20261228_1"))
-        check("6 sw v25 / CI / index 順序 / SQL pglast",
+        check("6 sw v26 / CI / index 順序 / SQL pglast",
               sw_ok and ci_ok and order_ok and pg.returncode == 0,
               f"sw={sw_ok} ci={ci_ok} order={order_ok} pglast={pg.returncode == 0}")
     finally:

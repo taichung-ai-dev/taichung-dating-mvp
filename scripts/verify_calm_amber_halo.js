@@ -4,7 +4,7 @@
    Dating_MVP / CircleMatch — calm_amber_halo.js 行為驗收
 
    驗收：
-     ① 靜態：檔案/語法、index 載入順序、CI 清單/順序、sw v25；
+     ① 靜態：檔案/語法、index 載入順序、CI 清單/順序、sw v26；
      ② 零 DB/Auth 寫入：plugin 無 sbClient/supabase/insert/update/upload/delete；
      ③ DOM hooks 保留：#likesBadge/#chatUnreadBadge/.msg-dot 文字仍在；
      ④ 一般未讀 = 暖琥珀實心（data-cm-halo=solid），#likesBadge 99+ 也保留文字；
@@ -121,11 +121,11 @@ function testStatic() {
     ci.includes('calm_amber_halo.js') && ci.includes('calm_amber_halo.js?v=20261228_1') &&
     ci.includes('node --check calm_amber_halo.js'),
     'CI registration');
-  check('⑩ CI/版號/順序/ sw v25',
+  check('⑩ CI/版號/順序/ sw v26',
     ci.includes('calm_amber_halo.js?v=20261228_1') &&
     ci.includes('clock_sync.js?v=20261228_1') &&
-    ci.includes("const CACHE = 'circle-match-v25'") &&
-    sw.includes("const CACHE = 'circle-match-v25'"),
+    ci.includes("const CACHE = 'circle-match-v26'") &&
+    sw.includes("const CACHE = 'circle-match-v26'"),
     'CI/sw');
   check('⑪ patrol 已納入 plugin/順序',
     fs.readFileSync(path.join(ROOT, 'patrol_e2e.py'), 'utf8').includes('calm_amber_halo.js'),

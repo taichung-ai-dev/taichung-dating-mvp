@@ -9,7 +9,7 @@
      3 communication 欄位（非 communication_style）可進共鳴
      4 每秒 5 連點同一對象：Supabase 寫入僅 1 次（in-flight 鎖）
      5 模擬 HTTP Date 偏差 300 秒：cmNow() 自動校正
-     6 sw v25 / CI / index 載入順序（v25、new plugins、cold<rate<chat、sensory<clock）
+     6 sw v26 / CI / index 載入順序（v26、new plugins、cold<rate<chat、sensory<clock）
 
    用法：node scripts/verify_resonance_rate_guard.js
    全過 exit 0；任何斷言失敗 exit 1。
@@ -76,8 +76,8 @@ async function testStatic() {
     index.indexOf('cold_start_icebreaker.js?v=20261229_2') < index.indexOf('resonance_rate_guard.js?v=20261228_1') &&
     index.indexOf('resonance_rate_guard.js?v=20261228_1') < index.indexOf('chat_safety_shield.js?v=20261228_2') &&
     index.indexOf('sensory_context.js?v=20261227_1') < index.indexOf('clock_sync.js?v=20261228_1') &&
-    sw.includes("const CACHE = 'circle-match-v25'") &&
-    ci.includes('circle-match-v25') &&
+    sw.includes("const CACHE = 'circle-match-v26'") &&
+    ci.includes('circle-match-v26') &&
     ci.includes('resonance_rate_guard.js?v=20261228_1') &&
     ci.includes('clock_sync.js?v=20261228_1'),
     'sw.js/CI/index');

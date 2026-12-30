@@ -517,7 +517,7 @@ function testStatic() {
   includes(ci, 'clock_sync.js?v=20261228_1', 'CI 含 HTTP Date 校時外掛版號');
   includes(ci, 'sensory_context.js', 'CI 檔案清單含感官/時鐘外掛');
   includes(ci, 'sensory_context.js?v=20261227_1', 'CI 含感官/時鐘外掛版號 20261227_1');
-  includes(ci, 'circle-match-v25', 'CI 含 sw v25');
+  includes(ci, 'circle-match-v26', 'CI 含 sw v26');
   includes(ci, 'exif_guard.js', 'CI 檔案清單含 exif_guard');
   includes(ci, 'exif_guard.js?v=20261228_1', 'CI 含 exif_guard 版號');
   includes(ci, '⑰ exif_guard', 'CI 含 exif_guard ⑰ 防呆');

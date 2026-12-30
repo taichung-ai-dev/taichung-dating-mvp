@@ -277,7 +277,7 @@ body.cm-chat-lock #cmIceBar{
 .main-badge{position:absolute;top:6px;left:6px;z-index:3;background:rgba(249,115,22,.95);color:#fff;font-size:.6rem;font-weight:800;padding:2px 6px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3);}
 
 /* 全屏預覽底部操作按鈕 */
-.fs-action-btn{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:12;background:linear-gradient(135deg,var(--orange),var(--pink));color:#fff;border:none;border-radius:999px;padding:10px 20px;font-size:.8rem;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(249,115,22,.4);opacity:0;transform:translateX(-50%) translateY(10px);transition:opacity .2s ease,transform .2s ease;}
+.fs-action-btn{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom, 0px));left:50%;transform:translateX(-50%);z-index:12;background:linear-gradient(135deg,var(--orange),var(--pink));color:#fff;border:none;border-radius:999px;padding:10px 20px;font-size:.8rem;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(249,115,22,.4);opacity:0;transform:translateX(-50%) translateY(10px);transition:opacity .2s ease,transform .2s ease;}
 .fs-action-btn.visible{opacity:1;transform:translateX(-50%) translateY(0);}
 
 /* 完成度進度條 */
@@ -296,13 +296,47 @@ body.cm-chat-lock #cmIceBar{
 #fullscreenPhotoViewer{position:fixed;inset:0;z-index:10060;background:#050608;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;visibility:hidden;transition:opacity .2s ease,visibility .2s ease;}
 #fullscreenPhotoViewer.show{opacity:1;visibility:visible;}
 #fullscreenPhotoViewer img{max-width:95%;max-height:75vh;object-fit:contain;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.8);touch-action:none;}
-#fullscreenPhotoViewer .fs-progress{position:absolute;top:16px;left:16px;right:16px;display:flex;gap:4px;z-index:10;}
+#fullscreenPhotoViewer .fs-progress{position:absolute;top:calc(16px + env(safe-area-inset-top, 0px));left:16px;right:16px;display:flex;gap:4px;z-index:10;}
 #fullscreenPhotoViewer .fs-progress .seg{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.3);}
 #fullscreenPhotoViewer .fs-progress .seg.on{background:#fff;}
-#fullscreenPhotoViewer .fs-nav{position:absolute;top:0;bottom:0;width:50%;z-index:5;}
+#fullscreenPhotoViewer .fs-nav{position:absolute;top:0;bottom:0;width:44px;z-index:5;}
 #fullscreenPhotoViewer .fs-nav.prev{left:0;}
 #fullscreenPhotoViewer .fs-nav.next{right:0;}
-#fullscreenPhotoViewer .fs-close{position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.15);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:1.3rem;cursor:pointer;z-index:10;display:flex;align-items:center;justify-content:center;}
+#fullscreenPhotoViewer .fs-close{position:absolute;top:calc(16px + env(safe-area-inset-top, 0px));right:calc(16px + env(safe-area-inset-right, 0px));width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.15);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:1.3rem;cursor:pointer;z-index:10;display:flex;align-items:center;justify-content:center;}
+
+#fullscreenPhotoViewer .fs-close-fab{
+  position:absolute;
+  right:calc(16px + env(safe-area-inset-right, 0px));
+  bottom:calc(16px + env(safe-area-inset-bottom, 0px));
+  width:56px;
+  height:56px;
+  border-radius:50%;
+  background:#fff;
+  color:#111;
+  border:2px solid rgba(0,0,0,.18);
+  box-shadow:0 8px 24px rgba(0,0,0,.45);
+  z-index:13;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:1.5rem;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+#fullscreenPhotoViewer .fs-backdrop{
+  position:absolute;
+  inset:0;
+  z-index:1;
+}
+
+@media (max-width:430px){
+  #fullscreenPhotoViewer .fs-action-btn,
+  #fullscreenPhotoViewer .fs-action-btn.visible{
+    left:calc(16px + env(safe-area-inset-left, 0px));
+    right:auto;
+    transform:translateY(0);
+  }
+}
 
 /* 底部單手操作抽屜 */
 #photoActionSheet{position:fixed;left:50%;transform:translateX(-50%) translateY(100%);bottom:0;width:100%;max-width:430px;background:var(--bg);z-index:10070;border-radius:22px 22px 0 0;box-shadow:0 -12px 50px rgba(0,0,0,.7);padding:16px 14px calc(20px + env(safe-area-inset-bottom));opacity:0;visibility:hidden;transition:transform .28s cubic-bezier(.16,1,.3,1),opacity .28s ease,visibility .28s ease;}
@@ -482,13 +516,15 @@ body.cm-chat-lock #cmIceBar{
 
   <!-- 全屏照片預覽 -->
   <div id="fullscreenPhotoViewer" role="dialog" aria-label="照片全屏預覽">
-    <div class="fs-progress" id="fsProgress"></div>
-    <div class="fs-nav prev" onclick="fsPhotoNav(-1)" aria-label="上一張"></div>
-    <div class="fs-nav next" onclick="fsPhotoNav(1)" aria-label="下一張"></div>
-    <img id="fsImage" src="" alt="照片預覽">
-    <button class="fs-close" onclick="closeFullscreenPhoto()" aria-label="關閉預覽">✕</button>
-    <button class="fs-action-btn" id="fsActionBtn" onclick="openPhotoActionSheet(fsIndex)" aria-label="照片操作">⚙️ 設為主頭貼 / 刪除</button>
-  </div>
+      <div class="fs-backdrop" id="fsBackdrop" aria-hidden="true"></div>
+      <div class="fs-progress" id="fsProgress"></div>
+      <div class="fs-nav prev" onclick="fsPhotoNav(-1)" aria-label="上一張"></div>
+      <div class="fs-nav next" onclick="fsPhotoNav(1)" aria-label="下一張"></div>
+      <img id="fsImage" src="" alt="照片預覽">
+      <button class="fs-close" onclick="closeFullscreenPhoto()" aria-label="關閉預覽">✕</button>
+      <button class="fs-action-btn" id="fsActionBtn" onclick="openPhotoActionSheet(fsIndex)" aria-label="照片操作">⚙️ 設為主頭貼 / 刪除</button>
+      <button type="button" class="fs-close-fab" id="fsCloseFab" onclick="closeFullscreenPhoto()" aria-label="關閉預覽">✕</button>
+    </div>
 
   <!-- 底部單手操作抽屜 -->
   <div id="photoActionSheet" role="dialog" aria-label="照片操作">
@@ -1843,6 +1879,7 @@ function closeFullscreenPhoto(){
 document.getElementById('fullscreenPhotoViewer').addEventListener('click',function(e){
     if(e.target===this) closeFullscreenPhoto();
 });
+document.getElementById('fsBackdrop').addEventListener('click', closeFullscreenPhoto);
 document.addEventListener('keydown',function(e){
     if(e.key==='Escape'){
         if(document.getElementById('fullscreenPhotoViewer').classList.contains('show')) closeFullscreenPhoto();

@@ -36,11 +36,11 @@ jobs:
           grep -q "invisible_boost.js?v=20261230_1" index.html
           node scripts/verify_invisible_boost.js --static
 
-      - name: PWA cache 維持 circle-match-v25
+      - name: PWA cache 維持 circle-match-v26
         run: |
           set -e
-          grep -q "const CACHE = 'circle-match-v25'" sw.js
-          echo "✅ sw.js 維持 circle-match-v25"
+          grep -q "const CACHE = 'circle-match-v26'" sw.js
+          echo "✅ sw.js 維持 circle-match-v26"
 
       - name: 撰寫摘要
         if: always()
