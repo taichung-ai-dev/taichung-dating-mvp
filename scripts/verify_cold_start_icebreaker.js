@@ -449,7 +449,7 @@ function testStatic() {
   const sql = sqlExists ? fs.readFileSync(SQL, 'utf8') : '';
 
   includes(index, 'cold_start_icebreaker.js?v=20261229_2', 'index 載入外掛且版號 20261229_2');
-  includes(index, 'vnext_v2.js?v=20261227_2', 'index 載入 vnext_v2 20261227_2');
+  includes(index, 'vnext_v2.js?v=20261231_1', 'index 載入 vnext_v2 20261231_1');
   includes(index, 'resonance_rate_guard.js?v=20261228_1', 'index 載入 TF-IDF/令牌桶外掛 20261228_1');
   includes(index, 'clock_sync.js?v=20261228_1', 'index 載入 HTTP Date 校時外掛 20261228_1');
   includes(index, 'chat_safety_shield.js?v=20261228_2', 'index 載入聊天安全護盾 20261228_2');
@@ -459,7 +459,7 @@ function testStatic() {
   includes(index, 'exif_guard.js?v=20261228_1', 'index 載入 exif_guard 20261228_1');
   ok(index.indexOf('chat_safety_shield.js?v=20261228_2') < index.indexOf('exif_guard.js?v=20261228_1'), 'exif_guard 載於護盾之後');
   ok(index.indexOf('exif_guard.js?v=20261228_1') < index.indexOf('pwa_install.js?v=20261224_1'), 'exif_guard 載於 pwa_install 之前');
-  ok(index.indexOf('cold_start_icebreaker.js?v=20261229_2') > index.indexOf('vnext_v2.js?v=20261227_2'), '掛載位置在 vnext 之後');
+  ok(index.indexOf('cold_start_icebreaker.js?v=20261229_2') > index.indexOf('vnext_v2.js?v=20261231_1'), '掛載位置在 vnext 之後');
   ok(index.indexOf('resonance_rate_guard.js?v=20261228_1') > index.indexOf('cold_start_icebreaker.js?v=20261229_2'), '令牌桶外掛載於 cold 之後');
   ok(index.indexOf('chat_safety_shield.js?v=20261228_2') > index.indexOf('resonance_rate_guard.js?v=20261228_1'), '聊天護盾載於令牌桶之後');
   ok(index.indexOf('cold_start_icebreaker.js?v=20261229_2') < index.indexOf('pwa_install.js?v=20261224_1'), '掛載位置在 pwa_install 之前');

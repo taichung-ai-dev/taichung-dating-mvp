@@ -1259,7 +1259,7 @@
         var ins = await c.from('matches_and_meets').insert({ user_a: pair[0], user_b: pair[1] });
         if (ins && ins.error) { toast('回讚失敗：' + ins.error.message); return; }
       }
-      try { matchedIds.add(uid); } catch (e) {}
+      try { matchedIds.add(uid); matchedAtByPartner[uid]=new Date().toISOString(); } catch (e) {}
       var p = null;
       try { p = likesCache.filter(function (x) { return x.profile.id === uid; })[0]; } catch (e) {}
       if (p && p.profile) { try { matchedProfiles[uid] = p.profile; } catch (e) {} }

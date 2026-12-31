@@ -736,7 +736,7 @@ function resolveLegacyCircle(code) {
 const DANGER_WORDS = ['假賣貨便','先匯款','投資穩賺','穩賺不賠','高報酬','保證獲利','轉帳到','bit.ly','tinyurl','goo.gl','reurl.cc','短網址'];
 
 let currentUser=null, currentProfile=null, activeMatchId=null, currentSection='swipe', msgChannel=null;
-let swipeDeck=[], swipeIndex=0, carouselIndex=0, matchedIds=new Set(), matchedProfiles={}, matchIdByPartner={};
+let swipeDeck=[], swipeIndex=0, carouselIndex=0, matchedIds=new Set(), matchedProfiles={}, matchIdByPartner={}, matchedAtByPartner={};
 let routedCircle=null, galleryPhotos=[], unreadCount=0, roomPartnerId=null, roomPartnerName=null;
 let circleSwitchResolved=false, pendingCircleSwitch=null, pendingCircleTier=0;
 let drawerUser=null, drawerPhotos=[], drawerIndex=0, drawerPreviewMode=false;
@@ -1481,7 +1481,7 @@ async function likeCard(target){
     const u=target || swipeDeck[swipeIndex]; const [a,b]=[currentUser.id,u.id].sort();
     const {data:ex}=await sbClient.from('matches_and_meets').select('match_id').eq('user_a',a).eq('user_b',b).maybeSingle();
     if(!ex){ const {error}=await sbClient.from('matches_and_meets').insert({user_a:a,user_b:b}); if(error) return alert('配對失敗：'+error.message); }
-    matchedIds.add(u.id); matchedProfiles[u.id]=u;   /* ★ 立即寫入快取，消除「💕 新的配對」第一秒閃現「圈友」與預設頭像 */
+    matchedIds.add(u.id); matchedProfiles[u.id]=u; matchedAtByPartner[u.id]=new Date().toISOString();   /* ★ 立即寫入快取，消除「💕 新的配對」第一秒閃現「圈友」與預設頭像 */
     swipeDeck.splice(swipeIndex,1); carouselIndex=0; renderSwipeCard(); await renderChatList(); await loadPosts();
     alert('💚 已與 '+u.nickname+' 配對成功！已解鎖私訊、見面邀請與照片牆。');
 }
@@ -1490,7 +1490,7 @@ async function starCard(target){
     const u=target || swipeDeck[swipeIndex]; const [a,b]=[currentUser.id,u.id].sort();
     const {data:ex}=await sbClient.from('matches_and_meets').select('match_id').eq('user_a',a).eq('user_b',b).maybeSingle();
     if(!ex){ const {error}=await sbClient.from('matches_and_meets').insert({user_a:a,user_b:b}); if(error) return alert('失敗：'+error.message); }
-    matchedIds.add(u.id); matchedProfiles[u.id]=u;   /* ★ 同上：立即寫入快取 */
+    matchedIds.add(u.id); matchedProfiles[u.id]=u; matchedAtByPartner[u.id]=new Date().toISOString();   /* ★ 同上：立即寫入快取 */
     /* ★ 修復：⭐ 後也必須從滑卡池移除，否則同一人會留在池中重複刷出（與 💚 行為一致）。
        原本只 matchedIds.add()，未 splice，導致已配對對象繼續出現在滑卡區。 */
     const si=swipeDeck.findIndex(x=>x.id===u.id); if(si>=0) swipeDeck.splice(si,1);
@@ -1649,8 +1649,8 @@ async function loadMatchedIds(){
        舊版在 await 之前就先 `matchedIds=new Set()` 清空，導致網路等待期間任何 renderChatList()
        都渲染「尚無訊息」→ 聊天列表瞬間清空又出現的閃爍現象。 */
     const {data}=await sbClient.from('matches_and_meets').select('*').or(`user_a.eq.${me},user_b.eq.${me}`);
-    const nextIds=new Set(), nextMatchIdByPartner={};
-    (data||[]).forEach(r=>{ const other=(r.user_a===me)?r.user_b:r.user_a; if(other&&other!==me){ nextIds.add(other); nextMatchIdByPartner[other]=r.match_id; } });
+    const nextIds=new Set(), nextMatchIdByPartner={}, nextMatchedAt={};
+    (data||[]).forEach(r=>{ const other=(r.user_a===me)?r.user_b:r.user_a; if(other&&other!==me){ nextIds.add(other); nextMatchIdByPartner[other]=r.match_id; nextMatchedAt[other]=r.created_at||''; } });
     let nextProfiles={};
         if(nextIds.size){
             const {data:profiles}=await sbClient.from('users_profile').select('*').in('id',Array.from(nextIds));
@@ -1663,7 +1663,7 @@ async function loadMatchedIds(){
             if(p && Array.isArray(p.photo_gallery) && p.photo_gallery[0]) p.avatar_url=p.photo_gallery[0];
         });
         /* 全部就緒才切換（原子替換） */
-    matchedIds=nextIds; matchIdByPartner=nextMatchIdByPartner;
+    matchedIds=nextIds; matchIdByPartner=nextMatchIdByPartner; matchedAtByPartner=nextMatchedAt;
     if(Object.keys(nextProfiles).length){ matchedProfiles=Object.assign({}, matchedProfiles, nextProfiles); }
 }
 async function renderChatList(){
@@ -1687,7 +1687,8 @@ async function renderChatList(){
         }
         return {id,last,unread};
     }));
-    const fresh=previews.filter(x=>!x.last);      /* 💞 全新配對：0 則訊息 */
+    const fresh=previews.filter(x=>!x.last)
+          .sort((a,b)=>new Date(matchedAtByPartner[b.id]||0).getTime()-new Date(matchedAtByPartner[a.id]||0).getTime());
     const chatted=previews.filter(x=>x.last);     /* 💬 已開始對話：有訊息紀錄 */
     /* 全新配對為 0 人 → 整區（標題＋橫排）隱藏，讓「💬 訊息」列表直接置頂更清爽 */
     if(nw) nw.classList.toggle('hidden', fresh.length===0);
@@ -2007,7 +2008,7 @@ if ('serviceWorker' in navigator) {
       <script src="onboarding_v2.js?v=20261226_1"></script>
     <script src="settings_guard_v2.js?v=20261227_1"></script>
     <script src="moments_wall_v2.js?v=20261229_1"></script>
-    <script src="vnext_v2.js?v=20261227_2"></script>
+    <script src="vnext_v2.js?v=20261231_1"></script>
     <script src="geo_distance.js?v=20261227_3"></script>
     <script src="cold_start_icebreaker.js?v=20261229_2"></script>
     <script src="resonance_rate_guard.js?v=20261228_1"></script>
