@@ -453,21 +453,30 @@
   }
 
   async function publishPost() {
-    var sb = getSb(); var uid = getUid();
-    if (!sb || !uid) { toast('請先登入帳號！'); return; }
-    var input = document.getElementById('cmMwInput');
-    var text = input ? input.value.trim() : '';
-    if (!text && !pendingImage) { toast('請輸入內容或選擇照片'); return; }
-    var ct = text;
-    if (pendingImage) { ct = (text ? text + '\n' : '📷 分享了照片\n') + IMG_MARK + pendingImage; }
-    var payload = { author_id: uid, circle_code: (getProfile() && getProfile().home_circle) || '', content_text: ct };
-    var res = await sb.from('moments_posts').insert(payload);
-    if (res && res.error) { toast('發布失敗：' + res.error.message); return; }
-    if (input) { input.value = ''; }
-    pendingImage = '';
-    var pv = document.getElementById('cmMwPreview'); if (pv) { pv.classList.add('hidden'); pv.innerHTML = ''; }
-    toast('✅ 動態已發布到專屬動態牆');
-    loadWallPosts();
+      var sb = getSb(); var uid = getUid();
+      if (!sb || !uid) { toast('請先登入帳號！'); return; }
+      if (!window.EdgeResilience || typeof window.EdgeResilience.withInFlight !== 'function') return;
+      return window.EdgeResilience.withInFlight('cm:moment:' + uid + ':' + (document.getElementById('cmMwInput') ? document.getElementById('cmMwInput').value.trim() : '') + ':' + (pendingImage || ''), function () {
+        return publishPostInner();
+      }, { cooldownMs: 1500 });
+  }
+  async function publishPostInner() {
+      var sb = getSb(); var uid = getUid();
+      if (!sb || !uid) { toast('請先登入帳號！'); return; }
+      var input = document.getElementById('cmMwInput');
+      var text = input ? input.value.trim() : '';
+      if (!text && !pendingImage) { toast('請輸入內容或選擇照片'); return; }
+      var ct = text;
+      if (pendingImage) { ct = (text ? text + '\n' : '📷 分享了照片\n') + IMG_MARK + pendingImage; }
+      var payload = { author_id: uid, circle_code: (getProfile() && getProfile().home_circle) || '', content_text: ct };
+      var res = await sb.from('moments_posts').insert(payload);
+      if (res && res.error) { toast('發布失敗：' + res.error.message); return; }
+      if (window.EdgeResilience) window.EdgeResilience.invalidateRead('moments_posts');
+      if (input) { input.value = ''; }
+      pendingImage = '';
+      var pv = document.getElementById('cmMwPreview'); if (pv) { pv.classList.add('hidden'); pv.innerHTML = ''; }
+      toast('✅ 動態已發布到專屬動態牆');
+      loadWallPosts();
   }
 
   async function loadWallPosts() {
@@ -476,8 +485,13 @@
     if (!sb || !uid) { listEl.innerHTML = '<div class="cm-mw-post" style="text-align:center;">請先登入</div>'; return; }
     var allow = [uid];
     matchedSet().forEach(function (id) { if (id && id !== uid) { allow.push(id); } });
-    var res = await sb.from('moments_posts').select('*, users_profile(nickname, avatar_url)').in('author_id', allow).order('created_at', { ascending: false }).limit(40);
-    var posts = (res && res.data) || [];
+    var cacheKey = 'cm:moments_posts:moments_wall:' + uid + '|' + allow.slice().sort().join('|');
+    var result = window.EdgeResilience && typeof window.EdgeResilience.cachedRead === 'function'
+      ? await window.EdgeResilience.cachedRead(cacheKey, function () {
+          return sb.from('moments_posts').select('*, users_profile(nickname, avatar_url)').in('author_id', allow).order('created_at', { ascending: false }).limit(40);
+        }, 60000)
+      : await sb.from('moments_posts').select('*, users_profile(nickname, avatar_url)').in('author_id', allow).order('created_at', { ascending: false }).limit(40);
+    var posts = (result && result.data) || [];
     /* ★修復：已徹底移除「Maya 擬真示範子系統」（硬編碼假貼文 ＋ 冒名自動回話），
        動態牆只呈現真實資料，絕不注入任何示範內容。 */
     if (!posts.length) { listEl.innerHTML = '<div class="cm-mw-post" style="text-align:center;color:#9ca3af;">尚無動態，發布第一則貼文與配對好友分享吧！</div>'; return; }

@@ -35,7 +35,7 @@ jobs:
         run: |
           fail=0
           for f in index.html manifest.json sw.js pwa_install.js assets/pwa-icon-192.png assets/pwa-icon-512.png \
-                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js resonance_rate_guard.js clock_sync.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js calm_amber_halo.js invisible_boost.js; do
+                   onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js resonance_rate_guard.js clock_sync.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js calm_amber_halo.js invisible_boost.js edge_resilience.js; do
             if [ -f "$f" ]; then
               echo "  ✅ $f（$(stat -c%s "$f") bytes）"
             else
@@ -60,7 +60,7 @@ jobs:
         run: |
           set -e
           fail=0
-          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js resonance_rate_guard.js clock_sync.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js calm_amber_halo.js invisible_boost.js sw.js pwa_install.js; do
+          for f in onboarding_v2.js settings_guard_v2.js moments_wall_v2.js vnext_v2.js cold_start_icebreaker.js resonance_rate_guard.js clock_sync.js chat_safety_shield.js exif_guard.js ux_polish_badge.js meetup_pulse_realtime.js sensory_context.js calm_amber_halo.js invisible_boost.js edge_resilience.js sw.js pwa_install.js; do
             if node --check "$f" 2> /tmp/err.txt; then
               echo "  ✅ node --check OK   $f"
             else
@@ -99,6 +99,16 @@ jobs:
           console.log(`內嵌 script 共 ${n} 段，錯誤 ${bad} 段`);
           if (bad > 0) { process.exit(1); }
           NODE
+
+      - name: edge_resilience.js 零 DOM/CSS/DB/Auth + URL/lock/cache/retry 驗收
+        run: |
+          if [ ! -f edge_resilience.js ]; then
+            echo "::error::edge_resilience.js 不存在"
+            exit 1
+          fi
+          node --check edge_resilience.js
+          grep -q "edge_resilience.js?v=20261231_1" index.html
+          node scripts/verify_edge_resilience.js
 
       - name: ⑤ index.html 關鍵外掛載入檢查（版本號格式）
         run: |

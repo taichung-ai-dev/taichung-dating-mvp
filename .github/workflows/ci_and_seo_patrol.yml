@@ -36,6 +36,13 @@ jobs:
           grep -q "invisible_boost.js?v=20261230_1" index.html
           node scripts/verify_invisible_boost.js --static
 
+      - name: edge_resilience.js 零 DOM/CSS/DB/Auth + URL/lock/cache/retry 驗收
+        run: |
+          set -e
+          node --check edge_resilience.js
+          grep -q "edge_resilience.js?v=20261231_1" index.html
+          node scripts/verify_edge_resilience.js
+
       - name: PWA cache 維持 circle-match-v26
         run: |
           set -e

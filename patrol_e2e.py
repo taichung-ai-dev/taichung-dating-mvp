@@ -113,7 +113,7 @@ def main() -> int:
     base = f"http://127.0.0.1:{port}"
     try:
         # 1) 靜態語法 / 外掛可載入
-        js = ["resonance_rate_guard.js", "clock_sync.js", "sw.js", "vnext_v2.js", "sensory_context.js", "calm_amber_halo.js"]
+        js = ["resonance_rate_guard.js", "clock_sync.js", "sw.js", "vnext_v2.js", "sensory_context.js", "calm_amber_halo.js", "edge_resilience.js"]
         syntax_ok = True
         for f in js:
             r = subprocess.run(["node", "--check", f], cwd=ROOT, capture_output=True, text=True)
@@ -179,9 +179,18 @@ def main() -> int:
              "from pglast import parse_sql; parse_sql(open(r'" + str(sql) + "', encoding='utf-8').read()); print('ok')"],
             capture_output=True, text=True)
         sw_ok = "circle-match-v26" in (ROOT / "sw.js").read_text(encoding="utf-8")
-        ci_ok = all(s in (ROOT / ".github/workflows/ci_guard.yml").read_text(encoding="utf-8")
-                    for s in ["circle-match-v26", "resonance_rate_guard.js?v=20261228_1", "clock_sync.js?v=20261228_1",
-                              "calm_amber_halo.js?v=20261228_1"])
+        ci_guard = (ROOT / ".github/workflows/ci_guard.yml").read_text(encoding="utf-8")
+        ci_patrol = (ROOT / ".github/workflows/ci_and_seo_patrol.yml").read_text(encoding="utf-8")
+        ci_guard_ok = all(s in ci_guard for s in [
+            "circle-match-v26", "resonance_rate_guard.js?v=20261228_1", "clock_sync.js?v=20261228_1",
+            "calm_amber_halo.js?v=20261228_1", "edge_resilience.js?v=20261231_1",
+            "node --check edge_resilience.js"
+        ])
+        ci_patrol_ok = all(s in ci_patrol for s in [
+            "circle-match-v26", "edge_resilience.js?v=20261231_1",
+            "node --check edge_resilience.js"
+        ])
+        ci_ok = ci_guard_ok and ci_patrol_ok
         index = (ROOT / "index.html").read_text(encoding="utf-8")
         order_ok = (index.index("cold_start_icebreaker.js?v=20261229_2") <
                     index.index("resonance_rate_guard.js?v=20261228_1") <
@@ -189,9 +198,14 @@ def main() -> int:
                     index.index("sensory_context.js?v=20261227_1") <
                     index.index("clock_sync.js?v=20261228_1") <
                     index.index("calm_amber_halo.js?v=20261228_1"))
-        check("6 sw v26 / CI / index 順序 / SQL pglast",
-              sw_ok and ci_ok and order_ok and pg.returncode == 0,
-              f"sw={sw_ok} ci={ci_ok} order={order_ok} pglast={pg.returncode == 0}")
+        edge_ok = (index.index("edge_resilience.js?v=20261231_1") >= 0 and
+                   index.index("edge_resilience.js?v=20261231_1") < index.index("settings_hub.js?v=20261227_3") and
+                   '<meta name="referrer" content="strict-origin-when-cross-origin">' in index)
+        edge_run = subprocess.run(["node", "scripts/verify_edge_resilience.js"], cwd=ROOT,
+                                 capture_output=True, text=True, timeout=120)
+        check("6 sw v26 / CI / index 順序 / SQL pglast / edge_resilience",
+              sw_ok and ci_ok and order_ok and pg.returncode == 0 and edge_run.returncode == 0 and edge_ok,
+              f"sw={sw_ok} ci={ci_ok} order={order_ok} pglast={pg.returncode == 0} edge={edge_run.returncode == 0} edge_index={edge_ok}")
     finally:
         srv.shutdown()
 

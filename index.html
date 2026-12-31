@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script src="./edge_resilience.js?v=20261231_1"></script>
 <meta name="theme-color" content="#0b0f19">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="圈圈 CircleMatch">
@@ -741,7 +743,12 @@ let routedCircle=null, galleryPhotos=[], unreadCount=0, roomPartnerId=null, room
 let circleSwitchResolved=false, pendingCircleSwitch=null, pendingCircleTier=0;
 let drawerUser=null, drawerPhotos=[], drawerIndex=0, drawerPreviewMode=false;
 
-function clearUrlParams(){ try{ window.history.replaceState({}, document.title, window.location.pathname); }catch(e){} }
+function clearUrlParams(){
+    if (window.EdgeResilience && typeof window.EdgeResilience.sanitizeTrackingParams === 'function') {
+      return window.EdgeResilience.sanitizeTrackingParams();
+    }
+    return null;
+  }
 function circleLabel(code){ 
     const resolved = resolveLegacyCircle(code);
     const c=ALL_CIRCLES.find(x=>x.code===resolved); 
@@ -1414,7 +1421,13 @@ async function loadSwipeDeck(){
     if(!currentUser||!currentProfile) return;
     try {
           var f = window.CMFilter.get();
-          let data = (await sbClient.from('users_profile').select('*').neq('id',currentUser.id).limit(1000)).data || [];
+          var cacheKey = 'cm:users_profile:swipe:' + currentUser.id + '|' + JSON.stringify(f) + '|' + (currentProfile.city || '');
+          const result = window.EdgeResilience && typeof window.EdgeResilience.cachedRead === 'function'
+            ? await window.EdgeResilience.cachedRead(cacheKey, function () {
+                return sbClient.from('users_profile').select('*').neq('id',currentUser.id).limit(1000);
+              }, 60000)
+            : await sbClient.from('users_profile').select('*').neq('id',currentUser.id).limit(1000);
+          let data = (result && result.data) || [];
           data = window.CMFilter.apply(data, f, currentProfile.city);
           swipeDeck=dedupeDeck(data);
           renderSwipeCard();
@@ -1802,7 +1815,13 @@ function closeNonChatScreens() {
 }
 async function loadMessages(){
     if(!activeMatchId) return;
-    const {data:msgs}=await sbClient.from('private_messages').select('*').eq('match_id',activeMatchId).order('created_at',{ascending:true});
+    const cacheKey = 'cm:private_messages:' + activeMatchId + ':' + currentUser.id;
+    const result = window.EdgeResilience && typeof window.EdgeResilience.cachedRead === 'function'
+      ? await window.EdgeResilience.cachedRead(cacheKey, function () {
+          return sbClient.from('private_messages').select('*').eq('match_id',activeMatchId).order('created_at',{ascending:true});
+        }, 0)
+      : await sbClient.from('private_messages').select('*').eq('match_id',activeMatchId).order('created_at',{ascending:true});
+    const msgs = result && result.data ? result.data : [];
     const p=matchedProfiles[roomPartnerId]||{};
     let html='<div class="sys-tip">您已與 '+esc(roomPartnerName)+' 配對成功，開始聊聊吧 💚</div>';
     (msgs||[]).forEach(m=>{
@@ -1819,6 +1838,13 @@ async function loadMessages(){
     const box=document.getElementById('chatMessages'); box.innerHTML=html; box.scrollTop=box.scrollHeight;
 }
 async function sendMessage(){
+    if(!activeMatchId || !currentUser) return;
+    if (!window.EdgeResilience || typeof window.EdgeResilience.withInFlight !== 'function') return;
+    return window.EdgeResilience.withInFlight('cm:message:' + currentUser.id + ':' + activeMatchId, function () {
+      return sendMessageInner();
+    }, { cooldownMs: 1500 });
+}
+async function sendMessageInner(){
     const input=document.getElementById('chatInput'), text=input.value.trim(); if(!text||!activeMatchId) return;
     const bad=isDanger(text); const w=document.getElementById('chatWarn');
     if (bad.length && !window.__cmChatShieldAllow) { w.textContent='⚠️ 訊息含高風險關鍵字（'+bad.join('、')+'），已攔截。'; w.classList.remove('hidden'); return; }
@@ -1826,9 +1852,10 @@ async function sendMessage(){
     const btn=document.querySelector('.chat-input-row .send-btn');
     if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
     try {
-      const { error } = await sbClient.from('private_messages').insert({match_id:activeMatchId,sender_id:currentUser.id,content:text});
-      if (error) throw error;
-      input.value='';
+          const { error } = await sbClient.from('private_messages').insert({match_id:activeMatchId,sender_id:currentUser.id,content:text});
+          if (error) throw error;
+          if (window.EdgeResilience) window.EdgeResilience.invalidateRead('private_messages');
+          input.value='';
       input.dispatchEvent(new CustomEvent('cm:draft:cleared',{detail:{field:'#chatInput'}}));
       try { await loadMessages(); } catch (e) {}
     } catch (e) {
@@ -1976,13 +2003,27 @@ async function deleteGalleryPhoto(i){
 /* ---------- 動態牆 ---------- */
 async function createPost(){
     const c=document.getElementById('postInput').value.trim(); if(!c) return;
+    if (!window.EdgeResilience || typeof window.EdgeResilience.withInFlight !== 'function') return;
+    return window.EdgeResilience.withInFlight('cm:post:' + currentUser.id + ':' + c, function () {
+      return createPostInner();
+    }, { cooldownMs: 1500 });
+}
+async function createPostInner(){
+    const c=document.getElementById('postInput').value.trim(); if(!c) return;
     await sbClient.from('moments_posts').insert({author_id:currentUser.id,circle_code:currentProfile.home_circle,content_text:c});
+    if (window.EdgeResilience) window.EdgeResilience.invalidateRead('moments_posts');
     document.getElementById('postInput').value=''; await loadPosts();
 }
 async function loadPosts(){
     const list=document.getElementById('postsList'); if(!currentUser){ list.innerHTML=''; return; }
     const allow=[currentUser.id,...Array.from(matchedIds)];
-    const {data:posts}=await sbClient.from('moments_posts').select('*, users_profile(nickname, avatar_url)').in('author_id',allow).order('created_at',{ascending:false}).limit(30);
+    const cacheKey = 'cm:moments_posts:' + currentUser.id + '|' + allow.slice().sort().join('|');
+    const result = window.EdgeResilience && typeof window.EdgeResilience.cachedRead === 'function'
+      ? await window.EdgeResilience.cachedRead(cacheKey, function () {
+          return sbClient.from('moments_posts').select('*, users_profile(nickname, avatar_url)').in('author_id',allow).order('created_at',{ascending:false}).limit(30);
+        }, 60000)
+      : await sbClient.from('moments_posts').select('*, users_profile(nickname, avatar_url)').in('author_id',allow).order('created_at',{ascending:false}).limit(30);
+    const posts = result && result.data ? result.data : [];
     if(!posts||!posts.length){ list.innerHTML='<div class="card sub" style="text-align:center;">尚無貼文，成為第一位發文者吧！</div>'; return; }
     list.innerHTML=posts.map(p=>{ const mine=p.author_id===currentUser.id; const u=p.users_profile||{};
         return `<div class="card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><img src="${avatarOf(u)}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;" alt=""><div style="flex:1;"><b style="font-size:.9rem;">${esc(u.nickname||'圈友')}</b>${mine?'<span class="sub">（我）</span>':''}</div><span class="sub" style="font-size:.7rem;">${esc(p.circle_code||'')}</span></div><p style="color:#e5e7eb;font-size:.9rem;white-space:pre-line;margin:0;">${esc(p.content_text)}</p></div>`;
