@@ -43,11 +43,11 @@ jobs:
           grep -q "edge_resilience.js?v=20261231_1" index.html
           node scripts/verify_edge_resilience.js
 
-      - name: PWA cache 維持 circle-match-v26
+      - name: PWA cache 維持 circle-match-v27
         run: |
           set -e
-          grep -q "const CACHE = 'circle-match-v26'" sw.js
-          echo "✅ sw.js 維持 circle-match-v26"
+          grep -q "const CACHE = 'circle-match-v27'" sw.js
+          echo "✅ sw.js 維持 circle-match-v27"
 
       - name: 撰寫摘要
         if: always()

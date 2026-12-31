@@ -217,10 +217,10 @@ jobs:
           else
             echo "::error::calm_amber_halo.js 載入順序錯誤（須在 clock_sync 之後）"; fail=1
           fi
-          if grep -q "const CACHE = 'circle-match-v26'" sw.js; then
-            echo "  ✅ sw.js circle-match-v26 版本號正確"
+          if grep -q "const CACHE = 'circle-match-v27'" sw.js; then
+            echo "  ✅ sw.js circle-match-v27 版本號正確"
           else
-            echo "::error::sw.js 缺少 circle-match-v26"; fail=1
+            echo "::error::sw.js 缺少 circle-match-v27"; fail=1
           fi
           exit ${fail}
 
@@ -453,7 +453,7 @@ jobs:
           g vnext_v2.js "#profileDrawer .drawer-actions{position:static!important" "操作列靜態置底"
 
           echo "---- (10) sw.js 快取版本必須 >= v4（vNext 上線破快取） ----"
-          if grep -q "circle-match-v26" sw.js; then
+          if grep -q "circle-match-v27" sw.js; then
             echo "  ✅ sw.js 快取版本已遞增（$(grep -o "circle-match-v[0-9]*" sw.js | head -1)）"
           else
             echo "::error::sw.js 快取版本未遞增（仍為 v3 或更舊）— 手機 PWA 將咬住舊檔"; fail=1
@@ -530,10 +530,10 @@ jobs:
           fi
 
           echo "---- (9) 版本遞增 ----"
-          if grep -q "circle-match-v26" sw.js; then
+          if grep -q "circle-match-v27" sw.js; then
             echo "  ✅ sw.js = $(grep -o 'circle-match-v[0-9]*' sw.js | head -1)"
           else
-            echo "::error::sw.js 未遞增至 v26+"; fail=1
+            echo "::error::sw.js 未遞增至 v27+"; fail=1
           fi
           g index.html "vnext_v2.js?v=20261231_1" "外掛版號 20261231_1"
           g index.html "chat_safety_shield.js?v=20261228_2" "聊天安全護盾版號 20261228_2"
@@ -643,7 +643,7 @@ jobs:
 
           echo "---- (7) sw.js / 版本 ----"
           g sw.js "fetch(req, { cache: 'no-store' })" 'HTML/JS fetch no-store'
-          g sw.js "const CACHE = 'circle-match-v26'" 'sw.js CACHE v26'
+          g sw.js "const CACHE = 'circle-match-v27'" 'sw.js CACHE v27'
           g index.html 'vnext_v2.js?v=20261231_1' 'vnext 版號 20261231_1'
           g index.html 'chat_safety_shield.js?v=20261228_2' '護盾版號 20261228_2'
           g index.html 'geo_distance.js?v=20261227_3' 'geo 版號 20261227_3'
@@ -795,8 +795,8 @@ jobs:
           g chat_safety_shield.js 'insertBefore' '提示槽插入'
           ng chat_safety_shield.js 'alert(' '禁止 alert() 遮罩'
 
-          echo "---- (3) sw v26 / vnext 20261231_1 / 護盾版號 ----"
-          g sw.js "const CACHE = 'circle-match-v26'" 'sw.js CACHE v26'
+          echo "---- (3) sw v27 / vnext 20261231_1 / 護盾版號 ----"
+          g sw.js "const CACHE = 'circle-match-v27'" 'sw.js CACHE v27'
           g index.html 'vnext_v2.js?v=20261231_1' 'vnext 版號 20261231_1'
           g index.html 'chat_safety_shield.js?v=20261228_2' '護盾版號 20261228_2'
 
@@ -839,8 +839,8 @@ jobs:
           ng exif_guard.js "confirm(" '外掛無 confirm'
           ng exif_guard.js "prompt(" '外掛無 prompt'
 
-          echo "---- (3) sw v26 / verifier syntax / static 驗收 ----"
-          g sw.js "const CACHE = 'circle-match-v26'" 'sw.js CACHE v26'
+          echo "---- (3) sw v27 / verifier syntax / static 驗收 ----"
+          g sw.js "const CACHE = 'circle-match-v27'" 'sw.js CACHE v27'
           node --check exif_guard.js
           node --check scripts/verify_exif_guard.js
           node scripts/verify_exif_guard.js --static
@@ -890,9 +890,9 @@ jobs:
           ng calm_amber_halo.js "preventDefault" "外掛不攔截預設行為"
           ng calm_amber_halo.js "innerHTML =" "外掛不以 innerHTML 替換 DOM"
 
-          echo "---- (3) 靜態驗收 + sw v26 ----"
+          echo "---- (3) 靜態驗收 + sw v27 ----"
           node scripts/verify_calm_amber_halo.js --static
-          g sw.js "const CACHE = 'circle-match-v26'" 'sw.js CACHE v26'
+          g sw.js "const CACHE = 'circle-match-v27'" 'sw.js CACHE v27'
 
           exit ${fail}
 
@@ -901,6 +901,23 @@ jobs:
           node --check invisible_boost.js
           grep -q "invisible_boost.js?v=20261230_1" index.html
           node scripts/verify_invisible_boost.js --static
+
+      - name: ⑳ #newMatchesRow 桌面滑動 / draggable 靜態防呆
+        run: |
+          fail=0
+          g() { if grep -qF -- "$2" "$1"; then echo "  ✅ $3"; else echo "::error::$3 — 在 $1 找不到「$2」"; fail=1; fi; }
+          g index.html 'overscroll-behavior-x:contain;touch-action:pan-x pan-y' 'row 提供 overscroll/touch-action'
+          g index.html 'user-select:none;-webkit-user-select:none;touch-action:manipulation' 'card 提供 user-select/touch-action'
+          g index.html '-webkit-user-drag:none;user-drag:none' 'img 禁止原生拖曳'
+          g index.html '<img src="${ph[0]}" alt="" draggable="false">' 'renderChatList 圖片 draggable=false'
+          g index.html '__newMatchesRowScroll' 'IIFE 初始化存在'
+          g index.html 'suppressClick' 'click 抑制旗標'
+          g index.html 'Math.abs(dx) > 4' '4px drag 門檻'
+          g index.html 'row.scrollLeft = drag.scroll - dx' 'drag 映射 scrollLeft'
+          g index.html 'row.scrollLeft += d' 'wheel 映射 scrollLeft'
+          g index.html "e.pointerType === 'mouse'" '僅 mouse 啟動 drag'
+          g index.html 'row.setPointerCapture' 'drag 啟動後 capture'
+          exit ${fail}
 
       - name: 產出檢查摘要
         if: always()

@@ -167,10 +167,10 @@ body{display:flex;justify-content:center;}
 .drawer-actions .act-pill.backm{background:var(--card2);border:1px solid var(--line);}
 .drawer-actions .act-pill.pass{background:linear-gradient(135deg,#fbbf24,#f59e0b);}
 .search{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:999px;color:var(--text);padding:11px 16px;font-size:.88rem;outline:none;}
-.new-row{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px;}
+.new-row{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px;overscroll-behavior-x:contain;touch-action:pan-x pan-y;}
 .new-row::-webkit-scrollbar{display:none;}
-.new-card{flex:0 0 auto;width:95px;cursor:pointer;}
-.new-card img{width:95px;height:130px;object-fit:cover;border-radius:14px;border:2px solid transparent;}
+.new-card{flex:0 0 auto;width:95px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;}
+.new-card img{width:95px;height:130px;object-fit:cover;border-radius:14px;border:2px solid transparent;-webkit-user-drag:none;user-drag:none;}
 .new-card.sel img{border-color:var(--orange);}
 .new-card p{font-size:.72rem;text-align:center;margin:5px 0 0;color:#e5e7eb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .msg-row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer;}
@@ -1705,7 +1705,7 @@ async function renderChatList(){
     const chatted=previews.filter(x=>x.last);     /* 💬 已開始對話：有訊息紀錄 */
     /* 全新配對為 0 人 → 整區（標題＋橫排）隱藏，讓「💬 訊息」列表直接置頂更清爽 */
     if(nw) nw.classList.toggle('hidden', fresh.length===0);
-    nr.innerHTML=fresh.map(x=>{ const p=matchedProfiles[x.id]||{}; const ph=photosOf(p); return `<div class="new-card" data-partner-id="${esc(x.id)}" onclick="matchCardAction('${x.id}')"><img src="${ph[0]}" alt=""><p>${esc(p.nickname||'圈友')}</p></div>`; }).join('');
+    nr.innerHTML=fresh.map(x=>{ const p=matchedProfiles[x.id]||{}; const ph=photosOf(p); return `<div class="new-card" data-partner-id="${esc(x.id)}" onclick="matchCardAction('${x.id}')"><img src="${ph[0]}" alt="" draggable="false"><p>${esc(p.nickname||'圈友')}</p></div>`; }).join('');
     if(!chatted.length){ ml.innerHTML='<p class="sub" style="padding:14px 2px;">'+(ids.length?'新配對尚未開始對話，先打聲招呼吧！':'尚無訊息，去滑卡認識新朋友吧！')+'</p>'; }
     else { ml.innerHTML=chatted.map(x=>{ const p=matchedProfiles[x.id]||{}; return `<div class="msg-row" data-partner-id="${esc(x.id)}"><img class="avatar56" src="${avatarOf(p)}" alt=""><div class="msg-main"><div class="msg-name">${esc(p.nickname||'圈友')}</div><div class="msg-prev">↩ ${esc(x.last)}</div></div>${x.unread?'<div class="msg-dot" title="有未讀訊息"></div>':''}</div>`; }).join(''); }
     /* ★修復：改用 data-id + 事件委派（原本 inline onclick 內用 esc() 轉 `'` 為 &#39;，
@@ -1723,6 +1723,66 @@ async function renderChatList(){
     }
 }
 function matchCardAction(id){ const p=matchedProfiles[id]||{}; openProfileDrawerById(id); }
+
+/* ===== 2026-12-31：#newMatchesRow 桌面 mouse drag / wheel horizontal ===== */
+(function () {
+  var row = document.getElementById('newMatchesRow');
+  if (!row || row.__newMatchesRowScroll) return;
+  row.__newMatchesRowScroll = true;
+
+  var drag = null;
+  var suppressClick = false;
+
+  function canDrag(e) {
+    return e.pointerType === 'mouse' && e.button === 0;
+  }
+
+  row.addEventListener('pointerdown', function (e) {
+      if (!canDrag(e)) return;
+      if (e.target.closest && e.target.closest('a,button,input,select,textarea')) return;
+      suppressClick = false;
+      drag = { x: e.clientX, scroll: row.scrollLeft, moved: false };
+    });
+
+    row.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) > 4) {
+        drag.moved = true;
+        try { row.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      if (drag.moved) {
+        row.scrollLeft = drag.scroll - dx;
+        suppressClick = true;
+      }
+    });
+
+  function endDrag(e) {
+    if (!drag) return;
+    drag = null;
+    try { row.releasePointerCapture(e.pointerId); } catch (_) {}
+  }
+  row.addEventListener('pointerup', endDrag);
+  row.addEventListener('pointercancel', endDrag);
+
+  row.addEventListener('click', function (e) {
+    if (suppressClick) {
+      e.stopPropagation();
+      e.preventDefault();
+      suppressClick = false;
+    }
+  }, true);
+
+  row.addEventListener('wheel', function (e) {
+    if (e.ctrlKey) return;
+    if (row.scrollWidth <= row.clientWidth + 1) return;
+    var d = e.deltaX || e.deltaY;
+    if (d) {
+      row.scrollLeft += d;
+      e.preventDefault();
+    }
+  }, { passive: false });
+})();
 
 /* ---------- 全螢幕聊天室 ----------
    ★ 開房前收起所有其他 screen/profileDrawer，避免 #screenSwipe 與房間並存
