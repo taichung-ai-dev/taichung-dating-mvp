@@ -485,7 +485,7 @@ jobs:
           g index.html "id=\"vnMatchBanner\"" "聊天室配對橫幅容器"
           g vnext_v2.js "你已與 ' + name + ' 配對" "橫幅文案"
           g index.html "matchedIds.add(u.id); matchedProfiles[u.id]=u;" "likeCard 立即寫快取"
-          g index.html "matchedIds.add(u.id); matchedProfiles[u.id]=u;   /* ★ 同上" "starCard 立即寫快取"
+          g index.html "matchedIds.add(u.id); matchedProfiles[u.id]=u; matchedAtByPartner[u.id]=new Date().toISOString();   /* ★ 同上" "starCard 立即寫快取"
 
           echo "---- (5) 💎 誰喜歡我 分頁 ＋ swipe_likes 寫入 ----"
           g index.html "id=\"tabLikes\"" "導覽項 tabLikes"
