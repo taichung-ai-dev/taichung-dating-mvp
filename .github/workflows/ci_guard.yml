@@ -693,7 +693,8 @@ jobs:
           g vnext_v2.js "img.removeAttribute('src')" "底牌圖避免空 src 破圖"
 
           echo "---- (2) 主卡第 2/3 張：首次渲染預載 + 切換前等待/換 src + onerror 降級 ----"
-          g index.html "vnPreloadUserPhotos(u,3)" "首次渲染預載前 3 張"
+          g index.html "vnPreloadUserPhotos(u, window.EdgeResilience" "首次渲染預載接入弱網 profile"
+          g index.html "lite ? 1 : 3" "lite 模式降為 1 張、其他模式維持 3 張"
           g index.html "vnWireSwipePhoto(u,photo)" "切換時安全寫入 img.src"
           g index.html "img.onerror = function" "主卡 onerror 降級"
           g index.html "vnPhotoNavSeq" "快速連續切換以序列戳防覆寫"
