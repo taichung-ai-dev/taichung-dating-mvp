@@ -1,14 +1,14 @@
-/* edge_resilience.js — 純幕後底層引擎（v20261231_1）
+/* edge_resilience.js — 純幕後底層引擎（v20270101_1）
    鐵律：Zero DOM / Zero CSS / 零 Supabase 寫入 / 不觸碰 Auth/OAuth。
-   僅提供 URL 追蹤參數 allowlist 清理、in-flight 互斥鎖、60 秒只讀快取與瞬退避重試。
-   本檔不操作 DOM、不插入樣式、不呼叫 Supabase/寫入/認證。 */
+   僅提供 URL 追蹤參數 allowlist 清理、in-flight 互斥鎖、60 秒只讀快取、GET 瞬退避重試、
+   讀取請求 AbortController/abortRead、純觀測錯誤熔斷與弱網 profile。 */
 (function (global) {
   'use strict';
 
   if (global.__edgeResilienceLoaded) { return; }
   global.__edgeResilienceLoaded = true;
 
-  var VERSION = '20261231_1';
+  var VERSION = '20270101_1';
   var TRACKING_PARAMS = [
     'fbclid', 'gclid', 'msclkid',
     'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id',
@@ -21,6 +21,81 @@
   var readCache = new Map();
   var inflight = new Map();
   var cooldowns = new Map();
+  var controllers = new Map();
+
+  var networkProfile = { lite: false, effectiveType: 'unknown', saveData: false, offline: false };
+  function refreshNetworkProfile() {
+    var nav = global.navigator;
+    var conn = nav && (nav.connection || nav.mozConnection || nav.webkitConnection);
+    var effective = conn && (conn.effectiveType || conn.type) || 'unknown';
+    var saveData = !!(conn && conn.saveData);
+    var offline = !!(nav && nav.onLine === false);
+    var lite = offline || saveData || effective === 'slow-2g' || effective === '2g' || effective === '3g';
+    networkProfile = { lite: lite, effectiveType: effective, saveData: saveData, offline: offline };
+    return networkProfile;
+  }
+  function getNetworkProfile() { return refreshNetworkProfile(); }
+  if (global.navigator) {
+    var conn = global.navigator.connection || global.navigator.mozConnection || global.navigator.webkitConnection;
+    if (conn && typeof conn.addEventListener === 'function') conn.addEventListener('change', refreshNetworkProfile, { passive: true });
+    if (typeof global.addEventListener === 'function') {
+      global.addEventListener('offline', refreshNetworkProfile, { passive: true });
+      global.addEventListener('online', refreshNetworkProfile, { passive: true });
+    }
+  }
+  refreshNetworkProfile();
+
+  var errorLedger = [];
+  var ERROR_LIMIT = 8;
+  var ERROR_WINDOW_MS = 60000;
+  function abortError() {
+    var err = new Error('Aborted');
+    err.name = 'AbortError';
+    return err;
+  }
+  function isAbortError(err) {
+    return !!err && (err.name === 'AbortError' || err.name === 'CanceledError');
+  }
+  function shouldIgnoreError(message, err, filename) {
+    if (!message) return false;
+    if (isAbortError(err)) return true;
+    if (/AbortError|CanceledError|net::ERR_ABORTED/i.test(String(message))) return true;
+    if (/ResizeObserver loop/i.test(String(message))) return true;
+    if (/^Script error\.?$/i.test(String(message).trim())) {
+      if (!filename) return true;
+      try { return !global.location || new URL(filename).origin !== global.location.origin; }
+      catch (e) { return true; }
+    }
+    return false;
+  }
+  function installErrorBreaker() {
+    if (global.__edgeErrorBreakerInstalled) return;
+    global.__edgeErrorBreakerInstalled = true;
+    function record(kind, message, filename) {
+      var now = Date.now();
+      errorLedger.push({ t: now, kind: kind, message: String(message || ''), source: filename || '' });
+      while (errorLedger.length && now - errorLedger[0].t > ERROR_WINDOW_MS) errorLedger.shift();
+      if (errorLedger.length >= ERROR_LIMIT) global.__edgeSafeMode = true;
+    }
+    if (typeof global.addEventListener === 'function') {
+      global.addEventListener('error', function (event) {
+        var message = event && (event.message || (event.error && event.error.message));
+        if (shouldIgnoreError(message, event && event.error, event && event.filename)) return;
+        record('error', message, event && event.filename);
+      }, true);
+      global.addEventListener('unhandledrejection', function (event) {
+        var reason = event && event.reason;
+        var message = reason && (reason.message || reason.reason) ? (reason.message || reason.reason) : String(reason);
+        if (shouldIgnoreError(message, reason, '')) return;
+        record('rejection', message, '');
+      }, true);
+    }
+    global.__edgeErrorBreaker = {
+      isSafe: function () { return !!global.__edgeSafeMode; },
+      stats: function () { return { safeMode: !!global.__edgeSafeMode, errors: errorLedger.length, ledger: errorLedger.slice(-20) }; }
+    };
+  }
+  if (typeof global.addEventListener === 'function') installErrorBreaker();
 
   function isTrackingParam(name) {
     return TRACKING_PARAMS.indexOf(name) !== -1;
@@ -83,16 +158,22 @@
     var baseMs = options.baseMs == null ? 300 : options.baseMs;
     var factor = options.factor == null ? 2 : options.factor;
     var maxMs = options.maxMs == null ? 3000 : options.maxMs;
+    var signal = options.signal || null;
 
     function attempt(n) {
-      return Promise.resolve().then(fn).catch(function (err) {
+      if (signal && signal.aborted) return Promise.reject(abortError());
+      return Promise.resolve().then(function () { return fn(signal); }).catch(function (err) {
+        if (isAbortError(err) || (signal && signal.aborted)) return Promise.reject(abortError());
         if (n >= retries || !isRetryableError(err)) {
           return Promise.reject(err);
         }
         var delay = Math.min(maxMs, baseMs * Math.pow(factor, n));
         delay *= 0.8 + Math.random() * 0.4;
         return new Promise(function (resolve) { setTimeout(resolve, delay); })
-          .then(function () { return attempt(n + 1); });
+          .then(function () {
+            if (signal && signal.aborted) return Promise.reject(abortError());
+            return attempt(n + 1);
+          });
       });
     }
 
@@ -130,7 +211,15 @@
   function cachedRead(key, fn, ttl) {
     ttl = ttl == null ? READ_TTL : Number(ttl);
     if (!Number.isFinite(ttl) || ttl <= 0) {
-      return withRetry(fn, { retries: DEFAULT_RETRIES, method: 'GET' });
+      var c0 = new AbortController();
+      controllers.set(key, c0);
+      var p0 = withRetry(function (signal) { return fn(signal); }, {
+        retries: DEFAULT_RETRIES,
+        method: 'GET',
+        signal: c0.signal
+      });
+      p0.then(function () { controllers.delete(key); }, function () { controllers.delete(key); });
+      return p0;
     }
 
     var entry = readCache.get(key);
@@ -139,13 +228,21 @@
       return Promise.resolve(entry.data);
     }
 
-    var promise = withRetry(fn, { retries: DEFAULT_RETRIES, method: 'GET' });
+    var c = new AbortController();
+    controllers.set(key, c);
+    var promise = withRetry(function (signal) { return fn(signal); }, {
+      retries: DEFAULT_RETRIES,
+      method: 'GET',
+      signal: c.signal
+    });
     readCache.set(key, { data: undefined, expires: Date.now() + ttl, promise: promise });
     promise.then(function (data) {
       var e = readCache.get(key);
       if (e) { e.data = data; e.expires = Date.now() + ttl; }
+      controllers.delete(key);
     }, function () {
       readCache.delete(key);
+      controllers.delete(key);
     });
     return promise;
   }
@@ -174,12 +271,28 @@
     return inflight.has(key) || Date.now() < (cooldowns.get(key) || 0);
   }
 
+  function abortRead(prefix) {
+    if (!prefix) return 0;
+    var needle = String(prefix).toLowerCase();
+    var keys = Array.from(controllers.keys());
+    var n = 0;
+    keys.forEach(function (k) {
+      if (k.toLowerCase().indexOf(needle) !== -1) {
+        var c = controllers.get(k);
+        if (c) { c.abort(); n++; }
+      }
+    });
+    return n;
+  }
+
   function stats() {
     return {
       version: VERSION,
       readCache: readCache.size,
       inflight: inflight.size,
-      cooldowns: cooldowns.size
+      cooldowns: cooldowns.size,
+      readControllers: controllers.size,
+      safeMode: !!global.__edgeSafeMode
     };
   }
 
@@ -192,6 +305,16 @@
     invalidateRead: invalidateRead,
     clearReadCache: clearReadCache,
     isLocked: isLocked,
+    abortRead: abortRead,
+    installErrorBreaker: installErrorBreaker,
+    getNetworkProfile: getNetworkProfile,
+    getErrorBreakerStats: function () {
+      return global.__edgeErrorBreaker ? global.__edgeErrorBreaker.stats() : {
+        safeMode: !!global.__edgeSafeMode,
+        errors: 0,
+        ledger: []
+      };
+    },
     stats: stats
   };
 

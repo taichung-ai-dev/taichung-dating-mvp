@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<script src="./edge_resilience.js?v=20261231_1"></script>
+<script src="./edge_resilience.js?v=20270101_1"></script>
 <meta name="theme-color" content="#0b0f19">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="圈圈 CircleMatch">
@@ -927,6 +927,7 @@ function openCircleSettings(){
     document.getElementById('circleSettingsModal').classList.remove('hidden');
 }
 async function saveCircleSetting(){
+    if (window.EdgeResilience && window.EdgeResilience.abortRead) window.EdgeResilience.abortRead('cm:users_profile:swipe');
     const code=document.getElementById('setCircleSelect').value; if(!code) return alert('請選擇圈層');
     const city=document.getElementById('setCityInput').value.trim();
     const updates = {home_circle:code};
@@ -1139,6 +1140,7 @@ function keepCircleSwitch(){
 }
 async function switchCircleFromBanner(){
     if(!pendingCircleSwitch || pendingCircleTier !== 1) { return; }
+    if (window.EdgeResilience && window.EdgeResilience.abortRead) window.EdgeResilience.abortRead('cm:users_profile:swipe');
     var target=pendingCircleSwitch;
     pendingCircleSwitch=null; pendingCircleTier=0;
     var updates={home_circle:target, circle_change_count:1, last_circle_change_at:new Date().toISOString()};
@@ -1317,9 +1319,20 @@ async function syncReadReceipts(){
 }
 function startRoomReadSync(){
     stopRoomReadSync();
+    if (document.hidden || !activeMatchId || !currentUser) return;
     roomReadTimer=setInterval(()=>{ try{ syncReadReceipts(); }catch(e){} },1500);
 }
 function stopRoomReadSync(){ try{ if(roomReadTimer){ clearInterval(roomReadTimer); roomReadTimer=null; } }catch(e){} }
+if (!window.__cmRoomReadVisibilityBound) {
+    window.__cmRoomReadVisibilityBound = true;
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) stopRoomReadSync();
+        else if (activeMatchId && currentUser) {
+            try { syncReadReceipts(); } catch(e) {}
+            startRoomReadSync();
+        }
+    }, { passive: true });
+}
 
 function setupGlobalMessageListener(){
     if(!currentUser||msgChannel) return;
@@ -1419,19 +1432,22 @@ if (!window.CMFilter) {
 async function loadSwipeDeck(){
     swipeIndex=0; carouselIndex=0;
     if(!currentUser||!currentProfile) return;
+    if (window.EdgeResilience && window.EdgeResilience.abortRead) window.EdgeResilience.abortRead('cm:users_profile:swipe');
     try {
           var f = window.CMFilter.get();
           var cacheKey = 'cm:users_profile:swipe:' + currentUser.id + '|' + JSON.stringify(f) + '|' + (currentProfile.city || '');
           const result = window.EdgeResilience && typeof window.EdgeResilience.cachedRead === 'function'
-            ? await window.EdgeResilience.cachedRead(cacheKey, function () {
-                return sbClient.from('users_profile').select('*').neq('id',currentUser.id).limit(1000);
-              }, 60000)
-            : await sbClient.from('users_profile').select('*').neq('id',currentUser.id).limit(1000);
+                      ? await window.EdgeResilience.cachedRead(cacheKey, function (signal) {
+                          var q = sbClient.from('users_profile').select('*').neq('id',currentUser.id).limit(1000);
+                          return q && typeof q.abortSignal === 'function' ? q.abortSignal(signal) : q;
+                        }, 60000)
+                      : await sbClient.from('users_profile').select('*').neq('id',currentUser.id).limit(1000);
           let data = (result && result.data) || [];
           data = window.CMFilter.apply(data, f, currentProfile.city);
           swipeDeck=dedupeDeck(data);
           renderSwipeCard();
         } catch (e) {
+          if (e && e.name === 'AbortError') return;
           swipeDeck = [];
           renderSwipeCard();
         }
@@ -1459,7 +1475,7 @@ function renderSwipeCard(){
     const segs=photos.map((_,i)=>`<div class="seg ${i===carouselIndex?'on':''}"></div>`).join('');
     const intro=u.bio||u.self_intro||u.introduction||'這個會員還沒寫自我介紹，來主動打招呼吧！';
         const photo=photos[carouselIndex]||avatarOf(u);
-        vnPreloadUserPhotos(u,3);
+        vnPreloadUserPhotos(u, window.EdgeResilience && window.EdgeResilience.getNetworkProfile && window.EdgeResilience.getNetworkProfile().lite ? 1 : 3);
         box.innerHTML=`<img src="${esc(vnPhotoReady(photo)?photo:avatarOf(u))}" class="swipe-photo" alt="${esc(u.nickname||'')}" referrerpolicy="no-referrer" decoding="async" data-vn-photo="${esc(photo)}">
             <div class="progress">${segs}</div>
             <div class="tapzone left" onclick="swipePhotoNav(-1)"></div><div class="tapzone right" onclick="swipePhotoNav(1)"></div>

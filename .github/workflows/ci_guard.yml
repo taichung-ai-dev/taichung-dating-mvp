@@ -107,7 +107,7 @@ jobs:
             exit 1
           fi
           node --check edge_resilience.js
-          grep -q "edge_resilience.js?v=20261231_1" index.html
+          grep -q "edge_resilience.js?v=20270101_1" index.html
           node scripts/verify_edge_resilience.js
 
       - name: ⑤ index.html 關鍵外掛載入檢查（版本號格式）

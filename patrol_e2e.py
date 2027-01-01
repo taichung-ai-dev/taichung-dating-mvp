@@ -183,11 +183,11 @@ def main() -> int:
         ci_patrol = (ROOT / ".github/workflows/ci_and_seo_patrol.yml").read_text(encoding="utf-8")
         ci_guard_ok = all(s in ci_guard for s in [
             "circle-match-v27", "resonance_rate_guard.js?v=20261228_1", "clock_sync.js?v=20261228_1",
-            "calm_amber_halo.js?v=20261228_1", "edge_resilience.js?v=20261231_1",
+            "calm_amber_halo.js?v=20261228_1", "edge_resilience.js?v=20270101_1",
             "node --check edge_resilience.js"
         ])
         ci_patrol_ok = all(s in ci_patrol for s in [
-            "circle-match-v27", "edge_resilience.js?v=20261231_1",
+            "circle-match-v27", "edge_resilience.js?v=20270101_1",
             "node --check edge_resilience.js"
         ])
         ci_ok = ci_guard_ok and ci_patrol_ok
@@ -198,8 +198,8 @@ def main() -> int:
                     index.index("sensory_context.js?v=20261227_1") <
                     index.index("clock_sync.js?v=20261228_1") <
                     index.index("calm_amber_halo.js?v=20261228_1"))
-        edge_ok = (index.index("edge_resilience.js?v=20261231_1") >= 0 and
-                   index.index("edge_resilience.js?v=20261231_1") < index.index("settings_hub.js?v=20261227_3") and
+        edge_ok = (index.index("edge_resilience.js?v=20270101_1") >= 0 and
+                   index.index("edge_resilience.js?v=20270101_1") < index.index("settings_hub.js?v=20261227_3") and
                    '<meta name="referrer" content="strict-origin-when-cross-origin">' in index)
         edge_run = subprocess.run(["node", "scripts/verify_edge_resilience.js"], cwd=ROOT,
                                  capture_output=True, text=True, timeout=120)

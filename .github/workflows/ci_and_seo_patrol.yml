@@ -40,7 +40,7 @@ jobs:
         run: |
           set -e
           node --check edge_resilience.js
-          grep -q "edge_resilience.js?v=20261231_1" index.html
+          grep -q "edge_resilience.js?v=20270101_1" index.html
           node scripts/verify_edge_resilience.js
 
       - name: PWA cache 維持 circle-match-v27

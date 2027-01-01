@@ -12,7 +12,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const VERSION = '20261231_1';
+const VERSION = '20270101_1';
 const SCRIPT = 'edge_resilience.js?v=' + VERSION;
 let pass = 0;
 let fail = 0;
@@ -50,6 +50,7 @@ function loadPlugin(href) {
     Map,
     Set,
     URL,
+    AbortController,
     window: {
       location: { href: href || 'https://example.test/' },
       history: {
